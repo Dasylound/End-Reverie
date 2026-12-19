@@ -2,18 +2,25 @@ package io.github.dasylound.end_reverie;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.food.FoodProperties;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.component.BlocksAttacks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
@@ -24,6 +31,9 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import org.slf4j.Logger;
+
+import java.util.List;
+import java.util.Optional;
 
 // The value here should match an entry in the META-INF/mods.toml file
 @Mod(EndReverie.MODID)
@@ -39,37 +49,57 @@ public final class EndReverie {
     // Create a Deferred Register to hold CreativeModeTabs which will all be registered under the "end_reverie" namespace
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
-    // Creates a new Block with the id "end_reverie:example_block", combining the namespace and path
-    public static final RegistryObject<Block> EXAMPLE_BLOCK = BLOCKS.register("example_block",
-        () -> new Block(BlockBehaviour.Properties.of()
-            .setId(BLOCKS.key("example_block"))
-            .mapColor(MapColor.STONE)
+    // 重实木：9 压 1 的致密木头，比原木更硬、更难挖、难燃耐烧、可作燃料
+    public static final RegistryObject<Block> DENSE_TIMBER = BLOCKS.register("dense_timber",
+        () -> new DenseTimberBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("dense_timber"))
+            .mapColor(MapColor.WOOD)
+            .strength(4.0f, 6.0f)              // 硬度 4（原木 2.0 的 2 倍），爆炸抗性 6
+            .sound(SoundType.WOOD)             // 声音：木头
+            .requiresCorrectToolForDrops()     // 需要正确的工具（斧头）才能掉落
         )
     );
-    // Creates a new BlockItem with the id "end_reverie:example_block", combining the namespace and path
-    public static final RegistryObject<Item> EXAMPLE_BLOCK_ITEM = ITEMS.register("example_block",
-        () -> new BlockItem(EXAMPLE_BLOCK.get(), new Item.Properties().setId(ITEMS.key("example_block")))
+    public static final RegistryObject<Item> DENSE_TIMBER_ITEM = ITEMS.register("dense_timber",
+        () -> new DenseTimberItem(DENSE_TIMBER.get(), new Item.Properties().setId(ITEMS.key("dense_timber")))
     );
 
-    // Creates a new food item with the id "end_reverie:example_id", nutrition 1 and saturation 2
-    public static final RegistryObject<Item> EXAMPLE_ITEM = ITEMS.register("example_item",
+    // 良田：套原版农田，作物产量翻倍，干旱后变回普通湿农田
+    public static final RegistryObject<Block> RICH_SOIL = BLOCKS.register("rich_soil",
+        () -> new RichSoilBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.FARMLAND)
+            .setId(BLOCKS.key("rich_soil"))
+        )
+    );
+    public static final RegistryObject<Item> RICH_SOIL_ITEM = ITEMS.register("rich_soil",
+        () -> new BlockItem(RICH_SOIL.get(), new Item.Properties().setId(ITEMS.key("rich_soil")))
+    );
+
+    // 使徒之剑：伤害额外 +100（玩家基础 1 + 100 = 101），可格挡且不会被破盾
+    public static final RegistryObject<Item> SWORD_OF_APOSTLES = ITEMS.register("sword_of_apostles",
         () -> new Item(new Item.Properties()
-            .setId(ITEMS.key("example_item"))
-            .food(new FoodProperties.Builder()
-                .alwaysEdible()
-                .nutrition(1)
-                .saturationModifier(2f)
-                .build()
-            )
+            .setId(ITEMS.key("sword_of_apostles"))
+            .sword(ToolMaterial.NETHERITE, 100.0F, -2.4F)  // 剑功能 + 伤害加成 100（额外 +100）
+            .durability(2031)                              // 下界合金级耐久
+            .fireResistant()
+            .component(DataComponents.BLOCKS_ATTACKS, new BlocksAttacks(
+                0.25F,                                     // 格挡延迟（秒）
+                0.0F,                                      // 破盾冷却缩放：0 = 永远不会被破盾
+                List.of(new BlocksAttacks.DamageReduction(90.0F, Optional.empty(), 0.0F, 1.0F)), // 正面 90° 减伤
+                new BlocksAttacks.ItemDamageFunction(0.0F, 1.0F, 1.0F), // 格挡掉耐久
+                Optional.of(DamageTypeTags.BYPASSES_SHIELD), // 穿盾伤害仍可绕过
+                Optional.of(SoundEvents.SHIELD_BLOCK),
+                Optional.of(SoundEvents.SHIELD_BREAK)
+            ))
         )
     );
 
-    // Creates a creative tab with the id "end_reverie:example_tab" for the example item, that is placed after the combat tab
-    public static final RegistryObject<CreativeModeTab> EXAMPLE_TAB = CREATIVE_MODE_TABS.register("example_tab", () -> CreativeModeTab.builder()
-            .withTabsBefore(CreativeModeTabs.COMBAT)
-            .icon(() -> EXAMPLE_ITEM.get().getDefaultInstance())
+    // End Reverie 专属创造模式栏，图标和物品都用重实木
+    public static final RegistryObject<CreativeModeTab> END_REVERIE_TAB = CREATIVE_MODE_TABS.register("end_reverie_tab", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.end_reverie.tab"))
+            .icon(() -> DENSE_TIMBER_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
-                output.accept(EXAMPLE_ITEM.get()); // Add the example item to the tab. For your own tabs, this method is preferred over the event
+                output.accept(DENSE_TIMBER_ITEM.get());
+                output.accept(RICH_SOIL_ITEM.get());
+                output.accept(SWORD_OF_APOSTLES.get());
             }).build());
 
     public EndReverie(FMLJavaModLoadingContext context) {
@@ -88,6 +118,9 @@ public final class EndReverie {
         // Register the item to a creative tab
         BuildCreativeModeTabContentsEvent.BUS.addListener(EndReverie::addCreative);
 
+        // 注册事件监听（良田作物产量翻倍，左键收割走方块破坏事件）
+        BlockEvent.BreakEvent.BUS.addListener(ModEvents::onBreakCrop);
+
         // Register our mod's ForgeConfigSpec so that Forge can create and load the config file for us
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
@@ -104,10 +137,11 @@ public final class EndReverie {
         Config.items.forEach((item) -> LOGGER.info("ITEM >> {}", item.toString()));
     }
 
-    // Add the example block item to the building blocks tab
+    // Add blocks to the building blocks tab
     private static void addCreative(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS)
-            event.accept(EXAMPLE_BLOCK_ITEM);
+        if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
+            event.accept(DENSE_TIMBER_ITEM);
+        }
     }
 
     // You can use EventBusSubscriber to automatically register all static methods in the class annotated with @SubscribeEvent

@@ -21,6 +21,9 @@ authors="Dasylound, Kscienfer" #optional
 
 description='''End Reverie - a Minecraft mod made by friends.'''
 
+[[mixins]]
+config="end_reverie.mixins.json"
+
 [[dependencies.end_reverie]] #recommended
     modId="forge"
     mandatory=true

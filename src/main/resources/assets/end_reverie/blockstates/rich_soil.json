@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "moisture=0": { "model": "end_reverie:block/rich_soil" },
+    "moisture=1": { "model": "end_reverie:block/rich_soil" },
+    "moisture=2": { "model": "end_reverie:block/rich_soil" },
+    "moisture=3": { "model": "end_reverie:block/rich_soil" },
+    "moisture=4": { "model": "end_reverie:block/rich_soil_moist" },
+    "moisture=5": { "model": "end_reverie:block/rich_soil_moist" },
+    "moisture=6": { "model": "end_reverie:block/rich_soil_moist" },
+    "moisture=7": { "model": "end_reverie:block/rich_soil_rich" }
+  }
+}

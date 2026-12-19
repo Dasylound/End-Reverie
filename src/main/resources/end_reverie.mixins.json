@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.dasylound.end_reverie.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "end_reverie.refmap.json",
+  "mixins": ["CropBlockMixin"],
+  "client": [],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
