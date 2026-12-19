@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "XXX",
+    "XXX",
+    "XXX"
+  ],
+  "key": {
+    "X": "minecraft:crafting_table"
+  },
+  "result": {
+    "id": "end_reverie:dense_timber",
+    "count": 1
+  }
+}
