@@ -21,8 +21,10 @@ import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.item.equipment.EquipmentAsset;
 import net.minecraft.world.item.equipment.EquipmentAssets;
 import net.minecraft.world.item.component.BlocksAttacks;
+import net.minecraft.util.valueproviders.ConstantInt;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DropExperienceBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -194,6 +196,56 @@ public final class EndReverie {
             .humanoidArmor(SILVER_ARMOR_MATERIAL, ArmorType.BOOTS).durability(135))
     );
 
+    // ==================== 银系材料与方块 ====================
+    // 银锭、粗银：属性照搬原版金锭/粗金（可堆叠64），仅换贴图
+    public static final RegistryObject<Item> SILVER_INGOT = ITEMS.register("silver_ingot",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_ingot")))
+    );
+    public static final RegistryObject<Item> RAW_SILVER = ITEMS.register("raw_silver",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("raw_silver")))
+    );
+
+    // 银矿石：照搬金矿（硬度3.0/3.0、石头声、需铁级工具、0经验），掉落由 loot table 控制
+    public static final RegistryObject<Block> SILVER_ORE = BLOCKS.register("silver_ore",
+        () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("silver_ore"))
+            .mapColor(MapColor.STONE)
+            .requiresCorrectToolForDrops()
+            .strength(3.0F, 3.0F)
+        )
+    );
+    // 深层银矿石：照搬深层金矿（硬度4.5/3.0、深板岩声）
+    public static final RegistryObject<Block> DEEPSLATE_SILVER_ORE = BLOCKS.register("deepslate_silver_ore",
+        () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("deepslate_silver_ore"))
+            .mapColor(MapColor.DEEPSLATE)
+            .requiresCorrectToolForDrops()
+            .strength(4.5F, 3.0F)
+            .sound(SoundType.DEEPSLATE)
+        )
+    );
+    // 银块：照搬金块（硬度3.0/6.0、金属声、需铁级工具）
+    public static final RegistryObject<Block> SILVER_BLOCK = BLOCKS.register("silver_block",
+        () -> new Block(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("silver_block"))
+            .mapColor(MapColor.METAL)
+            .requiresCorrectToolForDrops()
+            .strength(3.0F, 6.0F)
+            .sound(SoundType.METAL)
+        )
+    );
+
+    // 对应的方块物品
+    public static final RegistryObject<Item> SILVER_ORE_ITEM = ITEMS.register("silver_ore",
+        () -> new BlockItem(SILVER_ORE.get(), new Item.Properties().setId(ITEMS.key("silver_ore")))
+    );
+    public static final RegistryObject<Item> DEEPSLATE_SILVER_ORE_ITEM = ITEMS.register("deepslate_silver_ore",
+        () -> new BlockItem(DEEPSLATE_SILVER_ORE.get(), new Item.Properties().setId(ITEMS.key("deepslate_silver_ore")))
+    );
+    public static final RegistryObject<Item> SILVER_BLOCK_ITEM = ITEMS.register("silver_block",
+        () -> new BlockItem(SILVER_BLOCK.get(), new Item.Properties().setId(ITEMS.key("silver_block")))
+    );
+
     // End Reverie 主栏：方块与杂项，图标用重实木
     public static final RegistryObject<CreativeModeTab> END_REVERIE_TAB = CREATIVE_MODE_TABS.register("end_reverie_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.tab"))
@@ -201,6 +253,11 @@ public final class EndReverie {
             .displayItems((parameters, output) -> {
                 output.accept(DENSE_TIMBER_ITEM.get());
                 output.accept(RICH_SOIL_ITEM.get());
+                output.accept(RAW_SILVER.get());
+                output.accept(SILVER_INGOT.get());
+                output.accept(SILVER_ORE_ITEM.get());
+                output.accept(DEEPSLATE_SILVER_ORE_ITEM.get());
+                output.accept(SILVER_BLOCK_ITEM.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑

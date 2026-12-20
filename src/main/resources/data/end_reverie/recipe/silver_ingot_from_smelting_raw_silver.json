@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 1.0,
+  "group": "silver_ingot",
+  "ingredient": "end_reverie:raw_silver",
+  "result": {
+    "id": "end_reverie:silver_ingot"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "silver_ingot",
+  "ingredients": [
+    "end_reverie:silver_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "end_reverie:silver_ingot"
+  }
+}
