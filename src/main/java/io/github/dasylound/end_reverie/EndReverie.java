@@ -4,14 +4,22 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.equipment.ArmorMaterial;
+import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.item.equipment.EquipmentAsset;
+import net.minecraft.world.item.equipment.EquipmentAssets;
 import net.minecraft.world.item.component.BlocksAttacks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -34,6 +42,7 @@ import net.minecraftforge.registries.RegistryObject;
 import org.slf4j.Logger;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 // The value here should match an entry in the META-INF/mods.toml file
@@ -113,6 +122,78 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("living_marrow_handle")))
     );
 
+    // ==================== 银材质定义 ====================
+    // 银工具材料：耐久160、挖掘速度5.0（石4与铁6之间）、石级挖掘、伤害加成1.0、附魔9、铁锭修复
+    public static final ToolMaterial SILVER_TOOL_MATERIAL = new ToolMaterial(
+        BlockTags.INCORRECT_FOR_STONE_TOOL, 160, 5.0F, 1.0F, 9, ItemTags.IRON_TOOL_MATERIALS
+    );
+    public static final ResourceKey<EquipmentAsset> SILVER_EQUIPMENT_ASSET =
+        ResourceKey.create(EquipmentAssets.ROOT_ID, Identifier.fromNamespaceAndPath(MODID, "silver"));
+    // 银盔甲材料：耐久基数见逐件覆写、护甲 靴2/腿4/胸5/头2、附魔9、韧性1、铁锭修复、银装备资产
+    public static final ArmorMaterial SILVER_ARMOR_MATERIAL = new ArmorMaterial(
+        15,
+        Map.of(
+            ArmorType.BOOTS, 2,
+            ArmorType.LEGGINGS, 4,
+            ArmorType.CHESTPLATE, 5,
+            ArmorType.HELMET, 2,
+            ArmorType.BODY, 5
+        ),
+        9,
+        SoundEvents.ARMOR_EQUIP_IRON,
+        1.0F,
+        0.0F,
+        ItemTags.REPAIRS_IRON_ARMOR,
+        SILVER_EQUIPMENT_ASSET
+    );
+
+    // 银丝：银工具系列的后续配方材料，暂为纯材料（神匠）
+    public static final RegistryObject<Item> SILVER_WIRE = ITEMS.register("silver_wire",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_wire")))
+    );
+
+    // ==================== 银工具五件套 ====================
+    // 伤害参数 = 最终伤害 - 2（玩家基础1 + 银材料bonus1）；攻速参数 = 最终攻速 - 4
+    public static final RegistryObject<Item> SILVER_SWORD = ITEMS.register("silver_sword",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_sword"))
+            .sword(SILVER_TOOL_MATERIAL, 3.0F, -2.4F))  // 最终伤害5，攻速1.6
+    );
+    public static final RegistryObject<Item> SILVER_AXE = ITEMS.register("silver_axe",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_axe"))
+            .axe(SILVER_TOOL_MATERIAL, 5.5F, -2.0F))   // 最终伤害7.5，攻速2.0，自动破盾
+    );
+    public static final RegistryObject<Item> SILVER_PICKAXE = ITEMS.register("silver_pickaxe",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_pickaxe"))
+            .pickaxe(SILVER_TOOL_MATERIAL, 0.0F, -2.8F)) // 最终伤害2，石级挖掘
+    );
+    public static final RegistryObject<Item> SILVER_SHOVEL = ITEMS.register("silver_shovel",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_shovel"))
+            .shovel(SILVER_TOOL_MATERIAL, 1.5F, -3.0F))  // 最终伤害3.5
+    );
+    public static final RegistryObject<Item> SILVER_HOE = ITEMS.register("silver_hoe",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_hoe"))
+            .hoe(SILVER_TOOL_MATERIAL, -1.0F, -3.0F))    // 最终伤害1
+    );
+
+    // ==================== 银盔甲四件套 ====================
+    // humanoidArmor 会按 material.durability×部位系数算耐久，随后用 durability() 覆写为指定值
+    public static final RegistryObject<Item> SILVER_HELMET = ITEMS.register("silver_helmet",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_helmet"))
+            .humanoidArmor(SILVER_ARMOR_MATERIAL, ArmorType.HELMET).durability(120))
+    );
+    public static final RegistryObject<Item> SILVER_CHESTPLATE = ITEMS.register("silver_chestplate",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_chestplate"))
+            .humanoidArmor(SILVER_ARMOR_MATERIAL, ArmorType.CHESTPLATE).durability(200))
+    );
+    public static final RegistryObject<Item> SILVER_LEGGINGS = ITEMS.register("silver_leggings",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_leggings"))
+            .humanoidArmor(SILVER_ARMOR_MATERIAL, ArmorType.LEGGINGS).durability(182))
+    );
+    public static final RegistryObject<Item> SILVER_BOOTS = ITEMS.register("silver_boots",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_boots"))
+            .humanoidArmor(SILVER_ARMOR_MATERIAL, ArmorType.BOOTS).durability(135))
+    );
+
     // End Reverie 主栏：方块与杂项，图标用重实木
     public static final RegistryObject<CreativeModeTab> END_REVERIE_TAB = CREATIVE_MODE_TABS.register("end_reverie_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.tab"))
@@ -132,6 +213,16 @@ public final class EndReverie {
                 output.accept(SHADOW_POWDER.get());
                 output.accept(OBSIDIAN_TEAR.get());
                 output.accept(LIVING_MARROW_HANDLE.get());
+                output.accept(SILVER_WIRE.get());
+                output.accept(SILVER_SWORD.get());
+                output.accept(SILVER_AXE.get());
+                output.accept(SILVER_PICKAXE.get());
+                output.accept(SILVER_SHOVEL.get());
+                output.accept(SILVER_HOE.get());
+                output.accept(SILVER_HELMET.get());
+                output.accept(SILVER_CHESTPLATE.get());
+                output.accept(SILVER_LEGGINGS.get());
+                output.accept(SILVER_BOOTS.get());
             }).build());
 
     public EndReverie(FMLJavaModLoadingContext context) {
