@@ -2,6 +2,9 @@
   "mappings": {
     "CropBlockMixin": {
       "method:getGrowthSpeed": "a"
+    },
+    "GrindstoneSlotMixin": {
+      "method:mayPlace": "a"
     }
   }
 }

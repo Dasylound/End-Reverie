@@ -1,8 +1,13 @@
 {
   "itemGroup.end_reverie.tab": "新末",
+  "itemGroup.end_reverie.forge_tab": "新末神匠",
   "block.end_reverie.dense_timber": "重实木",
   "item.end_reverie.dense_timber": "重实木",
   "block.end_reverie.rich_soil": "良田",
   "item.end_reverie.rich_soil": "良田",
-  "item.end_reverie.sword_of_apostles": "使徒之剑"
+  "item.end_reverie.sword_of_apostles": "使徒之剑",
+  "item.end_reverie.decayed_wood": "摧枯朽木",
+  "item.end_reverie.shadow_powder": "影化粉",
+  "item.end_reverie.obsidian_tear": "黑曜之泪",
+  "item.end_reverie.living_marrow_handle": "活髓之柄"
 }
