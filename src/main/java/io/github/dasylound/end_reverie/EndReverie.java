@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+import net.minecraftforge.event.GrindstoneEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -92,14 +93,45 @@ public final class EndReverie {
         )
     );
 
-    // End Reverie 专属创造模式栏，图标和物品都用重实木
+    // 摧枯朽木：木镐损坏时可能掉落的材料
+    public static final RegistryObject<Item> DECAYED_WOOD = ITEMS.register("decayed_wood",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("decayed_wood")))
+    );
+
+    // 影化粉：末影风格的材料（神匠）
+    public static final RegistryObject<Item> SHADOW_POWDER = ITEMS.register("shadow_powder",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("shadow_powder")))
+    );
+
+    // 黑曜之泪：黑曜石风格的泪滴材料（神匠）
+    public static final RegistryObject<Item> OBSIDIAN_TEAR = ITEMS.register("obsidian_tear",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("obsidian_tear")))
+    );
+
+    // 活髓之柄：砂轮用 2 骨头 + 1 燧石研磨得到的材料（神匠）
+    public static final RegistryObject<Item> LIVING_MARROW_HANDLE = ITEMS.register("living_marrow_handle",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("living_marrow_handle")))
+    );
+
+    // End Reverie 主栏：方块与杂项，图标用重实木
     public static final RegistryObject<CreativeModeTab> END_REVERIE_TAB = CREATIVE_MODE_TABS.register("end_reverie_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.tab"))
             .icon(() -> DENSE_TIMBER_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
                 output.accept(DENSE_TIMBER_ITEM.get());
                 output.accept(RICH_SOIL_ITEM.get());
+            }).build());
+
+    // 新末神匠：武器与工具专用栏，图标用使徒之剑
+    public static final RegistryObject<CreativeModeTab> END_REVERIE_FORGE_TAB = CREATIVE_MODE_TABS.register("end_reverie_forge_tab", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.end_reverie.forge_tab"))
+            .icon(() -> SWORD_OF_APOSTLES.get().getDefaultInstance())
+            .displayItems((parameters, output) -> {
                 output.accept(SWORD_OF_APOSTLES.get());
+                output.accept(DECAYED_WOOD.get());
+                output.accept(SHADOW_POWDER.get());
+                output.accept(OBSIDIAN_TEAR.get());
+                output.accept(LIVING_MARROW_HANDLE.get());
             }).build());
 
     public EndReverie(FMLJavaModLoadingContext context) {
@@ -118,8 +150,12 @@ public final class EndReverie {
         // Register the item to a creative tab
         BuildCreativeModeTabContentsEvent.BUS.addListener(EndReverie::addCreative);
 
-        // 注册事件监听（良田作物产量翻倍，左键收割走方块破坏事件）
+        // 注册事件监听（良田作物产量翻倍 + 木镐挖坏掉落，都走方块破坏事件）
         BlockEvent.BreakEvent.BUS.addListener(ModEvents::onBreakCrop);
+        BlockEvent.BreakEvent.BUS.addListener(ModEvents::onWoodenPickaxeBreak);
+
+        // 砂轮配方（2 骨头 + 1 燧石 -> 活髓之柄）
+        GrindstoneEvent.OnPlaceItem.BUS.addListener(GrindstoneEvents::onGrindstonePlace);
 
         // Register our mod's ForgeConfigSpec so that Forge can create and load the config file for us
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);

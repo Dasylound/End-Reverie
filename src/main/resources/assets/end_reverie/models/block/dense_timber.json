@@ -1,6 +1,7 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube_column",
   "textures": {
-    "all": "end_reverie:block/dense_timber"
+    "end": "end_reverie:block/dense_timber_top",
+    "side": "end_reverie:block/dense_timber_side"
   }
 }

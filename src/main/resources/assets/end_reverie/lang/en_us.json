@@ -1,8 +1,13 @@
 {
   "itemGroup.end_reverie.tab": "End Reverie",
+  "itemGroup.end_reverie.forge_tab": "End Reverie Forge",
   "block.end_reverie.dense_timber": "Dense Timber",
   "item.end_reverie.dense_timber": "Dense Timber",
   "block.end_reverie.rich_soil": "Rich Soil",
   "item.end_reverie.rich_soil": "Rich Soil",
-  "item.end_reverie.sword_of_apostles": "Sword of Apostles"
+  "item.end_reverie.sword_of_apostles": "Sword of Apostles",
+  "item.end_reverie.decayed_wood": "Decayed Wood",
+  "item.end_reverie.shadow_powder": "Shadow Powder",
+  "item.end_reverie.obsidian_tear": "Obsidian Tear",
+  "item.end_reverie.living_marrow_handle": "Living Marrow Handle"
 }
