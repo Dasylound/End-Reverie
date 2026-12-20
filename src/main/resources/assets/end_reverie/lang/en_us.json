@@ -9,5 +9,8 @@
   "item.end_reverie.decayed_wood": "Decayed Wood",
   "item.end_reverie.shadow_powder": "Shadow Powder",
   "item.end_reverie.obsidian_tear": "Obsidian Tear",
-  "item.end_reverie.living_marrow_handle": "Living Marrow Handle"
+  "item.end_reverie.living_marrow_handle": "Living Marrow Handle",
+  "block.end_reverie.reverie_terminal": "Ultimate Workbench",
+  "item.end_reverie.reverie_terminal": "Ultimate Workbench",
+  "container.end_reverie.reverie_terminal": "Reverie Terminal"
 }

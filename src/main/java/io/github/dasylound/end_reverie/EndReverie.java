@@ -113,6 +113,27 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("living_marrow_handle")))
     );
 
+    // 新末终端：5×5 工作台（自定义配方系统），方块与物品
+    public static final RegistryObject<Block> REVERIE_TERMINAL_BLOCK = BLOCKS.register("reverie_terminal",
+        () -> new io.github.dasylound.end_reverie.terminal.ReverieTerminalBlock(
+            BlockBehaviour.Properties.of()
+                .setId(BLOCKS.key("reverie_terminal"))
+                .mapColor(MapColor.STONE)
+                .strength(3.0f, 6.0f)
+                .sound(SoundType.STONE)
+                .requiresCorrectToolForDrops()
+        )
+    );
+    public static final RegistryObject<Item> REVERIE_TERMINAL_ITEM = ITEMS.register("reverie_terminal",
+        () -> new BlockItem(REVERIE_TERMINAL_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("reverie_terminal")))
+    );
+
+    /** 取本模组的命名空间 ID。 */
+    public static net.minecraft.resources.Identifier id(String path) {
+        return net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, path);
+    }
+
     // End Reverie 主栏：方块与杂项，图标用重实木
     public static final RegistryObject<CreativeModeTab> END_REVERIE_TAB = CREATIVE_MODE_TABS.register("end_reverie_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.tab"))
@@ -120,6 +141,7 @@ public final class EndReverie {
             .displayItems((parameters, output) -> {
                 output.accept(DENSE_TIMBER_ITEM.get());
                 output.accept(RICH_SOIL_ITEM.get());
+                output.accept(REVERIE_TERMINAL_ITEM.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -146,6 +168,12 @@ public final class EndReverie {
         ITEMS.register(modBusGroup);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modBusGroup);
+
+        // 新末终端：配方类型、序列化器、菜单、方块实体
+        io.github.dasylound.end_reverie.terminal.EndReverieTerminalRegisters.RECIPE_TYPES.register(modBusGroup);
+        io.github.dasylound.end_reverie.terminal.EndReverieTerminalRegisters.RECIPE_SERIALIZERS.register(modBusGroup);
+        io.github.dasylound.end_reverie.terminal.EndReverieTerminalRegisters.MENU_TYPES.register(modBusGroup);
+        io.github.dasylound.end_reverie.terminal.EndReverieTerminalRegisters.BLOCK_ENTITY_TYPES.register(modBusGroup);
 
         // Register the item to a creative tab
         BuildCreativeModeTabContentsEvent.BUS.addListener(EndReverie::addCreative);
@@ -188,6 +216,11 @@ public final class EndReverie {
             // Some client setup code
             LOGGER.info("HELLO FROM CLIENT SETUP");
             LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
+
+            // 绑定新末终端的 GUI
+            event.enqueueWork(() -> net.minecraft.client.gui.screens.MenuScreens.register(
+                io.github.dasylound.end_reverie.terminal.EndReverieTerminalRegisters.REVERIE_TERMINAL_MENU.get(),
+                io.github.dasylound.end_reverie.terminal.ReverieTerminalScreen::new));
         }
     }
 }

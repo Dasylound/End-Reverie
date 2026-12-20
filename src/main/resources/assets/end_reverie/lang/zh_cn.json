@@ -9,5 +9,8 @@
   "item.end_reverie.decayed_wood": "摧枯朽木",
   "item.end_reverie.shadow_powder": "影化粉",
   "item.end_reverie.obsidian_tear": "黑曜之泪",
-  "item.end_reverie.living_marrow_handle": "活髓之柄"
+  "item.end_reverie.living_marrow_handle": "活髓之柄",
+  "block.end_reverie.reverie_terminal": "终极工作台",
+  "item.end_reverie.reverie_terminal": "终极工作台",
+  "container.end_reverie.reverie_terminal": "新末终端"
 }

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "end_reverie:block/reverie_terminal_top",
+    "up": "end_reverie:block/reverie_terminal_top",
+    "east": "end_reverie:block/reverie_terminal_side",
+    "west": "end_reverie:block/reverie_terminal_side",
+    "north": "end_reverie:block/reverie_terminal_front",
+    "south": "end_reverie:block/reverie_terminal_front",
+    "particle": "end_reverie:block/reverie_terminal_front"
+  }
+}
