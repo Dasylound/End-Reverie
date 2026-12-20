@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "PBF",
+    "RRC",
+    "SHS"
+  ],
+  "key": {
+    "P": "minecraft:oak_planks",
+    "B": "minecraft:oak_planks",
+    "F": "minecraft:hopper",
+    "R": "minecraft:redstone",
+    "C": "minecraft:crafter",
+    "S": "minecraft:smooth_stone",
+    "H": "end_reverie:dense_timber"
+  },
+  "result": {
+    "id": "end_reverie:reverie_terminal",
+    "count": 1
+  }
+}
