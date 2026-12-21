@@ -26,7 +26,8 @@ import java.util.Optional;
  * - 燃料放入即开始倒计时：总时长 = 该燃料原版燃烧 tick × 1.5（煤 1600×1.5=2400 tick=2 分钟）。
  * - 信号强度 = 剩余 tick / 总 tick × 15（线性递减，向下取整）。
  * - 倒计时到 0 后保持 0；中途把燃料取出，本次倒计时照常走完（不因燃料消失清零）。
- * - 只有「换上不同种类的燃料」或「从无燃料到有燃料」才重新计时；同种燃料被消耗导致数量变化不重触发。
+ * - 燃料种类变化，或倒计时归零后燃料槽仍有燃料（补煤 / 高炉持续燃烧）时重新计时；
+ *   仅同种燃料被消耗导致的数量变化不重触发。
  */
 public class SilverGeneratorBlockEntity extends BlockEntity {
     private static final int FUEL_SLOT = 1;                 // AbstractFurnaceBlockEntity.SLOT_FUEL
@@ -67,10 +68,14 @@ public class SilverGeneratorBlockEntity extends BlockEntity {
 
         FuelValues fuelValues = level.fuelValues();
         String currentFuelId = getFuelId(fuel, fuelValues);
-        boolean isNewFuel = !currentFuelId.isEmpty() && !currentFuelId.equals(be.lastFuelId);
+        boolean hasFuel = !currentFuelId.isEmpty();
+        boolean fuelChanged = hasFuel && !currentFuelId.equals(be.lastFuelId);
+        // 倒计时已归零（含从未计时）但燃料槽仍有燃料 → 重新计时。
+        // 覆盖「取出燃料后倒计时走完又补上同种燃料」「首次放入燃料」等场景。
+        boolean restartAfterSpent = hasFuel && be.remainingTicks <= 0;
 
-        // 3. 换上不同燃料（或首次放入）→ 重新计时
-        if (isNewFuel) {
+        // 3. 换上新燃料 / 倒计时结束后仍有燃料 → 重新计时
+        if (fuelChanged || restartAfterSpent) {
             int burnTicks = fuelValues.burnDuration(fuel);
             be.totalTicks = (int) Math.round(burnTicks * 1.5);
             be.remainingTicks = be.totalTicks;
