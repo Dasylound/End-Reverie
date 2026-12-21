@@ -202,6 +202,20 @@ public final class EndReverie {
             new Item.Properties().setId(ITEMS.key("silver_powder")).stacksTo(16))
     );
 
+    // 研钵：工具定位。主手持银丝右键，消耗 1 银丝掉落 3 银粉（参考堆肥桶）。
+    // 合成：上排居中 1 木棍，中排两端 + 下排整排紫水晶（原版工作台）。
+    public static final RegistryObject<Block> MORTAR = BLOCKS.register("mortar",
+        () -> new MortarBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("mortar"))
+            .mapColor(MapColor.COLOR_PURPLE)
+            .strength(1.5F, 6.0F)
+            .sound(SoundType.STONE)
+        )
+    );
+    public static final RegistryObject<Item> MORTAR_ITEM = ITEMS.register("mortar",
+        () -> new BlockItem(MORTAR.get(), new Item.Properties().setId(ITEMS.key("mortar")))
+    );
+
     // ==================== 银工具五件套 ====================
     // 伤害参数 = 最终伤害 - 2（玩家基础1 + 银材料bonus1）；攻速参数 = 最终攻速 - 4
     public static final RegistryObject<Item> SILVER_SWORD = ITEMS.register("silver_sword",
@@ -389,6 +403,7 @@ public final class EndReverie {
                 output.accept(SILVER_GENERATOR_ITEM.get());
                 output.accept(REDSTONE_BLOCKER_ITEM.get());
                 output.accept(REVERIE_TERMINAL_ITEM.get());
+                output.accept(MORTAR_ITEM.get());
                 output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
             }).build());
 
@@ -404,6 +419,7 @@ public final class EndReverie {
                 output.accept(LIVING_MARROW_HANDLE.get());
                 output.accept(SILVER_WIRE.get());
                 output.accept(SILVER_POWDER.get());
+                output.accept(MORTAR_ITEM.get());
                 output.accept(SILVER_SWORD.get());
                 output.accept(SILVER_AXE.get());
                 output.accept(SILVER_PICKAXE.get());
