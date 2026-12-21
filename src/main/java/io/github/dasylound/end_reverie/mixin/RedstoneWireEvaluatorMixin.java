@@ -18,22 +18,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * getIncomingWireSignal（直接读相邻线的 POWER 属性），完全绕过
  * BlockStateBase.getSignal，所以只拦后者对红石粉链路无效。
  *
- * DefaultRedstoneWireEvaluator 与 ExperimentalRedstoneWireEvaluator 都继承
- * 这两个基类方法，因此在基类拦截即可同时覆盖两种求值器。
- *
  * 判定用「当前正在计算功率的红石线位置」：落在阻断区内则把它收到的功率归零，
  * 于是该格红石线 POWER=0，信号无法穿过阻断区，回路断开。
  */
 @Mixin(RedstoneWireEvaluator.class)
 public abstract class RedstoneWireEvaluatorMixin {
 
-    // 确定性诊断：确认本 mixin 何时被调用、收到什么 pos。用 log4j 保证写入 latest.log。
+    // 确定性诊断：类加载即输出，用来确认 mixin 是否真的被应用到目标类。
     private static final Logger endReverie$LOGGER = LogManager.getLogger("EndReverie-RedstoneMixin");
     private static volatile int endReverie$diagCount = 0;
 
+    static {
+        endReverie$LOGGER.info("MIXIN APPLIED: RedstoneWireEvaluatorMixin class initialized");
+    }
+
     private static void endReverie$diag(String where, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
         int n = endReverie$diagCount;
-        if (n < 5) {
+        if (n < 20) {
             endReverie$diagCount = n + 1;
             endReverie$LOGGER.info("CALLED {} at pos={} inRange={}", where, pos,
                     RedstoneBlockerUtil.inRange(level, pos));
