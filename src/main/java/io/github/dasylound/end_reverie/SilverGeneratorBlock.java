@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -70,7 +71,28 @@ public class SilverGeneratorBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
-    // 支持比较器读取模拟信号
+    // 作为红石信号源：红石线/红石粉可直接从任意面取电（这是玩家最常用的接线方式）
+    @Override
+    protected boolean isSignalSource(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof SilverGeneratorBlockEntity generator) {
+            return generator.getSignalStrength();
+        }
+        return 0;
+    }
+
+    @Override
+    protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        // 中继器/比较器可直线取电，与 getSignal 保持一致
+        return getSignal(state, level, pos, direction);
+    }
+
+    // 同时支持比较器读取模拟信号（任意面可读，与原版容器一致）
     @Override
     protected boolean hasAnalogOutputSignal(BlockState state) {
         return true;
@@ -78,9 +100,6 @@ public class SilverGeneratorBlock extends BaseEntityBlock {
 
     @Override
     protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
-        // 只从扁形口（橙红面的相反面）输出；其它面读到 0
-        Direction outputSide = state.getValue(FACING).getOpposite();
-        if (direction != outputSide) return 0;
         BlockEntity be = level.getBlockEntity(pos);
         if (be instanceof SilverGeneratorBlockEntity generator) {
             return generator.getSignalStrength();
