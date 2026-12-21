@@ -33,4 +33,7 @@
   "item.end_reverie.silver_generator": "Silver Generator",
   "block.end_reverie.redstone_blocker": "Redstone Blocker",
   "item.end_reverie.redstone_blocker": "Redstone Blocker"
+  "block.end_reverie.reverie_terminal": "Ultimate Workbench",
+  "item.end_reverie.reverie_terminal": "Ultimate Workbench",
+  "container.end_reverie.reverie_terminal": "Reverie Terminal"
 }
