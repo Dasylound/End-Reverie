@@ -290,6 +290,22 @@ public final class EndReverie {
             () -> new BlockEntityType<>(SilverGeneratorBlockEntity::new, Set.of(SILVER_GENERATOR.get()))
         );
 
+    // ==================== 红石阻断器（红石器）====================
+    // 放下即生效：以自身为中心各轴 ±2 格（5×5×5）内所有红石信号归零，回路无法闭合。
+    // 拦截逻辑在 RedstoneBlockerMixin 中，本方块仅作为范围查询的标记。
+    public static final RegistryObject<Block> REDSTONE_BLOCKER = BLOCKS.register("redstone_blocker",
+        () -> new RedstoneBlockerBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("redstone_blocker"))
+            .mapColor(MapColor.METAL)
+            .strength(3.0F, 6.0F)
+            .sound(SoundType.METAL)
+            .requiresCorrectToolForDrops()
+        )
+    );
+    public static final RegistryObject<Item> REDSTONE_BLOCKER_ITEM = ITEMS.register("redstone_blocker",
+        () -> new BlockItem(REDSTONE_BLOCKER.get(), new Item.Properties().setId(ITEMS.key("redstone_blocker")))
+    );
+
     // End Reverie 主栏：方块与杂项，图标用重实木
     public static final RegistryObject<CreativeModeTab> END_REVERIE_TAB = CREATIVE_MODE_TABS.register("end_reverie_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.tab"))
@@ -303,6 +319,7 @@ public final class EndReverie {
                 output.accept(DEEPSLATE_SILVER_ORE_ITEM.get());
                 output.accept(SILVER_BLOCK_ITEM.get());
                 output.accept(SILVER_GENERATOR_ITEM.get());
+                output.accept(REDSTONE_BLOCKER_ITEM.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑

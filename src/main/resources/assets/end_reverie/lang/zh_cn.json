@@ -30,5 +30,7 @@
   "item.end_reverie.silver_block": "银块",
   "item.end_reverie.silver_spear": "银矛",
   "block.end_reverie.silver_generator": "银发电机",
-  "item.end_reverie.silver_generator": "银发电机"
+  "item.end_reverie.silver_generator": "银发电机",
+  "block.end_reverie.redstone_blocker": "红石阻断器",
+  "item.end_reverie.redstone_blocker": "红石阻断器"
 }
