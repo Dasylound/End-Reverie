@@ -541,10 +541,18 @@ public final class EndReverie {
             LOGGER.info("HELLO FROM CLIENT SETUP");
             LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
 
-            // 绑定新末终端的 GUI
-            event.enqueueWork(() -> net.minecraft.client.gui.screens.MenuScreens.register(
-                io.github.dasylound.end_reverie.terminal.EndReverieTerminalRegisters.REVERIE_TERMINAL_MENU.get(),
-                io.github.dasylound.end_reverie.terminal.ReverieTerminalScreen::new));
+            event.enqueueWork(() -> {
+                // 绑定新末终端的 GUI
+                net.minecraft.client.gui.screens.MenuScreens.register(
+                    io.github.dasylound.end_reverie.terminal.EndReverieTerminalRegisters.REVERIE_TERMINAL_MENU.get(),
+                    io.github.dasylound.end_reverie.terminal.ReverieTerminalScreen::new);
+
+                // 银粉用 cutout 渲染层：透明区域被裁剪，呈现红石粉那样的中心点状粉末，
+                // 而不是 solid 层下一整块实心的"地毯"。
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                    SILVER_POWDER_BLOCK.get(),
+                    net.minecraft.client.renderer.chunk.ChunkSectionLayer.CUTOUT);
+            });
         }
     }
 }
