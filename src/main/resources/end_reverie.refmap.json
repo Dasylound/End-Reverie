@@ -5,6 +5,14 @@
     },
     "GrindstoneSlotMixin": {
       "method:mayPlace": "a"
+    },
+    "RedstoneBlockerMixin": {
+      "method:getSignal": "a",
+      "method:getDirectSignal": "b"
+    },
+    "RedstoneWireEvaluatorMixin": {
+      "method:getBlockSignal": "a",
+      "method:getIncomingWireSignal": "b"
     }
   }
 }

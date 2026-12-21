@@ -22,8 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(BlockBehaviour.BlockStateBase.class)
 public abstract class RedstoneBlockerMixin {
 
-    @Inject(method = "getSignal(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I",
-            at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getSignal", at = @At("HEAD"), cancellable = true)
     private void endReverie$blockSignal(BlockGetter level, BlockPos pos, Direction direction,
                                         CallbackInfoReturnable<Integer> cir) {
         if (RedstoneBlockerUtil.inRange(level, pos)) {
@@ -31,8 +30,7 @@ public abstract class RedstoneBlockerMixin {
         }
     }
 
-    @Inject(method = "getDirectSignal(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I",
-            at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getDirectSignal", at = @At("HEAD"), cancellable = true)
     private void endReverie$blockDirectSignal(BlockGetter level, BlockPos pos, Direction direction,
                                               CallbackInfoReturnable<Integer> cir) {
         if (RedstoneBlockerUtil.inRange(level, pos)) {

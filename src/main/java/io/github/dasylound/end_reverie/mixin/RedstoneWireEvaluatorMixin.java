@@ -25,19 +25,28 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(RedstoneWireEvaluator.class)
 public abstract class RedstoneWireEvaluatorMixin {
 
+    // 一次性诊断：确认本 mixin 的注入是否真的在运行（重启后看日志）。
+    private static boolean endReverie$logged = false;
+
+    private static void endReverie$diag() {
+        if (!endReverie$logged) {
+            endReverie$logged = true;
+            System.out.println("[end_reverie] RedstoneWireEvaluatorMixin ACTIVE");
+        }
+    }
+
     /** 红石线从相邻红石线收到的功率：范围内归零 */
-    @Inject(method = "getIncomingWireSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)I",
-            at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getIncomingWireSignal", at = @At("RETURN"), cancellable = true)
     private void endReverie$blockWirePower(Level level, BlockPos pos,
                                            CallbackInfoReturnable<Integer> cir) {
+        endReverie$diag();
         if (RedstoneBlockerUtil.inRange(level, pos)) {
             cir.setReturnValue(0);
         }
     }
 
     /** 红石线从相邻信号源（红石火把等）收到的功率：范围内归零 */
-    @Inject(method = "getBlockSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)I",
-            at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getBlockSignal", at = @At("HEAD"), cancellable = true)
     private void endReverie$blockWireSource(Level level, BlockPos pos,
                                             CallbackInfoReturnable<Integer> cir) {
         if (RedstoneBlockerUtil.inRange(level, pos)) {
