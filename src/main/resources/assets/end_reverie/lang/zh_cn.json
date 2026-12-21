@@ -32,8 +32,11 @@
   "block.end_reverie.silver_generator": "银发电机",
   "item.end_reverie.silver_generator": "银发电机",
   "block.end_reverie.redstone_blocker": "红石阻断器",
-  "item.end_reverie.redstone_blocker": "红石阻断器"
+  "item.end_reverie.redstone_blocker": "红石阻断器",
   "block.end_reverie.reverie_terminal": "终极工作台",
   "item.end_reverie.reverie_terminal": "终极工作台",
-  "container.end_reverie.reverie_terminal": "新末终端"
+  "container.end_reverie.reverie_terminal": "新末终端",
+  "entity.end_reverie.lower_vampire": "下级吸血鬼",
+  "item.end_reverie.lower_vampire_spawn_egg": "下级吸血鬼刷怪蛋",
+  "effect.end_reverie.suppress_lifesteal": "抑制吸血"
 }

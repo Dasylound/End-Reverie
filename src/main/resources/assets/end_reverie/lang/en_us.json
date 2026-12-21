@@ -32,8 +32,11 @@
   "block.end_reverie.silver_generator": "Silver Generator",
   "item.end_reverie.silver_generator": "Silver Generator",
   "block.end_reverie.redstone_blocker": "Redstone Blocker",
-  "item.end_reverie.redstone_blocker": "Redstone Blocker"
+  "item.end_reverie.redstone_blocker": "Redstone Blocker",
   "block.end_reverie.reverie_terminal": "Ultimate Workbench",
   "item.end_reverie.reverie_terminal": "Ultimate Workbench",
-  "container.end_reverie.reverie_terminal": "Reverie Terminal"
+  "container.end_reverie.reverie_terminal": "Reverie Terminal",
+  "entity.end_reverie.lower_vampire": "Lesser Vampire",
+  "item.end_reverie.lower_vampire_spawn_egg": "Lesser Vampire Spawn Egg",
+  "effect.end_reverie.suppress_lifesteal": "Lifesteal Suppression"
 }

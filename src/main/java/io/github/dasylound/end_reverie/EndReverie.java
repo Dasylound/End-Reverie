@@ -11,11 +11,20 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.component.TypedEntityData;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.equipment.ArmorType;
@@ -32,7 +41,12 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.GrindstoneEvent;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
@@ -64,6 +78,8 @@ public final class EndReverie {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
     // 方块实体注册器
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
+    // 生物实体注册器
+    public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
 
     // 重实木：9 压 1 的致密木头，比原木更硬、更难挖、难燃耐烧、可作燃料
     public static final RegistryObject<Block> DENSE_TIMBER = BLOCKS.register("dense_timber",
@@ -321,6 +337,21 @@ public final class EndReverie {
             new Item.Properties().setId(ITEMS.key("reverie_terminal")))
     );
 
+    // ==================== 下级吸血鬼（被银套装克制的特殊生物）====================
+    public static final RegistryObject<EntityType<LowerVampireEntity>> LOWER_VAMPIRE =
+        ENTITY_TYPES.register("lower_vampire",
+            () -> EntityType.Builder.<LowerVampireEntity>of(LowerVampireEntity::new, MobCategory.MONSTER)
+                .sized(0.6F, 1.95F)   // 人形尺寸，与僵尸一致
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("lower_vampire")))
+        );
+    // 刷怪蛋：1.21 通过 ENTITY_DATA 组件绑定实体类型
+    public static final RegistryObject<Item> LOWER_VAMPIRE_SPAWN_EGG = ITEMS.register("lower_vampire_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("lower_vampire_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(LOWER_VAMPIRE.get(), new CompoundTag())))
+    );
+
     /** 取本模组的命名空间 ID。 */
     public static net.minecraft.resources.Identifier id(String path) {
         return net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, path);
@@ -341,6 +372,7 @@ public final class EndReverie {
                 output.accept(SILVER_GENERATOR_ITEM.get());
                 output.accept(REDSTONE_BLOCKER_ITEM.get());
                 output.accept(REVERIE_TERMINAL_ITEM.get());
+                output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -380,6 +412,18 @@ public final class EndReverie {
         CREATIVE_MODE_TABS.register(modBusGroup);
         // Register block entities
         BLOCK_ENTITY_TYPES.register(modBusGroup);
+        // 生物实体与状态效果
+        ENTITY_TYPES.register(modBusGroup);
+        VampireEffects.MOB_EFFECTS.register(modBusGroup);
+
+        // 下级吸血鬼：属性、生成规则、伤害事件
+        EntityAttributeCreationEvent.BUS.addListener(EndReverie::onEntityAttributes);
+        SpawnPlacementRegisterEvent.BUS.addListener(EndReverie::onSpawnPlacement);
+        LivingDamageEvent.BUS.addListener(VampireEvents::onLivingDamage);
+        LivingHurtEvent.BUS.addListener(VampireEvents::onLivingHurt);
+        // 客户端：模型层与渲染器
+        EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
+        EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
 
         // 新末终端：配方类型、序列化器、菜单、方块实体
         io.github.dasylound.end_reverie.terminal.EndReverieTerminalRegisters.RECIPE_TYPES.register(modBusGroup);
@@ -399,6 +443,30 @@ public final class EndReverie {
 
         // Register our mod's ForgeConfigSpec so that Forge can create and load the config file for us
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+    }
+
+    /** 注册下级吸血鬼的属性（20 血 / 3 伤 / 0.8 移速） */
+    private static void onEntityAttributes(EntityAttributeCreationEvent event) {
+        event.put(LOWER_VAMPIRE.get(), LowerVampireEntity.createAttributes().build());
+    }
+
+    /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
+    private static void onSpawnPlacement(SpawnPlacementRegisterEvent event) {
+        event.register(LOWER_VAMPIRE.get(), SpawnPlacementTypes.ON_GROUND,
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            (type, level, reason, pos, random) ->
+                net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
+            SpawnPlacementRegisterEvent.Operation.REPLACE);
+    }
+
+    /** 注册模型层（客户端） */
+    private static void onRegisterLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(LowerVampireRenderer.LAYER_LOCATION, LowerVampireRenderer::createBodyLayer);
+    }
+
+    /** 注册实体渲染器（客户端） */
+    private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(LOWER_VAMPIRE.get(), LowerVampireRenderer::new);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
