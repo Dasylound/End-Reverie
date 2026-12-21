@@ -185,6 +185,23 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("silver_wire")))
     );
 
+    // 银粉：银丝分解产物（1 银丝 -> 3 银粉），最多堆叠 16。
+    // 可像红石粉一样铺在方块顶面（装饰用，不导电）；临时银特质附魔后续接入研钵。
+    public static final RegistryObject<Block> SILVER_POWDER_BLOCK = BLOCKS.register("silver_powder",
+        () -> new Block(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("silver_powder"))
+            .mapColor(MapColor.METAL)
+            .noCollision()
+            .replaceable()
+            .strength(0.2F)
+            .sound(SoundType.SAND)
+        )
+    );
+    public static final RegistryObject<Item> SILVER_POWDER = ITEMS.register("silver_powder",
+        () -> new SilverPowderItem(SILVER_POWDER_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("silver_powder")).stacksTo(16))
+    );
+
     // ==================== 银工具五件套 ====================
     // 伤害参数 = 最终伤害 - 2（玩家基础1 + 银材料bonus1）；攻速参数 = 最终攻速 - 4
     public static final RegistryObject<Item> SILVER_SWORD = ITEMS.register("silver_sword",
@@ -386,6 +403,7 @@ public final class EndReverie {
                 output.accept(OBSIDIAN_TEAR.get());
                 output.accept(LIVING_MARROW_HANDLE.get());
                 output.accept(SILVER_WIRE.get());
+                output.accept(SILVER_POWDER.get());
                 output.accept(SILVER_SWORD.get());
                 output.accept(SILVER_AXE.get());
                 output.accept(SILVER_PICKAXE.get());
