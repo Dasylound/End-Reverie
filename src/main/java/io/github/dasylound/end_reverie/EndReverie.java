@@ -553,6 +553,10 @@ public final class EndReverie {
                     SILVER_POWDER_BLOCK.get(),
                     net.minecraft.client.renderer.chunk.ChunkSectionLayer.CUTOUT);
             });
+
+            // 手持银特质物品的蓝白光晕粒子
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                SilverGlintParticles::onClientPostTick);
         }
     }
 }
