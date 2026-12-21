@@ -24,13 +24,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(RedstoneWireEvaluator.class)
 public abstract class RedstoneWireEvaluatorMixin {
 
-    // 确定性诊断：类加载即输出，用来确认 mixin 是否真的被应用到目标类。
+    // 方法级诊断：确认注入点是否真的被调用（只在 mixin 生效时才会输出）。
     private static final Logger endReverie$LOGGER = LogManager.getLogger("EndReverie-RedstoneMixin");
     private static volatile int endReverie$diagCount = 0;
-
-    static {
-        endReverie$LOGGER.info("MIXIN APPLIED: RedstoneWireEvaluatorMixin class initialized");
-    }
 
     private static void endReverie$diag(String where, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
         int n = endReverie$diagCount;

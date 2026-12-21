@@ -27,10 +27,6 @@ public abstract class RedstoneBlockerMixin {
     private static final Logger endReverie$LOGGER = LogManager.getLogger("EndReverie-RedstoneMixin");
     private static volatile int endReverie$diagCount = 0;
 
-    static {
-        endReverie$LOGGER.info("MIXIN APPLIED: RedstoneBlockerMixin class initialized");
-    }
-
     private static void endReverie$diag(String where, BlockGetter level, BlockPos pos) {
         int n = endReverie$diagCount;
         if (n < 20) {
