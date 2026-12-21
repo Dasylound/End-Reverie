@@ -43,5 +43,19 @@
   "container.end_reverie.reverie_terminal": "新末终端",
   "entity.end_reverie.lower_vampire": "下级吸血鬼",
   "item.end_reverie.lower_vampire_spawn_egg": "下级吸血鬼刷怪蛋",
-  "effect.end_reverie.suppress_lifesteal": "抑制吸血"
+  "effect.end_reverie.suppress_lifesteal": "抑制吸血",
+  "item.end_reverie.sapphire": "瑟瑟",
+  "item.end_reverie.topaz": "托帕石",
+  "item.end_reverie.garnet": "石榴石",
+  "item.end_reverie.black_tourmaline": "黑碧玺",
+  "item.end_reverie.moonstone": "月光石",
+  "block.end_reverie.sapphire_ore": "蓝宝石矿石",
+  "item.end_reverie.sapphire_ore": "蓝宝石矿石",
+  "block.end_reverie.black_tourmaline_ore": "黑碧玺矿石",
+  "item.end_reverie.black_tourmaline_ore": "黑碧玺矿石",
+  "block.end_reverie.moonstone_ore": "月光石矿石",
+  "item.end_reverie.moonstone_ore": "月光石矿石",
+  "block.end_reverie.infernal_chef": "炼狱厨子",
+  "item.end_reverie.infernal_chef": "炼狱厨子",
+  "container.end_reverie.infernal_chef": "炼狱厨子"
 }

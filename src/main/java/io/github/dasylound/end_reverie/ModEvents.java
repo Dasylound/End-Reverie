@@ -1,8 +1,11 @@
 package io.github.dasylound.end_reverie;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -13,6 +16,12 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.loot.LootPool;
+import net.minecraft.world.level.storage.loot.entries.LootItem;
+import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraftforge.event.LootTableLoadEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
@@ -90,5 +99,78 @@ public final class ModEvents {
             ? new ItemStack(net.minecraft.world.item.Items.PIGLIN_HEAD)
             : new ItemStack(net.minecraft.world.item.Items.WITHER_SKELETON_SKULL);
         event.getDrops().add(new ItemEntity(victim.level(), victim.getX(), victim.getY(), victim.getZ(), head));
+    }
+
+    /**
+     * 挖各种砂岩：5% 概率额外掉托帕石。
+     * 砂岩没有统一 tag，按方块 ID 是否含 sandstone 判断（覆盖普通/红色/平滑/錾制/切制等变体）。
+     */
+    @SubscribeEvent
+    public static void onBreakSandstone(BlockEvent.BreakEvent event) {
+        LevelAccessor accessor = event.getLevel();
+        if (accessor.isClientSide()) return;
+
+        Identifier blockId = BuiltInRegistries.BLOCK.getKey(event.getState().getBlock());
+        if (blockId == null || !blockId.getPath().contains("sandstone")) return;
+
+        if (event.getPlayer().getRandom().nextFloat() < 0.05F) {
+            Block.popResource((ServerLevel) accessor, event.getPos(),
+                EndReverie.TOPAZ.get().getDefaultInstance());
+        }
+    }
+
+    /**
+     * 沙漠神殿箱子：20% 概率掉托帕石。
+     * 往原版战利品表追加一个池：一次 roll、条目为托帕石、条件 randomChance(0.2)。
+     */
+    @SubscribeEvent
+    public static void onLootTableLoad(LootTableLoadEvent event) {
+        if (!event.getName().equals(Identifier.fromNamespaceAndPath("minecraft", "chests/desert_pyramid"))) return;
+        if (event.getTable() == null) return;
+
+        LootPool pool = LootPool.lootPool()
+            .setRolls(net.minecraft.world.level.storage.loot.providers.number.ConstantValue.exactly(1.0F))
+            .add(LootItem.lootTableItem(EndReverie.TOPAZ.get()))
+            .when(LootItemRandomChanceCondition.randomChance(0.2F))
+            .name("end_reverie_topaz")
+            .build();
+        event.getTable().addPool(pool);
+    }
+
+    /**
+     * 黑碧玺矿石：弱避雷针。
+     * 闪电生成时，若落点水平半径 12 格内有黑碧玺矿石地面，把闪电重定向到该矿石上方。
+     * 半径远小于原版避雷针的 128 格，故称"弱"。
+     */
+    @SubscribeEvent
+    public static void onEntityJoinLightning(EntityJoinLevelEvent event) {
+        Level level = event.getLevel();
+        if (level.isClientSide()) return;
+
+        Entity entity = event.getEntity();
+        if (!(entity instanceof LightningBolt)) return;
+
+        BlockPos strike = entity.blockPosition();
+        BlockPos target = null;
+        int nearestSq = Integer.MAX_VALUE;
+        // 只扫地面一层：从落点高度上下各找 4 格
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -12; dz <= 12; dz++) {
+                int distSq = dx * dx + dz * dz;
+                if (distSq > 144 || distSq >= nearestSq) continue;
+                for (int dy = -4; dy <= 4; dy++) {
+                    BlockPos p = strike.offset(dx, dy, dz);
+                    if (level.getBlockState(p).is(EndReverie.BLACK_TOURMALINE_ORE.get())) {
+                        target = p;
+                        nearestSq = distSq;
+                        break;
+                    }
+                }
+            }
+        }
+        if (target != null) {
+            // 重定向到矿石上方一格
+            entity.setPos(target.getX() + 0.5, target.getY() + 1, target.getZ() + 0.5);
+        }
     }
 }

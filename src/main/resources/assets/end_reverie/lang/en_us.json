@@ -43,5 +43,19 @@
   "container.end_reverie.reverie_terminal": "Reverie Terminal",
   "entity.end_reverie.lower_vampire": "Lesser Vampire",
   "item.end_reverie.lower_vampire_spawn_egg": "Lesser Vampire Spawn Egg",
-  "effect.end_reverie.suppress_lifesteal": "Lifesteal Suppression"
+  "effect.end_reverie.suppress_lifesteal": "Lifesteal Suppression",
+  "item.end_reverie.sapphire": "Sapphire",
+  "item.end_reverie.topaz": "Topaz",
+  "item.end_reverie.garnet": "Garnet",
+  "item.end_reverie.black_tourmaline": "Black Tourmaline",
+  "item.end_reverie.moonstone": "Moonstone",
+  "block.end_reverie.sapphire_ore": "Sapphire Ore",
+  "item.end_reverie.sapphire_ore": "Sapphire Ore",
+  "block.end_reverie.black_tourmaline_ore": "Black Tourmaline Ore",
+  "item.end_reverie.black_tourmaline_ore": "Black Tourmaline Ore",
+  "block.end_reverie.moonstone_ore": "Moonstone Ore",
+  "item.end_reverie.moonstone_ore": "Moonstone Ore",
+  "block.end_reverie.infernal_chef": "Infernal Chef",
+  "item.end_reverie.infernal_chef": "Infernal Chef",
+  "container.end_reverie.infernal_chef": "Infernal Chef"
 }
