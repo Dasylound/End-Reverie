@@ -29,13 +29,15 @@ public class LowerVampireEntity extends PathfinderMob {
         super(entityType, level);
     }
 
-    /** 属性：20 血 / 3 攻击伤害 / 0.8 移速（僵尸级） */
+    /** 属性：30 血 / 4 攻击伤害 / 0.52 移速 / 攻速 1.0 / 追踪 45 / 护甲 4 */
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes()
-            .add(Attributes.MAX_HEALTH, 20.0D)
-            .add(Attributes.ATTACK_DAMAGE, 3.0D)
-            .add(Attributes.MOVEMENT_SPEED, 0.8D)
-            .add(Attributes.ATTACK_SPEED, 1.0D);
+            .add(Attributes.MAX_HEALTH, 30.0D)
+            .add(Attributes.ATTACK_DAMAGE, 4.0D)
+            .add(Attributes.MOVEMENT_SPEED, 0.52D)
+            .add(Attributes.ATTACK_SPEED, 1.0D)
+            .add(Attributes.FOLLOW_RANGE, 45.0D)
+            .add(Attributes.ARMOR, 4.0D);
     }
 
     @Override

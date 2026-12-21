@@ -4,8 +4,6 @@ import io.github.dasylound.end_reverie.RedstoneBlockerUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.redstone.RedstoneWireEvaluator;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,25 +22,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(RedstoneWireEvaluator.class)
 public abstract class RedstoneWireEvaluatorMixin {
 
-    // 方法级诊断：确认注入点是否真的被调用（只在 mixin 生效时才会输出）。
-    private static final Logger endReverie$LOGGER = LogManager.getLogger("EndReverie-RedstoneMixin");
-    private static volatile int endReverie$diagCount = 0;
-
-    private static void endReverie$diag(String where, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
-        int n = endReverie$diagCount;
-        if (n < 20) {
-            endReverie$diagCount = n + 1;
-            endReverie$LOGGER.info("CALLED {} at pos={} inRange={}", where, pos,
-                    RedstoneBlockerUtil.inRange(level, pos));
-        }
-    }
-
-    /** 红石线从相邻信号源（红石火把等）收到的功率：范围内归零。
-     *  calculateTargetStrength 第一步无条件调用它，是最可靠的诊断点。 */
+    /** 红石线从相邻信号源（红石火把等）收到的功率：范围内归零。 */
     @Inject(method = "getBlockSignal", at = @At("RETURN"), cancellable = true)
     private void endReverie$blockWireSource(Level level, BlockPos pos,
                                             CallbackInfoReturnable<Integer> cir) {
-        endReverie$diag("getBlockSignal", level, pos);
         if (RedstoneBlockerUtil.inRange(level, pos)) {
             cir.setReturnValue(0);
         }
@@ -52,7 +35,6 @@ public abstract class RedstoneWireEvaluatorMixin {
     @Inject(method = "getIncomingWireSignal", at = @At("RETURN"), cancellable = true)
     private void endReverie$blockWirePower(Level level, BlockPos pos,
                                            CallbackInfoReturnable<Integer> cir) {
-        endReverie$diag("getIncomingWireSignal", level, pos);
         if (RedstoneBlockerUtil.inRange(level, pos)) {
             cir.setReturnValue(0);
         }
