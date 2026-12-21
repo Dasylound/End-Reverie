@@ -1,10 +1,18 @@
 {
   "mappings": {
     "CropBlockMixin": {
-      "method:getGrowthSpeed": "a"
+      "method:getGrowthSpeed": "getGrowthSpeed"
     },
     "GrindstoneSlotMixin": {
-      "method:mayPlace": "a"
+      "method:mayPlace": "mayPlace"
+    },
+    "RedstoneBlockerMixin": {
+      "method:getSignal": "getSignal",
+      "method:getDirectSignal": "getDirectSignal"
+    },
+    "RedstoneWireEvaluatorMixin": {
+      "method:getBlockSignal": "getBlockSignal",
+      "method:getIncomingWireSignal": "getIncomingWireSignal"
     }
   }
 }

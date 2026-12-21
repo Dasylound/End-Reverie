@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "end_reverie:silver"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "end_reverie:silver"
+      }
+    ]
+  }
+}

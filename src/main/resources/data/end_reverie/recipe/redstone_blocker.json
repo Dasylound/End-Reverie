@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "R": "minecraft:redstone",
+    "W": "end_reverie:silver_wire",
+    "I": "end_reverie:silver_ingot"
+  },
+  "pattern": [
+    " W ",
+    "RIR",
+    "III"
+  ],
+  "result": {
+    "count": 1,
+    "id": "end_reverie:redstone_blocker"
+  }
+}

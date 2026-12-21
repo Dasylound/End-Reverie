@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#minecraft:is_badlands",
+  "features": "end_reverie:silver_ore_extra",
+  "step": "underground_ores"
+}
