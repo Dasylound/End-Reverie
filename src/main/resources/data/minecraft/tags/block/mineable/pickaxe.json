@@ -3,6 +3,9 @@
   "values": [
     "end_reverie:silver_ore",
     "end_reverie:deepslate_silver_ore",
-    "end_reverie:silver_block"
+    "end_reverie:silver_block",
+    "end_reverie:sapphire_ore",
+    "end_reverie:black_tourmaline_ore",
+    "end_reverie:moonstone_ore"
   ]
 }

@@ -165,6 +165,10 @@ public final class EndReverie {
             .setId(ITEMS.key("frail_crystal_grasp"))
             // sword 提供武器标记与攻速基准；attributes 会覆盖其默认属性，所以下面把属性写齐
             .sword(CRYSTAL, 6.0F, -2.0F)
+            // 攻击使用戳刺（STAB）动画，时长 6 tick 与原版默认一致
+            .component(net.minecraft.core.component.DataComponents.SWING_ANIMATION,
+                new net.minecraft.world.item.component.SwingAnimation(
+                    net.minecraft.world.item.SwingAnimationType.STAB, 6))
             .attributes(ItemAttributeModifiers.builder()
                 .add(Attributes.ATTACK_DAMAGE,
                     new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, 5.0, AttributeModifier.Operation.ADD_VALUE),
@@ -530,6 +534,10 @@ public final class EndReverie {
                 output.accept(REVERIE_TERMINAL_ITEM.get());
                 output.accept(INFERNAL_CHEF_ITEM.get());
                 output.accept(MORTAR_ITEM.get());
+                // 三种宝石矿石方块（从神匠栏移入新末主栏）
+                output.accept(SAPPHIRE_ORE_ITEM.get());
+                output.accept(BLACK_TOURMALINE_ORE_ITEM.get());
+                output.accept(MOONSTONE_ORE_ITEM.get());
                 output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
             }).build());
 
@@ -547,9 +555,6 @@ public final class EndReverie {
                 output.accept(GARNET.get());
                 output.accept(BLACK_TOURMALINE.get());
                 output.accept(MOONSTONE.get());
-                output.accept(SAPPHIRE_ORE_ITEM.get());
-                output.accept(BLACK_TOURMALINE_ORE_ITEM.get());
-                output.accept(MOONSTONE_ORE_ITEM.get());
                 output.accept(DECAYED_WOOD.get());
                 output.accept(SHADOW_POWDER.get());
                 output.accept(OBSIDIAN_TEAR.get());
@@ -625,6 +630,9 @@ public final class EndReverie {
 
         // 黑碧玺矿石：弱避雷针（雷击落点附近有小半径矿石时重定向过来）
         EntityJoinLevelEvent.BUS.addListener(ModEvents::onEntityJoinLightning);
+        net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed.BUS.addListener(ModEvents::onGemOreBreakSpeed);
+        net.minecraftforge.event.entity.player.PlayerEvent.ItemSmeltedEvent.BUS.addListener(ModEvents::onGemSmelted);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(ModEvents::onCrystalEquipTick);
 
         // Register our mod's ForgeConfigSpec so that Forge can create and load the config file for us
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);

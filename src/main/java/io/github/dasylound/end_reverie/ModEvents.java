@@ -23,6 +23,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraftforge.event.LootTableLoadEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 
@@ -171,6 +172,73 @@ public final class ModEvents {
         if (target != null) {
             // 重定向到矿石上方一格
             entity.setPos(target.getX() + 0.5, target.getY() + 1, target.getZ() + 0.5);
+        }
+    }
+
+    /**
+     * 三种宝石矿石：只有金镐 / 铜镐 / 银镐能正常速度挖。
+     * 其他镐子（含木/石/铁/钻石/下界合金）也能挖坏，但速度压到原来的 8%，非常慢。
+     * 掉落数 -1 由战利品表实现：白名单镐掉 1 个 + 20% 额外 1 个；其他镐只保留那 20% 额外 1 个。
+     */
+    @SubscribeEvent
+    public static void onGemOreBreakSpeed(PlayerEvent.BreakSpeed event) {
+        Block block = event.getState().getBlock();
+        if (block != EndReverie.SAPPHIRE_ORE.get()
+            && block != EndReverie.BLACK_TOURMALINE_ORE.get()
+            && block != EndReverie.MOONSTONE_ORE.get()) return;
+
+        ItemStack held = event.getEntity().getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (held.is(Items.GOLDEN_PICKAXE)
+            || held.is(Items.COPPER_PICKAXE)
+            || held.is(EndReverie.SILVER_PICKAXE.get())) return;
+
+        event.setNewSpeed(Math.max(0.01F, event.getNewSpeed() * 0.08F));
+    }
+
+    /** 记录每个玩家上一 tick 主手是否拿着晶胞，用于捕捉"切出"瞬间。 */
+    private static final java.util.Map<Player, Boolean> CRYSTAL_IN_HAND =
+        new java.util.WeakHashMap<>();
+
+    /**
+     * 鞣弱水御晶胞"切出"粒子：从背包/物品栏/副手把晶胞切到主手的瞬间，
+     * 在手前生成少量末影微粒（6 颗），服务端发包让所有客户端可见。
+     */
+    @SubscribeEvent
+    public static void onCrystalEquipTick(net.minecraftforge.event.TickEvent.PlayerTickEvent.Post event) {
+        if (event.side() != net.minecraftforge.fml.LogicalSide.SERVER) return;
+        Player player = event.player();
+        boolean now = player.getMainHandItem().is(EndReverie.FRAIL_CRYSTAL_GRASP.get());
+        boolean before = Boolean.TRUE.equals(CRYSTAL_IN_HAND.put(player, now));
+        if (now && !before && player.level() instanceof ServerLevel level) {
+            net.minecraft.world.phys.Vec3 forward = player.getForward();
+            double x = player.getX() + forward.x * 0.7;
+            double y = player.getY() + 1.2;
+            double z = player.getZ() + forward.z * 0.7;
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                x, y, z, 6, 0.16, 0.16, 0.16, 0.02);
+        }
+    }
+
+    /**
+     * 烧炼宝石矿石时，玩家从熔炉取出产物有 20% 概率额外获得 1 个同种宝石。
+     * 和挖掘掉落的"小概率爆两个"保持一致；普通熔炉与炼狱厨子都会触发。
+     */
+    @SubscribeEvent
+    public static void onGemSmelted(PlayerEvent.ItemSmeltedEvent event) {
+        ItemStack smelted = event.getSmelting();
+        if (smelted.isEmpty()) return;
+        if (!smelted.is(EndReverie.SAPPHIRE.get())
+            && !smelted.is(EndReverie.BLACK_TOURMALINE.get())
+            && !smelted.is(EndReverie.MOONSTONE.get())) return;
+
+        Player player = event.getEntity();
+        if (player.getRandom().nextFloat() < 0.2F) {
+            ItemStack bonus = smelted.copy();
+            bonus.setCount(1);
+            // 背包放不下就掉在脚下，避免吞掉奖励
+            if (!player.getInventory().add(bonus)) {
+                player.drop(bonus, false);
+            }
         }
     }
 }

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 1.0,
+  "ingredient": "end_reverie:moonstone_ore",
+  "result": {
+    "id": "end_reverie:moonstone"
+  }
+}

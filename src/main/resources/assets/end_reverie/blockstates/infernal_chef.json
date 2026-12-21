@@ -1,33 +1,33 @@
 {
   "variants": {
     "facing=east,lit=false": {
-      "model": "minecraft:block/furnace",
+      "model": "end_reverie:block/infernal_chef",
       "y": 90
     },
     "facing=east,lit=true": {
-      "model": "minecraft:block/furnace_on",
+      "model": "end_reverie:block/infernal_chef_on",
       "y": 90
     },
     "facing=north,lit=false": {
-      "model": "minecraft:block/furnace"
+      "model": "end_reverie:block/infernal_chef"
     },
     "facing=north,lit=true": {
-      "model": "minecraft:block/furnace_on"
+      "model": "end_reverie:block/infernal_chef_on"
     },
     "facing=south,lit=false": {
-      "model": "minecraft:block/furnace",
+      "model": "end_reverie:block/infernal_chef",
       "y": 180
     },
     "facing=south,lit=true": {
-      "model": "minecraft:block/furnace_on",
+      "model": "end_reverie:block/infernal_chef_on",
       "y": 180
     },
     "facing=west,lit=false": {
-      "model": "minecraft:block/furnace",
+      "model": "end_reverie:block/infernal_chef",
       "y": 270
     },
     "facing=west,lit=true": {
-      "model": "minecraft:block/furnace_on",
+      "model": "end_reverie:block/infernal_chef_on",
       "y": 270
     }
   }

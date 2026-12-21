@@ -2,6 +2,8 @@
   "type": "minecraft:block",
   "pools": [
     {
+      "name": "gem_base",
+      "rolls": 1.0,
       "bonus_rolls": 0.0,
       "entries": [
         {
@@ -9,6 +11,7 @@
           "children": [
             {
               "type": "minecraft:item",
+              "name": "end_reverie:sapphire_ore",
               "conditions": [
                 {
                   "condition": "minecraft:match_tool",
@@ -25,27 +28,85 @@
                     }
                   }
                 }
-              ],
-              "name": "end_reverie:sapphire_ore"
+              ]
             },
             {
               "type": "minecraft:item",
-              "functions": [
+              "name": "end_reverie:sapphire",
+              "conditions": [
                 {
-                  "enchantment": "minecraft:fortune",
-                  "formula": "minecraft:ore_drops",
-                  "function": "minecraft:apply_bonus"
-                },
+                  "condition": "minecraft:any_of",
+                  "terms": [
+                    {
+                      "condition": "minecraft:match_tool",
+                      "predicate": {
+                        "items": "minecraft:golden_pickaxe"
+                      }
+                    },
+                    {
+                      "condition": "minecraft:match_tool",
+                      "predicate": {
+                        "items": "minecraft:copper_pickaxe"
+                      }
+                    },
+                    {
+                      "condition": "minecraft:match_tool",
+                      "predicate": {
+                        "items": "end_reverie:silver_pickaxe"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "functions": [
                 {
                   "function": "minecraft:explosion_decay"
                 }
-              ],
-              "name": "end_reverie:sapphire"
+              ]
             }
           ]
         }
-      ],
-      "rolls": 1.0
+      ]
+    },
+    {
+      "name": "gem_bonus",
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "end_reverie:sapphire",
+          "conditions": [
+            {
+              "condition": "minecraft:random_chance",
+              "chance": 0.2
+            },
+            {
+              "condition": "minecraft:inverted",
+              "term": {
+                "condition": "minecraft:match_tool",
+                "predicate": {
+                  "predicates": {
+                    "minecraft:enchantments": [
+                      {
+                        "enchantments": "minecraft:silk_touch",
+                        "levels": {
+                          "min": 1
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "functions": [
+            {
+              "function": "minecraft:explosion_decay"
+            }
+          ]
+        }
+      ]
     }
   ],
   "random_sequence": "end_reverie:blocks/sapphire_ore"
