@@ -126,14 +126,15 @@ public final class EndReverie {
     );
 
     // ==================== 银材质定义 ====================
-    // 银工具材料：耐久160、挖掘速度5.0（石4与铁6之间）、石级挖掘、伤害加成1.0、附魔9、铁锭修复
-    public static final ToolMaterial SILVER_TOOL_MATERIAL = new ToolMaterial(
-        BlockTags.INCORRECT_FOR_STONE_TOOL, 160, 5.0F, 1.0F, 9, ItemTags.IRON_TOOL_MATERIALS
-    );
-    // 银矛材料：矛伤害完全来自材料 bonus（最终伤害 = 玩家基础1 + bonus = 3.5 → bonus 2.5）
-    // 附魔6、耐久160、石级挖掘、银锭修复（独立 tag，与银工具套的铁锭修复区分）
+    // 银锭修复材料标签（银工具套与银矛共用，银锭可修复银制工具/武器）
     public static final TagKey<Item> SILVER_TOOL_MATERIALS =
         TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MODID, "silver_tool_materials"));
+    // 银工具材料：耐久160、挖掘速度5.0（石4与铁6之间）、石级挖掘、伤害加成1.0、附魔9、银锭修复
+    public static final ToolMaterial SILVER_TOOL_MATERIAL = new ToolMaterial(
+        BlockTags.INCORRECT_FOR_STONE_TOOL, 160, 5.0F, 1.0F, 9, SILVER_TOOL_MATERIALS
+    );
+    // 银矛材料：矛伤害完全来自材料 bonus（最终伤害 = 玩家基础1 + bonus = 3.5 → bonus 2.5）
+    // 附魔6、耐久160、石级挖掘、银锭修复
     public static final ToolMaterial SILVER_SPEAR_MATERIAL = new ToolMaterial(
         BlockTags.INCORRECT_FOR_STONE_TOOL, 160, 5.0F, 2.5F, 6, SILVER_TOOL_MATERIALS
     );
