@@ -473,6 +473,38 @@ public final class EndReverie {
         // Some common setup code
         LOGGER.info("HELLO FROM COMMON SETUP");
 
+        // ===== 临时确定性诊断：确认 Mixin 配置是否被注册、目标类是否被注入 =====
+        try {
+            Class<?> mixinsClass = Class.forName("org.spongepowered.asm.mixin.Mixins");
+            Object configs = mixinsClass.getMethod("getConfigs").invoke(null);
+            LOGGER.info("MIXIN DIAG: registeredConfigs={}", configs);
+        } catch (Throwable t) {
+            LOGGER.error("MIXIN DIAG: getConfigs failed", t);
+        }
+        String[] mixinTargets = {
+                "net.minecraft.world.level.block.CropBlock",
+                "net.minecraft.world.inventory.GrindstoneMenu$2",
+                "net.minecraft.world.inventory.GrindstoneMenu$3",
+                "net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase",
+                "net.minecraft.world.level.redstone.RedstoneWireEvaluator"
+        };
+        for (String tn : mixinTargets) {
+            try {
+                Class<?> c = Class.forName(tn);
+                int n = 0;
+                for (var m : c.getDeclaredMethods()) {
+                    if (m.getName().toLowerCase().contains("endreverie")) {
+                        LOGGER.info("MIXIN DIAG: [{}] injected={}", tn, m.getName());
+                        n++;
+                    }
+                }
+                LOGGER.info("MIXIN DIAG: [{}] injectedCount={}", tn, n);
+            } catch (Throwable t) {
+                LOGGER.error("MIXIN DIAG: target {} failed", tn, t);
+            }
+        }
+        // ===== 诊断结束 =====
+
         if (Config.logDirtBlock)
             LOGGER.info("DIRT BLOCK >> {}", ForgeRegistries.BLOCKS.getKey(Blocks.DIRT));
 
