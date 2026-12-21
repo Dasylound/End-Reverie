@@ -19,7 +19,7 @@ public final class SilverGlintRenderTypes {
 
     private static RenderType createGlint(TextureTransform transform) {
         RenderSetup setup = RenderSetup.builder(RenderPipelines.GLINT)
-            .withTexture("Sampler0", EndReverie.id("misc/silver_glint"))
+            .withTexture("Sampler0", EndReverie.id("textures/misc/silver_glint.png"))
             .setTextureTransform(transform)
             .createRenderSetup();
         return RenderType.create("end_reverie_silver_glint", setup);

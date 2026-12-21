@@ -194,7 +194,7 @@ public final class EndReverie {
     // 银粉：银丝分解产物（1 银丝 -> 3 银粉），最多堆叠 16。
     // 可像红石粉一样铺在方块顶面（装饰用，不导电）；临时银特质附魔后续接入研钵。
     public static final RegistryObject<Block> SILVER_POWDER_BLOCK = BLOCKS.register("silver_powder",
-        () -> new Block(BlockBehaviour.Properties.of()
+        () -> new SilverPowderBlock(BlockBehaviour.Properties.of()
             .setId(BLOCKS.key("silver_powder"))
             .mapColor(MapColor.METAL)
             .noCollision()
