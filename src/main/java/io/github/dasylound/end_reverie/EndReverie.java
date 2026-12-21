@@ -16,6 +16,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.item.equipment.EquipmentAsset;
@@ -46,6 +47,7 @@ import org.slf4j.Logger;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 // The value here should match an entry in the META-INF/mods.toml file
 @Mod(EndReverie.MODID)
@@ -60,6 +62,8 @@ public final class EndReverie {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
     // Create a Deferred Register to hold CreativeModeTabs which will all be registered under the "end_reverie" namespace
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+    // 方块实体注册器
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
 
     // 重实木：9 压 1 的致密木头，比原木更硬、更难挖、难燃耐烧、可作燃料
     public static final RegistryObject<Block> DENSE_TIMBER = BLOCKS.register("dense_timber",
@@ -267,6 +271,25 @@ public final class EndReverie {
         () -> new BlockItem(SILVER_BLOCK.get(), new Item.Properties().setId(ITEMS.key("silver_block")))
     );
 
+    // ==================== 银发电机（红石器）====================
+    // 贴高炉放置，读燃料槽按时长输出递减红石信号。橙红面(FACING)贴高炉，扁形口输出。
+    public static final RegistryObject<Block> SILVER_GENERATOR = BLOCKS.register("silver_generator",
+        () -> new SilverGeneratorBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("silver_generator"))
+            .mapColor(MapColor.METAL)
+            .strength(3.0F, 6.0F)
+            .sound(SoundType.METAL)
+            .requiresCorrectToolForDrops()
+        )
+    );
+    public static final RegistryObject<Item> SILVER_GENERATOR_ITEM = ITEMS.register("silver_generator",
+        () -> new BlockItem(SILVER_GENERATOR.get(), new Item.Properties().setId(ITEMS.key("silver_generator")))
+    );
+    public static final RegistryObject<BlockEntityType<SilverGeneratorBlockEntity>> SILVER_GENERATOR_BE_TYPE =
+        BLOCK_ENTITY_TYPES.register("silver_generator",
+            () -> new BlockEntityType<>(SilverGeneratorBlockEntity::new, Set.of(SILVER_GENERATOR.get()))
+        );
+
     // End Reverie 主栏：方块与杂项，图标用重实木
     public static final RegistryObject<CreativeModeTab> END_REVERIE_TAB = CREATIVE_MODE_TABS.register("end_reverie_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.tab"))
@@ -279,6 +302,7 @@ public final class EndReverie {
                 output.accept(SILVER_ORE_ITEM.get());
                 output.accept(DEEPSLATE_SILVER_ORE_ITEM.get());
                 output.accept(SILVER_BLOCK_ITEM.get());
+                output.accept(SILVER_GENERATOR_ITEM.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -316,6 +340,8 @@ public final class EndReverie {
         ITEMS.register(modBusGroup);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modBusGroup);
+        // Register block entities
+        BLOCK_ENTITY_TYPES.register(modBusGroup);
 
         // Register the item to a creative tab
         BuildCreativeModeTabContentsEvent.BUS.addListener(EndReverie::addCreative);
