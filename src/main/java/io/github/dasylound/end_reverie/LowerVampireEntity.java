@@ -12,7 +12,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
-import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -22,7 +21,8 @@ import net.minecraft.world.level.Level;
  * 下级吸血鬼：被银套装克制的人形怪物。
  * - 攻击玩家与村民
  * - 攻击命中时吸血（回复自身 0.25 点生命值），受「抑制吸血」效果时停止
- * 伤害加成、银甲吸收、抑制吸血施加等逻辑见 {@link VampireEvents}。
+ * - 目标穿齐银甲时：追踪范围 45→10、攻速 1.0→0.5、荆棘 II 反伤
+ * 伤害加成、银甲吸收、抑制吸血施加、荆棘反伤等逻辑见 {@link VampireEvents}。
  */
 public class LowerVampireEntity extends PathfinderMob {
     public LowerVampireEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
@@ -48,9 +48,10 @@ public class LowerVampireEntity extends PathfinderMob {
         // 平时缓慢游荡
         this.goalSelector.addGoal(2, new RandomStrollGoal(this, 0.8D));
         // 目标：玩家、村民、铁傀儡（会反击的村民守卫）
-        this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, true));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Villager.class, true));
-        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, IronGolem.class, true));
+        // 用 SilverAwareTargetGoal：穿齐银甲的目标追踪范围从 45 削减到 10
+        this.targetSelector.addGoal(1, new SilverAwareTargetGoal<>(this, Player.class, true));
+        this.targetSelector.addGoal(2, new SilverAwareTargetGoal<>(this, Villager.class, true));
+        this.targetSelector.addGoal(3, new SilverAwareTargetGoal<>(this, IronGolem.class, true));
     }
 
     /**

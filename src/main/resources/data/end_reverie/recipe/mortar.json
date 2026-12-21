@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    "A A",
+    "AAA"
+  ],
+  "key": {
+    "S": "minecraft:stick",
+    "A": "minecraft:amethyst_shard"
+  },
+  "result": {
+    "count": 1,
+    "id": "end_reverie:mortar"
+  }
+}
