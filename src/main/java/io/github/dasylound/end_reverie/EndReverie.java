@@ -4,6 +4,11 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
@@ -19,8 +24,10 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.GrindstoneEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -93,6 +100,56 @@ public final class EndReverie {
         )
     );
 
+    // 罚斫斧：金斧 + 下界合金升级模板 + 下界合金锭 锻造而来
+    // 14 攻击伤害（1 + 13），攻速沿用金斧（4 - 3 = 1），低耐久 32
+    public static final RegistryObject<Item> PUNISHING_AXE = ITEMS.register("punishing_axe",
+        () -> new Item(new Item.Properties()
+            .setId(ITEMS.key("punishing_axe"))
+            .axe(ToolMaterial.GOLD, 13.0F, -3.0F)
+            .durability(32)
+        )
+    );
+
+    // crystal 材质：耐久 250、附魔值 20、无修理材料（空标签 = 无法修理）
+    // 挖掘标签也用空标签（剑用不到）
+    public static final ToolMaterial CRYSTAL = new ToolMaterial(
+        TagKey.create(Registries.BLOCK, id("none")),
+        250,       // 耐久
+        6.0F,      // 挖掘速度（剑用不到）
+        2.0F,      // 攻击伤害加成（被匕首的 attributes 覆盖，不生效）
+        20,        // 附魔值（高于钻石 10，接近金 22）
+        TagKey.create(Registries.ITEM, id("none")) // 修理材料空标签 = 无法修理
+    );
+
+    // 鞣弱水御晶胞：短剑/匕首，爆炸类伤害，攻速快、距离短、手持加速
+    // 总伤害 7（基础 2 + 5），攻速 2.0（基础 4.0 - 2.0），攻击距离 2.0（基础 3.0 - 1.0）
+    // 移速 +0.02、游泳速度 +0.8
+    // 攻击伤害/攻速用官方 base_attack_* ID，提示框才会显示为“武器”而不是“装备”
+    public static final RegistryObject<Item> FRAIL_CRYSTAL_GRASP = ITEMS.register("frail_crystal_grasp",
+        () -> new io.github.dasylound.end_reverie.item.FrailCrystalGraspItem(new Item.Properties()
+            .setId(ITEMS.key("frail_crystal_grasp"))
+            // sword 提供武器标记与攻速基准；attributes 会覆盖其默认属性，所以下面把属性写齐
+            .sword(CRYSTAL, 6.0F, -2.0F)
+            .attributes(ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE,
+                    new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, 5.0, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ATTACK_SPEED,
+                    new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, -2.0, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ENTITY_INTERACTION_RANGE,
+                    new AttributeModifier(id("grasp_attack_range"), -1.0, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.MOVEMENT_SPEED,
+                    new AttributeModifier(id("grasp_movement_speed"), 0.02, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(ForgeMod.SWIM_SPEED.getHolder().get(),
+                    new AttributeModifier(id("grasp_swim_speed"), 0.8, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .build())
+        )
+    );
+
     // 摧枯朽木：木镐损坏时可能掉落的材料
     public static final RegistryObject<Item> DECAYED_WOOD = ITEMS.register("decayed_wood",
         () -> new Item(new Item.Properties().setId(ITEMS.key("decayed_wood")))
@@ -150,6 +207,8 @@ public final class EndReverie {
             .icon(() -> SWORD_OF_APOSTLES.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
                 output.accept(SWORD_OF_APOSTLES.get());
+                output.accept(PUNISHING_AXE.get());
+                output.accept(FRAIL_CRYSTAL_GRASP.get());
                 output.accept(DECAYED_WOOD.get());
                 output.accept(SHADOW_POWDER.get());
                 output.accept(OBSIDIAN_TEAR.get());
@@ -184,6 +243,9 @@ public final class EndReverie {
 
         // 砂轮配方（2 骨头 + 1 燧石 -> 活髓之柄）
         GrindstoneEvent.OnPlaceItem.BUS.addListener(GrindstoneEvents::onGrindstonePlace);
+
+        // 罚斫斧：击杀猪灵/凋零骷髅时 10% 掉头颅
+        LivingDropsEvent.BUS.addListener(ModEvents::onPunishingAxeHeadDrop);
 
         // Register our mod's ForgeConfigSpec so that Forge can create and load the config file for us
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);

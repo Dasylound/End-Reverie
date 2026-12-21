@@ -2,6 +2,10 @@ package io.github.dasylound.end_reverie;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -9,6 +13,7 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 
@@ -64,5 +69,26 @@ public final class ModEvents {
             Block.popResource((ServerLevel) accessor, event.getPos(),
                     EndReverie.DECAYED_WOOD.get().getDefaultInstance());
         }
+    }
+
+    /**
+     * 罚斫斧：主手拿着它击杀猪灵或凋零骷髅时，10% 概率额外掉落对应头颅。
+     */
+    @SubscribeEvent
+    public static void onPunishingAxeHeadDrop(LivingDropsEvent event) {
+        LivingEntity victim = event.getEntity();
+        if (victim.level().isClientSide()) return;
+
+        EntityType<?> type = victim.getType();
+        if (type != EntityType.PIGLIN && type != EntityType.WITHER_SKELETON) return;
+
+        if (!(event.getSource().getEntity() instanceof Player player)) return;
+        if (!player.getMainHandItem().is(EndReverie.PUNISHING_AXE.get())) return;
+        if (player.getRandom().nextFloat() >= 0.1F) return;
+
+        ItemStack head = type == EntityType.PIGLIN
+            ? new ItemStack(net.minecraft.world.item.Items.PIGLIN_HEAD)
+            : new ItemStack(net.minecraft.world.item.Items.WITHER_SKELETON_SKULL);
+        event.getDrops().add(new ItemEntity(victim.level(), victim.getX(), victim.getY(), victim.getZ(), head));
     }
 }
