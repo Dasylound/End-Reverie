@@ -11,7 +11,6 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.animal.golem.IronGolem;
@@ -42,8 +41,8 @@ public class LowerVampireEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        // 近战攻击：速度 1.0，不需要长按记忆
-        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.0D, false));
+        // 近战攻击：速度 1.0，左右手交替挥击（非僵尸式常驻抬手）
+        this.goalSelector.addGoal(1, new VampireAttackGoal(this, 1.0D, false));
         // 平时缓慢游荡
         this.goalSelector.addGoal(2, new RandomStrollGoal(this, 0.8D));
         // 目标：玩家、村民、铁傀儡（会反击的村民守卫）
