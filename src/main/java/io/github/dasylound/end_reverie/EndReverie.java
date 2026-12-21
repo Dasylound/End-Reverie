@@ -11,6 +11,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -129,6 +130,13 @@ public final class EndReverie {
     public static final ToolMaterial SILVER_TOOL_MATERIAL = new ToolMaterial(
         BlockTags.INCORRECT_FOR_STONE_TOOL, 160, 5.0F, 1.0F, 9, ItemTags.IRON_TOOL_MATERIALS
     );
+    // 银矛材料：矛伤害完全来自材料 bonus（最终伤害 = 玩家基础1 + bonus = 3.5 → bonus 2.5）
+    // 附魔6、耐久160、石级挖掘、银锭修复（独立 tag，与银工具套的铁锭修复区分）
+    public static final TagKey<Item> SILVER_TOOL_MATERIALS =
+        TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MODID, "silver_tool_materials"));
+    public static final ToolMaterial SILVER_SPEAR_MATERIAL = new ToolMaterial(
+        BlockTags.INCORRECT_FOR_STONE_TOOL, 160, 5.0F, 2.5F, 6, SILVER_TOOL_MATERIALS
+    );
     public static final ResourceKey<EquipmentAsset> SILVER_EQUIPMENT_ASSET =
         ResourceKey.create(EquipmentAssets.ROOT_ID, Identifier.fromNamespaceAndPath(MODID, "silver"));
     // 银盔甲材料：耐久基数见逐件覆写、护甲 靴2/腿4/胸5/头2、附魔9、韧性1、铁锭修复、银装备资产
@@ -175,6 +183,16 @@ public final class EndReverie {
     public static final RegistryObject<Item> SILVER_HOE = ITEMS.register("silver_hoe",
         () -> new Item(new Item.Properties().setId(ITEMS.key("silver_hoe"))
             .hoe(SILVER_TOOL_MATERIAL, -1.0F, -3.0F))    // 最终伤害1
+    );
+    // 银矛：伤害3.5（材料bonus2.5+玩家基础1）、攻速1.10（参数=1/1.10）、附魔6
+    // 其余冲锋/突刺参数照搬原版铁矛，用法一致
+    public static final RegistryObject<Item> SILVER_SPEAR = ITEMS.register("silver_spear",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_spear"))
+            .spear(
+                SILVER_SPEAR_MATERIAL,
+                1.0F / 1.10F,  // 攻速 1.10（原版铁矛 0.95 → 攻速1.05）
+                0.95F, 0.6F, 2.5F, 8.0F, 6.75F, 5.1F, 11.25F, 4.6F  // 其余照搬铁矛
+            ))
     );
 
     // ==================== 银盔甲四件套 ====================
@@ -276,6 +294,7 @@ public final class EndReverie {
                 output.accept(SILVER_PICKAXE.get());
                 output.accept(SILVER_SHOVEL.get());
                 output.accept(SILVER_HOE.get());
+                output.accept(SILVER_SPEAR.get());
                 output.accept(SILVER_HELMET.get());
                 output.accept(SILVER_CHESTPLATE.get());
                 output.accept(SILVER_LEGGINGS.get());
