@@ -13,6 +13,16 @@
     "RedstoneWireEvaluatorMixin": {
       "method:getBlockSignal": "getBlockSignal",
       "method:getIncomingWireSignal": "getIncomingWireSignal"
+    },
+    "SilverFoilMixin": {
+      "method:hasFoil": "hasFoil"
+    },
+    "SilverSpecialFoilMixin": {
+      "method:hasSpecialAnimatedTexture": "hasSpecialAnimatedTexture"
+    },
+    "SilverGlintBufferMixin": {
+      "method:glint": "glint",
+      "method:glintTranslucent": "glintTranslucent"
     }
   }
 }

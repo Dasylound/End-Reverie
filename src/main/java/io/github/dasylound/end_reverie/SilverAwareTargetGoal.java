@@ -7,9 +7,9 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 
 /**
- * 银甲感知目标：穿齐银甲的目标对吸血鬼的「追踪范围」从 45 削减到 10。
- * - 发现阶段：selector 过滤掉 10 格外的银甲目标（不穿银甲的目标仍按原版 FOLLOW_RANGE=45 发现）。
- * - 追踪阶段：目标已锁定后若穿齐银甲且跑出 10 格，主动放弃，不再追击。
+ * 银甲感知目标：受银保护（整套银甲 / 整套银特质盔甲）的目标对吸血鬼的「追踪范围」从 45 削减到 10。
+ * - 发现阶段：selector 过滤掉 10 格外的银保护目标（无银保护的目标仍按原版 FOLLOW_RANGE=45 发现）。
+ * - 追踪阶段：目标已锁定后若受银保护且跑出 10 格，主动放弃，不再追击。
  */
 public class SilverAwareTargetGoal<T extends LivingEntity> extends NearestAttackableTargetGoal<T> {
 
@@ -27,7 +27,7 @@ public class SilverAwareTargetGoal<T extends LivingEntity> extends NearestAttack
     /** 构造一个绑定到指定 mob 的 selector（静态工厂，避免 super() 前引用 this） */
     private static TargetingConditions.Selector silverRangeSelector(Mob mob) {
         return (LivingEntity candidate, ServerLevel level) -> {
-            if (SilverArmorUtil.isWearingFullSilverArmor(candidate)) {
+            if (SilverArmorUtil.isSilverProtected(candidate)) {
                 return candidate.distanceToSqr(mob) <= SILVER_FOLLOW_RANGE_SQ;
             }
             return true;
@@ -38,7 +38,7 @@ public class SilverAwareTargetGoal<T extends LivingEntity> extends NearestAttack
     @Override
     public boolean canContinueToUse() {
         LivingEntity target = this.mob.getTarget();
-        if (target != null && SilverArmorUtil.isWearingFullSilverArmor(target)
+        if (target != null && SilverArmorUtil.isSilverProtected(target)
             && this.mob.distanceToSqr(target) > SILVER_FOLLOW_RANGE_SQ) {
             return false;
         }

@@ -46,8 +46,8 @@ public class VampireAttackGoal extends MeleeAttackGoal {
     @Override
     protected void checkAndPerformAttack(LivingEntity target) {
         if (this.canPerformAttack(target)) {
-            // 目标穿齐银甲 → 本次攻击冷却翻倍（攻速减半）
-            this.silverCooldown = SilverArmorUtil.isWearingFullSilverArmor(target);
+            // 目标受银保护 → 本次攻击冷却翻倍（攻速减半）
+            this.silverCooldown = SilverArmorUtil.isSilverProtected(target);
             this.resetAttackCooldown();
             this.silverCooldown = false;
             this.mob.swing(this.nextHand);
