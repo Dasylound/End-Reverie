@@ -18,9 +18,20 @@ import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 public class VampireAttackGoal extends MeleeAttackGoal {
     /** 下一击要使用的手，攻击后取反实现交替 */
     private InteractionHand nextHand = InteractionHand.MAIN_HAND;
+    /** 本次攻击冷却是否按「目标穿银甲」翻倍（仅在 resetAttackCooldown 期间为 true） */
+    private boolean silverCooldown = false;
 
     public VampireAttackGoal(PathfinderMob mob, double speedModifier, boolean followingTargetEvenIfNotSeen) {
         super(mob, speedModifier, followingTargetEvenIfNotSeen);
+    }
+
+    /**
+     * 目标穿齐银甲时攻击冷却翻倍（攻速 1.0 → 0.5）。
+     * 只在 silverCooldown 标志置位期间生效，避免影响寻路重算等其他 tick 调整。
+     */
+    @Override
+    protected int adjustedTickDelay(int ticks) {
+        return super.adjustedTickDelay(ticks) * (silverCooldown ? 2 : 1);
     }
 
     /**
@@ -35,7 +46,10 @@ public class VampireAttackGoal extends MeleeAttackGoal {
     @Override
     protected void checkAndPerformAttack(LivingEntity target) {
         if (this.canPerformAttack(target)) {
+            // 目标穿齐银甲 → 本次攻击冷却翻倍（攻速减半）
+            this.silverCooldown = SilverArmorUtil.isWearingFullSilverArmor(target);
             this.resetAttackCooldown();
+            this.silverCooldown = false;
             this.mob.swing(this.nextHand);
             this.mob.doHurtTarget((ServerLevel) this.mob.level(), target);
             // 交替：主手 <-> 副手
