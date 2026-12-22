@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
  * - 输出格（槽 2）不锁。
  * - 火一旦点燃不会熄灭：点燃后燃烧计时被锁在满值，永不走到“消耗燃料重燃”的分支，
  *   因此燃料不会减少、火焰常亮、配方持续熔炼。
- * - GUI 直接复用原版熔炉（原版 FurnaceMenu / FurnaceScreen），配方走原版熔炼表。
+ * - GUI 直接复用原版熔炉（原版 FurnaceMenu / FurnaceScreen），配方走原版熔炼表 + 厨子专用配方表。
  *
  * 实现说明：继承原版 AbstractFurnaceBlockEntity（自带配方匹配、经验、比较器、数据同步），
  * 只覆写 canPlaceItem 做种类锁定、createMenu 指向原版熔炉菜单；燃烧不灭由 InfernalChefBlock
@@ -48,19 +48,134 @@ public class InfernalChefBlockEntity extends AbstractFurnaceBlockEntity {
         super(EndReverie.INFERNAL_CHEF_BE.get(), pos, state, RecipeType.SMELTING);
     }
 
-    /** 服务端每 tick：在调用原版熔炉逻辑之前，把已点燃的炉子燃烧计时锁回满值。 */
+    /** 原版熔炼表缓存；与厨子专用配方一起供炼狱厨子使用。 */
+    private static final net.minecraft.world.item.crafting.RecipeManager.CachedCheck<
+        net.minecraft.world.item.crafting.SingleRecipeInput,
+        net.minecraft.world.item.crafting.SmeltingRecipe> VANILLA_CHECK =
+        net.minecraft.world.item.crafting.RecipeManager.createCheck(RecipeType.SMELTING);
+    private static final net.minecraft.world.item.crafting.RecipeManager.CachedCheck<
+        net.minecraft.world.item.crafting.SingleRecipeInput,
+        net.minecraft.world.item.crafting.SmeltingRecipe> CHEF_CHECK =
+        net.minecraft.world.item.crafting.RecipeManager.createCheck(EndReverie.INFERNAL_CHEF_SMELTING);
+
+    private static net.minecraft.world.item.crafting.RecipeHolder<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe>
+    findRecipe(net.minecraft.world.item.crafting.SingleRecipeInput input, ServerLevel level) {
+        net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.SmeltingRecipe> chef =
+            CHEF_CHECK.getRecipeFor(input, level).orElse(null);
+        return chef != null ? chef : VANILLA_CHECK.getRecipeFor(input, level).orElse(null);
+    }
+
+    /** 服务端每 tick：锁住火焰计时，按“厨子专用配方 + 原版熔炼表”推进烧炼。 */
     public static void tick(ServerLevel level, BlockPos pos, BlockState state, InfernalChefBlockEntity be) {
         // 已点燃（或历史点燃过）时锁住燃烧计时，使其永不耗完、永不消耗燃料。
         if (be.everLit) {
             be.dataAccess.set(AbstractFurnaceBlockEntity.DATA_LIT_TIME, LIT_LOCKED);
             be.dataAccess.set(AbstractFurnaceBlockEntity.DATA_LIT_DURATION, LIT_LOCKED);
         }
-        AbstractFurnaceBlockEntity.serverTick(level, pos, state, be);
-        // 原版逻辑在“有燃料 + 有输入且可熔炼”时会点燃，检测首次点燃并记录。
+        ItemStack resultBefore = be.getItem(2).copy();
+        serverTickCustom(level, pos, state, be);
+        // 首次点燃后永久记录，火焰常亮。
         if (!be.everLit && be.dataAccess.get(AbstractFurnaceBlockEntity.DATA_LIT_TIME) > 0) {
             be.everLit = true;
             be.setChanged();
         }
+        // 每次烧炼完成（输出格产物增加）时，15% 概率触发末影水晶级别的爆炸
+        ItemStack resultAfter = be.getItem(2);
+        boolean completed = resultAfter.getCount() > resultBefore.getCount()
+            && (resultBefore.isEmpty() || ItemStack.isSameItem(resultBefore, resultAfter));
+        if (completed && !be.isRemoved() && level.random.nextFloat() < 0.15F) {
+            level.explode(null, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
+                6.0F, false, net.minecraft.world.level.Level.ExplosionInteraction.BLOCK);
+        }
+    }
+
+    /** 与原版 AbstractFurnaceBlockEntity.serverTick 流程一致，仅把配方查询换成双配方表。 */
+    private static void serverTickCustom(ServerLevel level, BlockPos pos, BlockState state, InfernalChefBlockEntity be) {
+        boolean wasLit = be.dataAccess.get(AbstractFurnaceBlockEntity.DATA_LIT_TIME) > 0;
+        boolean changed = false;
+        if (wasLit) {
+            be.dataAccess.set(AbstractFurnaceBlockEntity.DATA_LIT_TIME,
+                be.dataAccess.get(AbstractFurnaceBlockEntity.DATA_LIT_TIME) - 1);
+        }
+
+        ItemStack fuel = be.getItem(1);
+        ItemStack input = be.getItem(0);
+        boolean hasInput = !input.isEmpty();
+        boolean hasFuel = !fuel.isEmpty();
+        net.minecraft.world.item.crafting.SingleRecipeInput single =
+            new net.minecraft.world.item.crafting.SingleRecipeInput(input);
+        net.minecraft.world.item.crafting.RecipeHolder<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe> recipe =
+            hasInput ? findRecipe(single, level) : null;
+        int maxStack = be.getMaxStackSize();
+        boolean lit = be.dataAccess.get(AbstractFurnaceBlockEntity.DATA_LIT_TIME) > 0;
+
+        if (lit || (hasFuel && hasInput)) {
+            if (!lit && canBurn(recipe, single, maxStack, be, level)) {
+                be.dataAccess.set(AbstractFurnaceBlockEntity.DATA_LIT_TIME, LIT_LOCKED);
+                be.dataAccess.set(AbstractFurnaceBlockEntity.DATA_LIT_DURATION, LIT_LOCKED);
+                lit = true;
+                if (hasFuel) {
+                    Item item = fuel.getItem();
+                    fuel.shrink(1);
+                    if (fuel.isEmpty()) be.setItem(1, item.getCraftingRemainder());
+                }
+            }
+            if (lit && canBurn(recipe, single, maxStack, be, level)) {
+                int progress = be.dataAccess.get(AbstractFurnaceBlockEntity.DATA_COOKING_PROGRESS) + 1;
+                be.dataAccess.set(AbstractFurnaceBlockEntity.DATA_COOKING_PROGRESS, progress);
+                if (progress >= be.dataAccess.get(AbstractFurnaceBlockEntity.DATA_COOKING_TOTAL_TIME)) {
+                    be.dataAccess.set(AbstractFurnaceBlockEntity.DATA_COOKING_PROGRESS, 0);
+                    int totalTime = recipe == null ? 200 : recipe.value().cookingTime();
+                    be.dataAccess.set(AbstractFurnaceBlockEntity.DATA_COOKING_TOTAL_TIME, totalTime);
+                    if (burn(recipe, single, maxStack, be, level)) {
+                        be.setRecipeUsed(recipe);
+                    }
+                    changed = true;
+                }
+            } else {
+                be.dataAccess.set(AbstractFurnaceBlockEntity.DATA_COOKING_PROGRESS, 0);
+            }
+        } else if (be.dataAccess.get(AbstractFurnaceBlockEntity.DATA_COOKING_PROGRESS) > 0) {
+            be.dataAccess.set(AbstractFurnaceBlockEntity.DATA_COOKING_PROGRESS,
+                Math.max(0, be.dataAccess.get(AbstractFurnaceBlockEntity.DATA_COOKING_PROGRESS) - 2));
+        }
+
+        if (wasLit != lit) {
+            changed = true;
+            state = state.setValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT, lit);
+            level.setBlock(pos, state, 3);
+        }
+        if (changed) {
+            setChanged(level, pos, state);
+        }
+    }
+
+    private static boolean canBurn(
+        net.minecraft.world.item.crafting.RecipeHolder<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe> recipe,
+        net.minecraft.world.item.crafting.SingleRecipeInput input, int maxStack, InfernalChefBlockEntity be, ServerLevel level) {
+        if (recipe == null) return false;
+        ItemStack out = recipe.value().assemble(input, level.registryAccess());
+        if (out.isEmpty()) return false;
+        ItemStack slotOut = be.getItem(2);
+        if (slotOut.isEmpty()) return true;
+        return ItemStack.isSameItem(slotOut, out) && slotOut.getCount() < out.getMaxStackSize();
+    }
+
+    private static boolean burn(
+        net.minecraft.world.item.crafting.RecipeHolder<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe> recipe,
+        net.minecraft.world.item.crafting.SingleRecipeInput input, int maxStack, InfernalChefBlockEntity be, ServerLevel level) {
+        if (!canBurn(recipe, input, maxStack, be, level)) return false;
+        ItemStack out = recipe.value().assemble(input, level.registryAccess());
+        ItemStack slotOut = be.getItem(2);
+        if (slotOut.isEmpty()) be.setItem(2, out.copy());
+        else if (ItemStack.isSameItem(slotOut, out)) slotOut.grow(1);
+        // 湿海绵 + 空桶：保留原版熔炉的燃料桶转化
+        if (be.getItem(0).is(net.minecraft.world.level.block.Blocks.WET_SPONGE.asItem())
+            && !be.getItem(1).isEmpty() && be.getItem(1).is(net.minecraft.world.item.Items.BUCKET)) {
+            be.setItem(1, new ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
+        }
+        be.getItem(0).shrink(1);
+        return true;
     }
 
     /** 是否曾经点燃过（一旦点燃，永久保持）。 */

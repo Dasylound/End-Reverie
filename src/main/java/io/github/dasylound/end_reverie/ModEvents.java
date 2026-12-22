@@ -5,6 +5,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -14,6 +15,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootPool;
@@ -25,6 +27,7 @@ import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 
 /**
@@ -238,6 +241,29 @@ public final class ModEvents {
             // 背包放不下就掉在脚下，避免吞掉奖励
             if (!player.getInventory().add(bonus)) {
                 player.drop(bonus, false);
+            }
+        }
+    }
+
+    /**
+     * 石晶：末影水晶爆炸炸掉花岗岩/闪长岩/安山岩/凝灰岩/玄武岩时，每块 5% 概率掉 1 个石晶。
+     * 只在爆炸源是末影水晶实体时触发，普通 TNT / 厨子走火不触发。
+     */
+    @SubscribeEvent
+    public static void onEndCrystalExplosion(ExplosionEvent.Detonate event) {
+        if (!(event.getExplosion().getDirectSourceEntity() instanceof EndCrystal)) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        for (BlockPos pos : event.getAffectedBlocks()) {
+            BlockState state = level.getBlockState(pos);
+            if (!state.is(Blocks.GRANITE) && !state.is(Blocks.DIORITE)
+                && !state.is(Blocks.ANDESITE) && !state.is(Blocks.TUFF)
+                && !state.is(Blocks.BASALT)) continue;
+            if (level.random.nextFloat() < 0.05F) {
+                ItemEntity drop = new ItemEntity(level,
+                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                    new ItemStack(EndReverie.STONE_CRYSTAL.get()));
+                drop.setDefaultPickUpDelay();
+                level.addFreshEntity(drop);
             }
         }
     }

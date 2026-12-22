@@ -97,6 +97,15 @@ public final class EndReverie {
         DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
     public static final RegistryObject<DataComponentType<Long>> SILVER_TRAIT =
         DATA_COMPONENTS.register("silver_trait", () -> SilverTrait.TYPE);
+    // 炼狱厨子专用配方类型与序列化器：与原版熔炼 JSON 格式相同，但只有厨子能识别
+    public static final net.minecraft.world.item.crafting.RecipeType<net.minecraft.world.item.crafting.SmeltingRecipe> INFERNAL_CHEF_SMELTING =
+        net.minecraft.world.item.crafting.RecipeType.register("end_reverie:infernal_chef_smelting");
+    public static final net.minecraft.world.item.crafting.RecipeSerializer<net.minecraft.world.item.crafting.SmeltingRecipe> INFERNAL_CHEF_SMELTING_SERIALIZER =
+        net.minecraft.core.Registry.register(
+            net.minecraft.core.registries.BuiltInRegistries.RECIPE_SERIALIZER,
+            "end_reverie:infernal_chef_smelting",
+            new net.minecraft.world.item.crafting.AbstractCookingRecipe.Serializer<>(
+                InfernalChefSmeltingRecipe::new, 200));
 
     // 重实木：9 压 1 的致密木头，比原木更硬、更难挖、难燃耐烧、可作燃料
     public static final RegistryObject<Block> DENSE_TIMBER = BLOCKS.register("dense_timber",
@@ -402,6 +411,12 @@ public final class EndReverie {
     public static final RegistryObject<Item> MOONSTONE = ITEMS.register("moonstone",
         () -> new Item(new Item.Properties().setId(ITEMS.key("moonstone"))));
 
+    // 石晶（灰绿色水晶，末影水晶炸碎特定岩石时小概率掉落）与晶影泪（末影水晶在炼狱厨子里长时烧炼产物）
+    public static final RegistryObject<Item> STONE_CRYSTAL = ITEMS.register("stone_crystal",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("stone_crystal"))));
+    public static final RegistryObject<Item> CRYSTAL_SHADOW_TEAR = ITEMS.register("crystal_shadow_tear",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("crystal_shadow_tear"))));
+
     // 三种矿石：照搬银矿（硬度3.0/3.0、石头声、需铁级工具、0经验），掉落由 loot table 控制
     public static final RegistryObject<Block> SAPPHIRE_ORE = BLOCKS.register("sapphire_ore",
         () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.of()
@@ -603,6 +618,8 @@ public final class EndReverie {
                 output.accept(GARNET.get());
                 output.accept(BLACK_TOURMALINE.get());
                 output.accept(MOONSTONE.get());
+                output.accept(STONE_CRYSTAL.get());
+                output.accept(CRYSTAL_SHADOW_TEAR.get());
                 output.accept(DECAYED_WOOD.get());
                 output.accept(SHADOW_POWDER.get());
                 output.accept(OBSIDIAN_TEAR.get());
@@ -685,6 +702,9 @@ public final class EndReverie {
         net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed.BUS.addListener(ModEvents::onGemOreBreakSpeed);
         net.minecraftforge.event.entity.player.PlayerEvent.ItemSmeltedEvent.BUS.addListener(ModEvents::onGemSmelted);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(ModEvents::onCrystalEquipTick);
+
+        // 石晶：末影水晶爆炸炸掉花岗岩/闪长岩/安山岩/凝灰岩/玄武岩时小概率掉落
+        net.minecraftforge.event.level.ExplosionEvent.Detonate.BUS.addListener(ModEvents::onEndCrystalExplosion);
 
         // Register our mod's ForgeConfigSpec so that Forge can create and load the config file for us
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);

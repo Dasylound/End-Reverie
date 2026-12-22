@@ -68,5 +68,7 @@
   "item.end_reverie.moonstone_ore": "Moonstone Ore",
   "block.end_reverie.infernal_chef": "Infernal Chef",
   "item.end_reverie.infernal_chef": "Infernal Chef",
-  "container.end_reverie.infernal_chef": "Infernal Chef"
+  "container.end_reverie.infernal_chef": "Infernal Chef",
+  "item.end_reverie.stone_crystal": "Stone Crystal",
+  "item.end_reverie.crystal_shadow_tear": "Crystal Shadow Tear"
 }

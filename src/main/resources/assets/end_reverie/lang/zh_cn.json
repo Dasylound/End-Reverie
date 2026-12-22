@@ -68,5 +68,7 @@
   "item.end_reverie.moonstone_ore": "月光石矿石",
   "block.end_reverie.infernal_chef": "炼狱厨子",
   "item.end_reverie.infernal_chef": "炼狱厨子",
-  "container.end_reverie.infernal_chef": "炼狱厨子"
+  "container.end_reverie.infernal_chef": "炼狱厨子",
+  "item.end_reverie.stone_crystal": "石晶",
+  "item.end_reverie.crystal_shadow_tear": "晶影泪"
 }
