@@ -10,7 +10,8 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 /**
  * 石像鬼渲染器：使用独立模型 {@link GargoyleModel}（Blockbench 导出 29 cube）。
  * 白天石化时切到去色灰石版贴图 {@code gargoyle_stone.png}，入夜恢复蓝灰主体 {@code gargoyle.png}。
- * 模型 bb_main 自带 offset y=24（脚底 y=0 约定），无需像幻翼那样额外抬高。
+ * 模型已按 Blockbench Java Entity 规则转换为 Minecraft 坐标系（+Y 向下），
+ * 足底对齐实体原点 y=0，无需像幻翼那样额外抬高。
  */
 @OnlyIn(Dist.CLIENT)
 public class GargoyleRenderer extends MobRenderer<GargoyleEntity, GargoyleRenderer.GargoyleRenderState, GargoyleModel> {
