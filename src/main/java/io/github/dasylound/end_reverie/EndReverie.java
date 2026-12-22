@@ -208,6 +208,20 @@ public final class EndReverie {
             new Item.Properties().setId(ITEMS.key("silver_powder")).stacksTo(16))
     );
 
+    // 该隐墓土：灰黑色土壤，用原版草方块贴图把绿色改灰黑、去掉会被群系染绿的 tint。
+    // 该隐墓地群系地表顶层专用；硬度/声音照搬草方块，但不像草方块那样蔓延。
+    public static final RegistryObject<Block> CAIN_SOIL = BLOCKS.register("cain_soil",
+        () -> new Block(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("cain_soil"))
+            .mapColor(MapColor.COLOR_GRAY)
+            .strength(0.6F)
+            .sound(SoundType.GRAVEL)
+        )
+    );
+    public static final RegistryObject<Item> CAIN_SOIL_ITEM = ITEMS.register("cain_soil",
+        () -> new BlockItem(CAIN_SOIL.get(), new Item.Properties().setId(ITEMS.key("cain_soil")))
+    );
+
     // 研钵：工具定位。主手持银丝右键，消耗 1 银丝掉落 3 银粉（参考堆肥桶）。
     // 合成：上排居中 1 木棍，中排两端 + 下排整排紫水晶（原版工作台）。
     public static final RegistryObject<Block> MORTAR = BLOCKS.register("mortar",
@@ -442,6 +456,7 @@ public final class EndReverie {
             .displayItems((parameters, output) -> {
                 output.accept(DENSE_TIMBER_ITEM.get());
                 output.accept(RICH_SOIL_ITEM.get());
+                output.accept(CAIN_SOIL_ITEM.get());
                 output.accept(RAW_SILVER.get());
                 output.accept(SILVER_INGOT.get());
                 output.accept(SILVER_ORE_ITEM.get());

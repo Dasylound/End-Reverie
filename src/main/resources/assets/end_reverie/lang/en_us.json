@@ -49,5 +49,8 @@
   "entity.end_reverie.magic_orb_entity": "Magic Orb",
   "entity.end_reverie.blood_spike": "Blood Spike",
   "item.end_reverie.magic_orb": "Magic Orb",
-  "effect.end_reverie.bloodthirst": "Bloodthirst"
+  "effect.end_reverie.bloodthirst": "Bloodthirst",
+  "block.end_reverie.cain_soil": "Cain's Soil",
+  "item.end_reverie.cain_soil": "Cain's Soil",
+  "biome.end_reverie.cain_graveyard": "Cain's Graveyard"
 }
