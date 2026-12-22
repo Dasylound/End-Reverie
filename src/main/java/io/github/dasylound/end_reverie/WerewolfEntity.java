@@ -36,14 +36,22 @@ public class WerewolfEntity extends PathfinderMob {
 
     /** 张嘴撕咬的固定伤害 */
     private static final float BITE_DAMAGE = 11.0F;
-    /** 撕咬张嘴动画持续 tick（客户端由 DATA_BITE_TICKS 驱动） */
+    /** 撕咬动画持续 tick（客户端由 DATA_BITE_TICKS 驱动上半身前倾与张嘴闭合） */
     private static final int BITE_ANIM_TICKS = 14;
+    /** 爪击动画持续 tick（客户端由 DATA_CLAW_TICKS 驱动整臂协同挥出） */
+    private static final int CLAW_ANIM_TICKS = 14;
     /** 撕咬触发概率（其余为爪击） */
     private static final float BITE_CHANCE = 0.45F;
 
     /** 同步给客户端的张嘴动画剩余 tick */
     private static final EntityDataAccessor<Integer> DATA_BITE_TICKS =
         SynchedEntityData.defineId(WerewolfEntity.class, EntityDataSerializers.INT);
+    /** 同步给客户端的爪击动画剩余 tick */
+    private static final EntityDataAccessor<Integer> DATA_CLAW_TICKS =
+        SynchedEntityData.defineId(WerewolfEntity.class, EntityDataSerializers.INT);
+    /** 本次爪击是否由左臂挥出 */
+    private static final EntityDataAccessor<Boolean> DATA_CLAW_LEFT =
+        SynchedEntityData.defineId(WerewolfEntity.class, EntityDataSerializers.BOOLEAN);
 
     public WerewolfEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -65,6 +73,8 @@ public class WerewolfEntity extends PathfinderMob {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_BITE_TICKS, 0);
+        builder.define(DATA_CLAW_TICKS, 0);
+        builder.define(DATA_CLAW_LEFT, true);
     }
 
     @Override
@@ -80,14 +90,27 @@ public class WerewolfEntity extends PathfinderMob {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level().isClientSide() && this.entityData.get(DATA_BITE_TICKS) > 0) {
-            this.entityData.set(DATA_BITE_TICKS, this.entityData.get(DATA_BITE_TICKS) - 1);
+        if (!this.level().isClientSide()) {
+            if (this.entityData.get(DATA_BITE_TICKS) > 0) {
+                this.entityData.set(DATA_BITE_TICKS, this.entityData.get(DATA_BITE_TICKS) - 1);
+            }
+            if (this.entityData.get(DATA_CLAW_TICKS) > 0) {
+                this.entityData.set(DATA_CLAW_TICKS, this.entityData.get(DATA_CLAW_TICKS) - 1);
+            }
         }
     }
 
-    /** 开始张嘴撕咬动画（服务端调用，同步给客户端） */
+    /** 开始张嘴撕咬动画（服务端调用，同步给客户端：胸腰前倾 + 头/下颚/颈/耳整组张嘴闭合） */
     private void startBite() {
+        this.entityData.set(DATA_CLAW_TICKS, 0);
         this.entityData.set(DATA_BITE_TICKS, BITE_ANIM_TICKS);
+    }
+
+    /** 开始爪击动画（服务端调用，同步给客户端：肩/大臂/小臂/爪整组协同挥出） */
+    private void startClaw(boolean left) {
+        this.entityData.set(DATA_BITE_TICKS, 0);
+        this.entityData.set(DATA_CLAW_LEFT, left);
+        this.entityData.set(DATA_CLAW_TICKS, CLAW_ANIM_TICKS);
     }
 
     /** 是否正在张嘴（渲染器/模型读取） */
@@ -95,12 +118,24 @@ public class WerewolfEntity extends PathfinderMob {
         return this.entityData.get(DATA_BITE_TICKS) > 0;
     }
 
-    /** 张嘴开合度 0→1→0（供后续独立模型的下颌动画使用） */
+    /** 张嘴开合度 0→1→0（驱动上身后倾/前倾与下颌张合） */
     public float getBiteOpen(float partialTick) {
         int ticks = this.entityData.get(DATA_BITE_TICKS);
         if (ticks <= 0) return 0.0F;
         float progress = 1.0F - (ticks - partialTick) / (float) BITE_ANIM_TICKS;
         return Mth.clamp((float) Math.sin(progress * Math.PI), 0.0F, 1.0F);
+    }
+
+    /** 爪击挥出进度 0→1（驱动整臂协同抬起、下挥、收回） */
+    public float getClawProgress(float partialTick) {
+        int ticks = this.entityData.get(DATA_CLAW_TICKS);
+        if (ticks <= 0) return 0.0F;
+        return Mth.clamp(1.0F - (ticks - partialTick) / (float) CLAW_ANIM_TICKS, 0.0F, 1.0F);
+    }
+
+    /** 本次爪击是否由左臂挥出 */
+    public boolean isClawLeft() {
+        return this.entityData.get(DATA_CLAW_LEFT);
     }
 
     @Override
@@ -144,12 +179,11 @@ public class WerewolfEntity extends PathfinderMob {
                         wolf.getSoundSource(), 1.0F, 0.85F);
                 }
             } else {
-                // 抬爪爪击：8 点伤害，左右手交替挥击（参考下级吸血鬼）
-                wolf.swing(this.nextHand);
+                // 抬爪爪击：8 点伤害，肩/大臂/小臂/爪整组协同挥出，左右手交替
+                boolean left = this.nextHand == InteractionHand.MAIN_HAND;
+                wolf.startClaw(left);
                 wolf.doHurtTarget((ServerLevel) this.mob.level(), target);
-                this.nextHand = (this.nextHand == InteractionHand.MAIN_HAND)
-                    ? InteractionHand.OFF_HAND
-                    : InteractionHand.MAIN_HAND;
+                this.nextHand = left ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
             }
         }
     }

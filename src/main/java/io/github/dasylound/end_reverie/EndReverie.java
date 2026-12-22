@@ -691,7 +691,7 @@ public final class EndReverie {
         event.registerLayerDefinition(VampireAccessoriesModel.CAPE_LAYER, VampireAccessoriesModel.Cape::createLayer);
         event.registerLayerDefinition(VampireAccessoriesModel.STAFF_LAYER, VampireAccessoriesModel.Staff::createLayer);
         event.registerLayerDefinition(GargoyleModel.LAYER_LOCATION, GargoyleModel::createBodyLayer);
-        event.registerLayerDefinition(WerewolfRenderer.LAYER_LOCATION, WerewolfRenderer::createBodyLayer);
+        event.registerLayerDefinition(WerewolfModel.LAYER_LOCATION, WerewolfModel::createBodyLayer);
     }
 
     /** 注册实体渲染器（客户端） */
