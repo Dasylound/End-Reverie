@@ -1,5 +1,6 @@
 package io.github.dasylound.end_reverie;
 
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -25,11 +26,14 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * 高级吸血鬼：被银套装克制但抗性更强的强化人形怪物。
@@ -37,8 +41,9 @@ import java.util.List;
  * 银克制走 {@link VampireTier#ADVANCED}（削弱版）。
  *
  * 五种攻击方式在对敌时随机排列、没有顺序，各自独立冷却：
- * 1. 召唤 5 只下级吸血鬼（10 秒）
- * 2. 召唤 7 只喋血蝙蝠 + 附近 20×20×20 格玩家失明（10 秒）
+ * 1. 召唤 5 只下级吸血鬼（10 秒；第二次及以上使用需等上一批下级吸血鬼全部死亡）
+ * 2. 召唤 7 只喋血蝙蝠 + 附近 20×20×20 格玩家失明（10 秒；第二次及以上使用需等上一批蝙蝠全部死亡）
+ * 两式召唤各自独立锁定：首次使用无限制，之后必须等该式上一批召唤物全部死亡才能再次释放。
  * 3. 蓄力（参考弩装填 1 秒）投掷黑色魔法球，紫色粒子 + 击退 + 5 伤（6 秒）
  * 4. 召唤唤魔者式红色地刺（6 秒）
  * 5. 靠近目标快速挥击手杖，15 点伤害（1.5 秒，受全局节流）
@@ -56,6 +61,10 @@ public class AdvancedVampireEntity extends PathfinderMob {
     private static final int STAFF_REACH_SQ = 9;          // 3 格内可挥杖
 
     private final int[] cooldowns = new int[5];
+    /** 最近一次召唤出的下级吸血鬼 UUID：该批未全部死亡前不能再放第一式 */
+    private final List<UUID> lastVampireSummon = new ArrayList<>();
+    /** 最近一次召唤出的喋血蝙蝠 UUID：该批未全部死亡前不能再放第二式 */
+    private final List<UUID> lastBatSummon = new ArrayList<>();
     /** 蓄力剩余 tick，>0 表示正在蓄力（第三式） */
     private int chargeTicks = 0;
     /** 蓄力结束瞬间待发射的目标 */
@@ -98,6 +107,35 @@ public class AdvancedVampireEntity extends PathfinderMob {
     public float getChargeProgress(float partialTick) {
         if (this.chargeTicks <= 0) return 0.0F;
         return 1.0F - (this.chargeTicks - partialTick) / (float) CHARGE_TICKS;
+    }
+
+    /** 该批召唤物是否仍有存活者（同时清理已死亡/已卸载的 UUID） */
+    private boolean hasLivingSummons(List<UUID> summonIds) {
+        summonIds.removeIf(uuid -> {
+            Entity minion = this.level().getEntity(uuid);
+            return minion == null || !minion.isAlive() || minion.isRemoved();
+        });
+        return !summonIds.isEmpty();
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        ValueOutput.TypedOutputList<UUID> vampires = output.list("LastVampireSummon", UUIDUtil.STRING_CODEC);
+        for (UUID uuid : this.lastVampireSummon) vampires.add(uuid);
+        ValueOutput.TypedOutputList<UUID> bats = output.list("LastBatSummon", UUIDUtil.STRING_CODEC);
+        for (UUID uuid : this.lastBatSummon) bats.add(uuid);
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.lastVampireSummon.clear();
+        input.listOrEmpty("LastVampireSummon", UUIDUtil.STRING_CODEC)
+            .forEach(this.lastVampireSummon::add);
+        this.lastBatSummon.clear();
+        input.listOrEmpty("LastBatSummon", UUIDUtil.STRING_CODEC)
+            .forEach(this.lastBatSummon::add);
     }
 
     /** 每 tick 推进蓄力并递减各招式冷却 */
@@ -239,10 +277,13 @@ public class AdvancedVampireEntity extends PathfinderMob {
             }
             if (this.globalCooldown > 0) return;
 
-            // 收集当前冷却就绪的招式（第五式需贴近 3 格内），随机选一
+            // 收集当前冷却就绪的招式：两式召唤需等各自上一批召唤物全部死亡；第五式需贴近 3 格内，随机选一
             List<Integer> available = new ArrayList<>();
             for (int i = 0; i < 4; i++) {
-                if (AdvancedVampireEntity.this.cooldowns[i] <= 0) available.add(i);
+                if (AdvancedVampireEntity.this.cooldowns[i] > 0) continue;
+                if (i == 0 && AdvancedVampireEntity.this.hasLivingSummons(AdvancedVampireEntity.this.lastVampireSummon)) continue;
+                if (i == 1 && AdvancedVampireEntity.this.hasLivingSummons(AdvancedVampireEntity.this.lastBatSummon)) continue;
+                available.add(i);
             }
             if (distSq <= STAFF_REACH_SQ && AdvancedVampireEntity.this.cooldowns[4] <= 0) {
                 available.add(4);
@@ -272,6 +313,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
         private void summonVampires() {
             if (!(AdvancedVampireEntity.this.level() instanceof ServerLevel server)) return;
             AdvancedVampireEntity.this.swing(InteractionHand.MAIN_HAND);
+            AdvancedVampireEntity.this.lastVampireSummon.clear();
             for (int i = 0; i < 5; i++) {
                 double angle = (Math.PI * 2.0D * i) / 5.0D + AdvancedVampireEntity.this.random.nextDouble() * 0.5D;
                 double dist = 2.0D + AdvancedVampireEntity.this.random.nextDouble() * 1.5D;
@@ -282,6 +324,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
                 minion.setPos(x, y, z);
                 minion.setYRot((float) (angle * 180.0D / Math.PI));
                 server.addFreshEntity(minion);
+                AdvancedVampireEntity.this.lastVampireSummon.add(minion.getUUID());
             }
             server.playSound(null, AdvancedVampireEntity.this.blockPosition(),
                 SoundEvents.EVOKER_CAST_SPELL, SoundSource.HOSTILE, 1.0F, 0.8F);
@@ -291,6 +334,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
         private void summonBloodthirstyBats() {
             if (!(AdvancedVampireEntity.this.level() instanceof ServerLevel server)) return;
             AdvancedVampireEntity.this.swing(InteractionHand.OFF_HAND);
+            AdvancedVampireEntity.this.lastBatSummon.clear();
             for (int i = 0; i < 7; i++) {
                 double angle = (Math.PI * 2.0D * i) / 7.0D + AdvancedVampireEntity.this.random.nextDouble() * 0.4D;
                 double dist = 1.5D + AdvancedVampireEntity.this.random.nextDouble() * 1.5D;
@@ -301,6 +345,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
                     AdvancedVampireEntity.this.getZ() + Math.sin(angle) * dist);
                 bat.setTarget(AdvancedVampireEntity.this.getTarget());
                 server.addFreshEntity(bat);
+                AdvancedVampireEntity.this.lastBatSummon.add(bat.getUUID());
             }
             // 20×20×20 格（以自身为中心，各轴 ±10 格）内玩家施加失明
             for (Player player : server.getPlayers(p ->
