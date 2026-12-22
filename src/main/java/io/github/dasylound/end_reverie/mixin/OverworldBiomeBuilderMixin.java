@@ -1,8 +1,7 @@
 package io.github.dasylound.end_reverie.mixin;
 
 import com.mojang.datafixers.util.Pair;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import io.github.dasylound.end_reverie.CainGraveyard;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Climate;
@@ -21,10 +20,6 @@ import java.util.function.Consumer;
 @Mixin(OverworldBiomeBuilder.class)
 public abstract class OverworldBiomeBuilderMixin {
 
-    public static final ResourceKey<Biome> CAIN_GRAVEYARD =
-        ResourceKey.create(Registries.BIOME,
-            Identifier.fromNamespaceAndPath("end_reverie", "cain_graveyard"));
-
     @Inject(method = "addBiomes", at = @At("TAIL"))
     private void endReverie$addCainGraveyard(
             Consumer<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> consumer,
@@ -39,7 +34,7 @@ public abstract class OverworldBiomeBuilderMixin {
                 Climate.Parameter.span(-0.30F, 0.30F),   // weirdness
                 0.0F                                      // offset
             ),
-            CAIN_GRAVEYARD
+            CainGraveyard.BIOME_KEY
         ));
     }
 }

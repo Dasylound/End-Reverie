@@ -1,5 +1,6 @@
 package io.github.dasylound.end_reverie.mixin;
 
+import io.github.dasylound.end_reverie.CainGraveyard;
 import io.github.dasylound.end_reverie.EndReverie;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
@@ -21,7 +22,7 @@ public abstract class SurfaceRuleMixin {
         SurfaceRules.RuleSource original = cir.getReturnValue();
         BlockState cainSoil = EndReverie.CAIN_SOIL.get().defaultBlockState();
         SurfaceRules.RuleSource cainRule = SurfaceRules.ifTrue(
-            SurfaceRules.isBiome(OverworldBiomeBuilderMixin.CAIN_GRAVEYARD),
+            SurfaceRules.isBiome(CainGraveyard.BIOME_KEY),
             SurfaceRules.ifTrue(SurfaceRules.ON_FLOOR, SurfaceRules.state(cainSoil))
         );
         cir.setReturnValue(SurfaceRules.sequence(cainRule, original));

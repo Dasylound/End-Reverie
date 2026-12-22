@@ -1,18 +1,19 @@
 {
   "textures": {
-    "particle": "end_reverie:block/cain_log"
+    "particle": "end_reverie:block/cain_log",
+    "log": "end_reverie:block/cain_log"
   },
   "elements": [
     {
       "from": [0, 0, 0],
       "to": [16, 16, 16],
       "faces": {
-        "north": { "uv": [0, 0, 4, 4], "texture": "end_reverie:block/cain_log", "cullface": "north" },
-        "east":  { "uv": [0, 4, 4, 8], "texture": "end_reverie:block/cain_log", "cullface": "east" },
-        "south": { "uv": [4, 0, 8, 4], "texture": "end_reverie:block/cain_log", "cullface": "south" },
-        "west":  { "uv": [4, 4, 8, 8], "texture": "end_reverie:block/cain_log", "cullface": "west" },
-        "up":    { "uv": [0, 8, 4, 12], "texture": "end_reverie:block/cain_log", "cullface": "up" },
-        "down":  { "uv": [8, 0, 12, 4], "texture": "end_reverie:block/cain_log", "cullface": "down" }
+        "north": { "uv": [0, 0, 4, 4], "texture": "#log", "cullface": "north" },
+        "east":  { "uv": [0, 4, 4, 8], "texture": "#log", "cullface": "east" },
+        "south": { "uv": [4, 0, 8, 4], "texture": "#log", "cullface": "south" },
+        "west":  { "uv": [4, 4, 8, 8], "texture": "#log", "cullface": "west" },
+        "up":    { "uv": [0, 8, 4, 12], "texture": "#log", "cullface": "up" },
+        "down":  { "uv": [8, 0, 12, 4], "texture": "#log", "cullface": "down" }
       }
     }
   ]
