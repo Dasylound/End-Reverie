@@ -38,6 +38,9 @@ public class SilverAwareTargetGoal<T extends LivingEntity> extends NearestAttack
         VampireTier tier = VampireTier.of(mob);
         double rangeSq = Math.pow(tier == null ? 10.0D : tier.silverFollowRange, 2);
         return (LivingEntity candidate, ServerLevel level) -> {
+            if (VampireAllegiance.isBoundPlayer(mob, candidate)) {
+                return false;
+            }
             if (werewolfPriority && hasNearbyWerewolf(mob, level)) {
                 return false;
             }
@@ -60,6 +63,9 @@ public class SilverAwareTargetGoal<T extends LivingEntity> extends NearestAttack
     @Override
     public boolean canContinueToUse() {
         LivingEntity target = this.mob.getTarget();
+        if (target != null && VampireAllegiance.isBoundPlayer(this.mob, target)) {
+            return false;
+        }
         if (target != null && SilverArmorUtil.isSilverProtected(target)
             && this.mob.distanceToSqr(target) > this.silverFollowRangeSq) {
             return false;

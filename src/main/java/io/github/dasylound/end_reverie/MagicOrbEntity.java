@@ -59,6 +59,9 @@ public class MagicOrbEntity extends Snowball {
     protected void onHitEntity(EntityHitResult result) {
         Entity target = result.getEntity();
         Entity owner = this.getOwner();
+        if (owner instanceof AdvancedVampireEntity vampire && vampire.isBoundPlayer(target)) {
+            return;
+        }
         if (target instanceof LivingEntity living) {
             DoubleDoubleImmutablePair knockbackDir = this.calculateHorizontalHurtKnockbackDirection(
                 living, this.damageSources().indirectMagic(this, owner));

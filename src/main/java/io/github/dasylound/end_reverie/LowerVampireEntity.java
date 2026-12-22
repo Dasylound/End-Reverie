@@ -17,6 +17,10 @@ import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
+import java.util.UUID;
 
 /**
  * 下级吸血鬼：被银套装克制的人形怪物。
@@ -26,6 +30,9 @@ import net.minecraft.world.level.Level;
  * 伤害加成、银甲吸收、抑制吸血施加、荆棘反伤等逻辑见 {@link VampireEvents}。
  */
 public class LowerVampireEntity extends PathfinderMob {
+    /** 由已缔约的高级吸血鬼召唤时继承的契约玩家 UUID，null 表示普通敌对召唤物 */
+    private UUID alignedPlayerUUID;
+
     public LowerVampireEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
     }
@@ -57,12 +64,34 @@ public class LowerVampireEntity extends PathfinderMob {
         this.targetSelector.addGoal(3, new SilverAwareTargetGoal<>(this, IronGolem.class, true, true));
     }
 
+    public void setAlignedPlayer(UUID alignedPlayerUUID) {
+        this.alignedPlayerUUID = alignedPlayerUUID;
+    }
+
+    /** 是否为契约玩家（友方召唤物不得攻击或吸血） */
+    public boolean isBoundPlayer(Entity entity) {
+        return this.alignedPlayerUUID != null && this.alignedPlayerUUID.equals(entity.getUUID());
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        VampireAllegiance.saveAlignedPlayer(output, this.alignedPlayerUUID);
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.alignedPlayerUUID = VampireAllegiance.readAlignedPlayer(input);
+    }
+
     /**
      * 攻击命中后吸血：目标为玩家或村民时，回复自身 0.25 点生命值。
      * 若自身带有「抑制吸血」效果，则吸血停止。
      */
     @Override
     public boolean doHurtTarget(net.minecraft.server.level.ServerLevel level, Entity target) {
+        if (this.isBoundPlayer(target)) return false;
         boolean dealt = super.doHurtTarget(level, target);
         if (dealt && (target instanceof Player || target instanceof Villager)) {
             if (!this.hasEffect(VampireEffects.SUPPRESS_LIFESTEAL.getHolder().orElseThrow())) {

@@ -65,5 +65,13 @@
   "item.end_reverie.cain_sapling": "该隐树苗",
   "block.end_reverie.petrified_gargoyle": "石化石像鬼",
   "entity.end_reverie.werewolf": "狼人",
-  "item.end_reverie.werewolf_spawn_egg": "狼人刷怪蛋"
+  "item.end_reverie.werewolf_spawn_egg": "狼人刷怪蛋",
+  "item.end_reverie.silver_cross": "银十字架",
+  "chat.end_reverie.vampire_bargain_totem": "你献出 1 个复活图腾，与高级吸血鬼缔结了契约：它将为你而战。",
+  "chat.end_reverie.vampire_bargain_health": "你献出一半生命上限（%s 点），与高级吸血鬼缔结了契约：它将为你而战。",
+  "chat.end_reverie.vampire_bargain_wrong_owner": "这只高级吸血鬼已与其他玩家缔结契约，无法再交易。",
+  "chat.end_reverie.vampire_bargain_cost": "交易需要 1 个复活图腾，或献出一半生命上限（生命上限须高于 2 点）。",
+  "chat.end_reverie.vampire_bargain_drain": "你向契约吸血鬼输送了 %s 点生命。",
+  "chat.end_reverie.vampire_bargain_potion": "治疗药水使契约吸血鬼回复了 %s 点生命。",
+  "chat.end_reverie.vampire_bargain_full": "契约吸血鬼生命值已满。"
 }

@@ -65,5 +65,13 @@
   "item.end_reverie.cain_sapling": "Cain Sapling",
   "block.end_reverie.petrified_gargoyle": "Petrified Gargoyle",
   "entity.end_reverie.werewolf": "Werewolf",
-  "item.end_reverie.werewolf_spawn_egg": "Werewolf Spawn Egg"
+  "item.end_reverie.werewolf_spawn_egg": "Werewolf Spawn Egg",
+  "item.end_reverie.silver_cross": "Silver Cross",
+  "chat.end_reverie.vampire_bargain_totem": "You offered a Totem of Undying and bound the Advanced Vampire to your service.",
+  "chat.end_reverie.vampire_bargain_health": "You offered half your maximum health (%s HP) and bound the Advanced Vampire to your service.",
+  "chat.end_reverie.vampire_bargain_wrong_owner": "This Advanced Vampire is already bound to another player.",
+  "chat.end_reverie.vampire_bargain_cost": "The bargain costs 1 Totem of Undying, or half your maximum health (requires max health above 2 HP).",
+  "chat.end_reverie.vampire_bargain_drain": "You transferred %s HP to your bound vampire.",
+  "chat.end_reverie.vampire_bargain_potion": "The healing potion restored %s HP to your bound vampire.",
+  "chat.end_reverie.vampire_bargain_full": "Your bound vampire is already at full health."
 }

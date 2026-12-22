@@ -107,7 +107,8 @@ public class BloodSpikeEntity extends Entity implements TraceableEntity {
 
     private void dealDamageTo(LivingEntity target) {
         LivingEntity owner = this.getOwner();
-        if (target.isAlive() && !target.isInvulnerable() && target != owner) {
+        if (target.isAlive() && !target.isInvulnerable() && target != owner
+            && !(owner instanceof AdvancedVampireEntity vampire && vampire.isBoundPlayer(target))) {
             if (owner == null) {
                 target.hurt(this.damageSources().generic(), DAMAGE);
             } else {

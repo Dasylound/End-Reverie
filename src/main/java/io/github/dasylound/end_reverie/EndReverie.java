@@ -25,6 +25,7 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -369,6 +370,18 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("raw_silver")))
     );
 
+    // 银十字架：与高级吸血鬼缔结契约的信物（手持右键交易）。
+    // 配方为合成表十字摆 5 银锭；Tool 数据组件标记为工具，银锭耐久 160 / 附魔 18 / 可银锭修复。
+    // 模型仍在制作中，当前用 16×16 占位十字贴图，后续直接替换 textures/item/silver_cross.png 即可。
+    public static final RegistryObject<Item> SILVER_CROSS = ITEMS.register("silver_cross",
+        () -> new Item(new Item.Properties()
+            .setId(ITEMS.key("silver_cross"))
+            .component(DataComponents.TOOL, new Tool(List.of(), 1.0F, 0, true))
+            .durability(160)
+            .enchantable(18)
+            .repairable(SILVER_TOOL_MATERIALS))
+    );
+
     // 银矿石：照搬金矿（硬度3.0/3.0、石头声、需铁级工具、0经验），掉落由 loot table 控制
     public static final RegistryObject<Block> SILVER_ORE = BLOCKS.register("silver_ore",
         () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.of()
@@ -608,6 +621,7 @@ public final class EndReverie {
                 output.accept(SILVER_SHOVEL.get());
                 output.accept(SILVER_HOE.get());
                 output.accept(SILVER_SPEAR.get());
+                output.accept(SILVER_CROSS.get());
                 output.accept(SILVER_HELMET.get());
                 output.accept(SILVER_CHESTPLATE.get());
                 output.accept(SILVER_LEGGINGS.get());
@@ -639,8 +653,11 @@ public final class EndReverie {
         SpawnPlacementRegisterEvent.BUS.addListener(EndReverie::onSpawnPlacement);
         LivingDamageEvent.BUS.addListener(VampireEvents::onLivingDamage);
         LivingHurtEvent.BUS.addListener(VampireEvents::onLivingHurt);
+        LivingHurtEvent.BUS.addListener(VampireTradeEvents::onLivingHurt);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
+        // 银十字架与高级吸血鬼交易 / 友方输血与治疗
+        PlayerInteractEvent.EntityInteract.BUS.addListener(VampireTradeEvents::onEntityInteract);
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
