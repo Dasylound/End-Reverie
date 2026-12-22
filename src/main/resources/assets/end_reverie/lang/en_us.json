@@ -78,5 +78,14 @@
   "item.end_reverie.white_stone": "White Stone",
   "item.end_reverie.white_scabbard": "White Scabbard",
   "block.end_reverie.white_stone_ore": "White Stone Ore",
-  "item.end_reverie.white_stone_ore": "White Stone Ore"
+  "item.end_reverie.white_stone_ore": "White Stone Ore",
+  "block.end_reverie.compressed_iron_block": "Compressed Iron Block",
+  "item.end_reverie.compressed_iron_block": "Compressed Iron Block",
+  "item.end_reverie.black_iron_ingot": "Black Iron Ingot",
+  "block.end_reverie.ink_stone": "Ink Stone",
+  "item.end_reverie.ink_stone": "Ink Stone",
+  "item.end_reverie.mojun_blade": "Mojun Blade",
+  "item.end_reverie.yin_yang_jade": "Yin-Yang Jade",
+  "item.end_reverie.mojun": "Mojun",
+  "effect.end_reverie.ink_slow": "Ink Bind"
 }

@@ -34,9 +34,11 @@ import java.util.function.Function;
  *   "type": "end_reverie:reverie_terminal",
  *   "pattern": ["XXXXX", "..X..", "..."],  最多 5 行、每行最多 5 列
  *   "key": { "X": "minecraft:..." },
+ *   "counts": { "X": 64 },                 可选：每格需要放入的数量，默认 1
  *   "result": { "id": "...", "count": 1 }
  * }
  * 空格用 '.' 表示，表示该格必须为空。
+ * 图案会按非空内容自动裁边，和原版有序合成一样匹配 5×5 网格中的任意位置。
  */
 public class ReverieTerminalRecipe implements CraftingRecipe {
     public static final int MAX_SIZE = 5;
@@ -99,18 +101,24 @@ public class ReverieTerminalRecipe implements CraftingRecipe {
 
     public ItemStack getResult() { return result; }
 
-    /** 5×5 有序图案，同时保存原始 rows+key 用于 JSON 编码。 */
+    /** 取裁边后图案中 (x, y) 格所需数量；空格或越界返回 0。 */
+    public int requiredCount(int x, int y) { return pattern.requiredCount(x, y); }
+
+    /** 5×5 有序图案，同时保存原始 rows+key+counts 用于 JSON 编码。 */
     public static class Pattern {
         private final int width;
         private final int height;
         private final List<Optional<Ingredient>> ingredients;
+        private final List<Integer> counts;
         private final int ingredientCount;
         private final Data data;
 
-        public Pattern(int width, int height, List<Optional<Ingredient>> ingredients, Data data) {
+        public Pattern(int width, int height, List<Optional<Ingredient>> ingredients,
+                       List<Integer> counts, Data data) {
             this.width = width;
             this.height = height;
             this.ingredients = ingredients;
+            this.counts = counts;
             this.data = data;
             int n = 0;
             for (Optional<Ingredient> o : ingredients) if (o.isPresent()) n++;
@@ -122,21 +130,29 @@ public class ReverieTerminalRecipe implements CraftingRecipe {
             if (input.width() != width || input.height() != height) return false;
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
-                    Optional<Ingredient> want = ingredients.get(x + y * width);
+                    int idx = x + y * width;
+                    Optional<Ingredient> want = ingredients.get(idx);
                     ItemStack got = input.getItem(x, y);
                     if (!Ingredient.testOptionalIngredient(want, got)) return false;
+                    if (got.getCount() < counts.get(idx)) return false;
                 }
             }
             return true;
         }
 
+        public int requiredCount(int x, int y) {
+            if (x < 0 || y < 0 || x >= width || y >= height) return 0;
+            return counts.get(x + y * width);
+        }
+
         public Data data() { return data; }
         public List<Optional<Ingredient>> ingredients() { return ingredients; }
+        public List<Integer> counts() { return counts; }
         public int width() { return width; }
         public int height() { return height; }
 
-        /** 原始 JSON 数据：key 表 + pattern 行。 */
-        public record Data(Map<Character, Ingredient> key, List<String> rows) {}
+        /** 原始 JSON 数据：key 表、counts 表、pattern 行。 */
+        public record Data(Map<Character, Ingredient> key, Map<Character, Integer> counts, List<String> rows) {}
     }
 
     /** pattern 的 JSON 编解码。 */
@@ -161,24 +177,47 @@ public class ReverieTerminalRecipe implements CraftingRecipe {
 
         public static final MapCodec<Pattern> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
             Codec.unboundedMap(SYMBOL, Ingredient.CODEC).fieldOf("key").forGetter(p -> p.data().key()),
+            Codec.unboundedMap(SYMBOL, Codec.intRange(1, 64)).optionalFieldOf("counts", Map.of())
+                .forGetter(p -> p.data().counts()),
             ROWS.fieldOf("pattern").forGetter(p -> p.data().rows())
-        ).apply(inst, (key, rows) -> {
-            int h = rows.size();
-            int w = rows.getFirst().length();
+        ).apply(inst, (key, counts, rows) -> {
+            int rawH = rows.size();
+            int rawW = rows.getFirst().length();
+            // 按非空格裁边，和原版有序合成一致
+            int minX = rawW, maxX = -1, minY = rawH, maxY = -1;
+            for (int y = 0; y < rawH; y++) {
+                String row = rows.get(y);
+                for (int x = 0; x < rawW; x++) {
+                    char c = row.charAt(x);
+                    if (c != '.' && c != ' ') {
+                        minX = Math.min(minX, x);
+                        maxX = Math.max(maxX, x);
+                        minY = Math.min(minY, y);
+                        maxY = Math.max(maxY, y);
+                    }
+                }
+            }
+            if (maxX < 0) throw new IllegalArgumentException("reverie_terminal: empty pattern contents");
+            int w = maxX - minX + 1;
+            int h = maxY - minY + 1;
             List<Optional<Ingredient>> list = new ArrayList<>(w * h);
-            for (String row : rows) {
-                for (int x = 0; x < w; x++) {
+            List<Integer> slotCounts = new ArrayList<>(w * h);
+            for (int y = minY; y <= maxY; y++) {
+                String row = rows.get(y);
+                for (int x = minX; x <= maxX; x++) {
                     char c = row.charAt(x);
                     if (c == '.' || c == ' ') {
                         list.add(Optional.empty());
+                        slotCounts.add(0);
                     } else {
                         Ingredient ing = key.get(c);
                         if (ing == null) throw new IllegalArgumentException("reverie_terminal: undefined symbol '" + c + "'");
                         list.add(Optional.of(ing));
+                        slotCounts.add(counts.getOrDefault(c, 1));
                     }
                 }
             }
-            return new Pattern(w, h, list, new Pattern.Data(key, rows));
+            return new Pattern(w, h, list, slotCounts, new Pattern.Data(key, counts, rows));
         }));
     }
 

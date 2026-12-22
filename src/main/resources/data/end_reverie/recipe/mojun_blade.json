@@ -1,0 +1,20 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "misc",
+  "pattern": [
+    ".....",
+    ".BIB.",
+    ".SIS.",
+    ".BIS.",
+    "....."
+  ],
+  "key": {
+    "B": "end_reverie:black_tourmaline",
+    "I": "end_reverie:black_iron_ingot",
+    "S": "end_reverie:ink_stone"
+  },
+  "result": {
+    "id": "end_reverie:mojun_blade",
+    "count": 1
+  }
+}
