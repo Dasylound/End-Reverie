@@ -210,9 +210,29 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("obsidian_tear")))
     );
 
-    // 活髓之柄：砂轮用 2 骨头 + 1 燧石研磨得到的材料（神匠）
+    // 活髓之柄：砂轮用 2 骨头 + 1 燧石研磨得到的材料（神匠），可当燃料（1600 tick）
     public static final RegistryObject<Item> LIVING_MARROW_HANDLE = ITEMS.register("living_marrow_handle",
-        () -> new Item(new Item.Properties().setId(ITEMS.key("living_marrow_handle")))
+        () -> new LivingMarrowHandleItem(new Item.Properties().setId(ITEMS.key("living_marrow_handle")))
+    );
+
+    // 未知合金：银粉、影化粉、青金石与钻石在新末终端合成的中间材料（神匠）
+    public static final RegistryObject<Item> UNKNOWN_ALLOY = ITEMS.register("unknown_alloy",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("unknown_alloy")))
+    );
+
+    // 山黛青：未知合金在熔炉中长时间煅烧所得的装备/工具材料（神匠）
+    public static final RegistryObject<Item> SHAN_DAI_QING = ITEMS.register("shan_dai_qing",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("shan_dai_qing")))
+    );
+
+    // 银骨：银锭在炼狱厨子中以活髓之柄为燃料烧炼所得（神匠）
+    public static final RegistryObject<Item> SILVER_BONE = ITEMS.register("silver_bone",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_bone")))
+    );
+
+    // 神器手柄：银骨与 8 山黛青在新末终端合成的神器材料（神匠）
+    public static final RegistryObject<Item> ARTIFACT_HANDLE = ITEMS.register("artifact_handle",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("artifact_handle")))
     );
 
     // ==================== 银材质定义 ====================
@@ -607,6 +627,10 @@ public final class EndReverie {
                 output.accept(SHADOW_POWDER.get());
                 output.accept(OBSIDIAN_TEAR.get());
                 output.accept(LIVING_MARROW_HANDLE.get());
+                output.accept(UNKNOWN_ALLOY.get());
+                output.accept(SHAN_DAI_QING.get());
+                output.accept(SILVER_BONE.get());
+                output.accept(ARTIFACT_HANDLE.get());
                 output.accept(SILVER_WIRE.get());
                 output.accept(SILVER_POWDER.get());
                 output.accept(MORTAR_ITEM.get());
