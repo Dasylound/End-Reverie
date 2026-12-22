@@ -51,9 +51,11 @@ public class GargoyleModel extends EntityModel<GargoyleRenderer.GargoyleRenderSt
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
 
-        // bbmodel 足底 y=0 经转换后仍为 y=0，仅做 1.5 倍缩放即可与 1.8×3.0 碰撞箱上下重合
+        // 1.21.11 LivingEntityRenderer 提交模型前执行 scale(-1,-1,1) 与 translate(0,-1.501,0)，
+        // 即模型局部 y=+24（1.5 格）才对应实体脚底 y=0。scale_root 下移 24 模型单位后，
+        // 1.5 倍缩放的足底经渲染管线变换恰好落在实体脚底/碰撞箱底面（不悬空、不埋地）。
         PartDefinition scaleRoot = partdefinition.addOrReplaceChild("scale_root", CubeListBuilder.create(),
-            PartPose.offset(0.0F, 0.0F, 0.0F).withScale(1.5F));
+            PartPose.offset(0.0F, 24.0F, 0.0F).withScale(1.5F));
 
         // 身体、头部、角、足爪等静态部件
         PartDefinition bb_main = scaleRoot.addOrReplaceChild("bb_main", CubeListBuilder.create(),
