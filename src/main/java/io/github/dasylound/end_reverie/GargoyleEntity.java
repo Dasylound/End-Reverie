@@ -7,9 +7,11 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
@@ -18,6 +20,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -36,9 +40,15 @@ public class GargoyleEntity extends Phantom {
 
     /** 攻击间隔 1.2 秒 = 24 tick */
     private static final int ATTACK_INTERVAL = 24;
+    /** 白天石化时整体抬升 1 格：1.5 倍模型最低点约在实体原点下方 0.85 格，抬升后石像悬离地面约 0.15 格，避免穿模 */
+    private static final double PETRIFIED_LIFT = 1.0D;
     private int attackCooldown = 0;
+    private static final String NBT_PETRIFIED_BLOCK = "PetrifiedBlockPlaced";
+    private static final String NBT_PETRIFIED_LIFT = "PetrifiedLiftApplied";
     /** 白天是否已在脚底格放下可挖掘的石化方块 */
     private boolean petrifiedBlockPlaced = false;
+    /** 本次石化是否已施加悬空抬升 */
+    private boolean petrifiedLiftApplied = false;
 
     public GargoyleEntity(EntityType<? extends Phantom> entityType, Level level) {
         super(entityType, level);
@@ -54,6 +64,15 @@ public class GargoyleEntity extends Phantom {
             .add(Attributes.KNOCKBACK_RESISTANCE, 0.7D)
             .add(Attributes.FOLLOW_RANGE, 26.0D)
             .add(Attributes.ATTACK_SPEED, 1.2D);
+    }
+
+    /**
+     * 碰撞箱固定为 EntityType 注册的 1.8×3.0（原版 1.2×2.0 的 1.5 倍），
+     * 覆写以屏蔽父类 Phantom 依据 phantomSize synched data 再缩放尺寸的逻辑。
+     */
+    @Override
+    public EntityDimensions getDefaultDimensions(Pose pose) {
+        return this.getType().getDimensions();
     }
 
     /** 是否处于白天石化状态（客户端渲染与服务端逻辑共用同一判定） */
@@ -88,6 +107,11 @@ public class GargoyleEntity extends Phantom {
     public void tick() {
         if (this.isPetrified()) {
             if (!this.level().isClientSide()) {
+                // 首次石化时抬升，让 1.5 倍模型的下缘悬离地面，避免与地面穿模
+                if (!this.petrifiedLiftApplied) {
+                    this.setPos(this.getX(), this.getY() + PETRIFIED_LIFT, this.getZ());
+                    this.petrifiedLiftApplied = true;
+                }
                 if (this.petrifiedBlockPlaced) {
                     // 石化方块被挖掉 => 永久消灭这只石像鬼，不复活
                     if (!(this.level().getBlockState(this.blockPosition()).getBlock() instanceof PetrifiedGargoyleBlock)) {
@@ -104,6 +128,11 @@ public class GargoyleEntity extends Phantom {
             this.setDeltaMovement(Vec3.ZERO);
             this.attackCooldown = 0;
         } else {
+            if (!this.level().isClientSide() && this.petrifiedLiftApplied) {
+                // 入夜还原高度并恢复幻翼飞行，避免每次昼夜循环累计抬升
+                this.setPos(this.getX(), this.getY() - PETRIFIED_LIFT, this.getZ());
+                this.petrifiedLiftApplied = false;
+            }
             if (this.isNoAi()) this.setNoAi(false);
             this.setNoGravity(false);
             this.petrifiedBlockPlaced = false;
@@ -135,6 +164,21 @@ public class GargoyleEntity extends Phantom {
             level.sendBlockUpdated(pos, state, state, 3);
         }
         this.petrifiedBlockPlaced = true;
+    }
+
+    /** 保存石化状态，避免白天存档重载后重复抬升或丢失「方块被挖即消灭」的追踪 */
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean(NBT_PETRIFIED_BLOCK, this.petrifiedBlockPlaced);
+        output.putBoolean(NBT_PETRIFIED_LIFT, this.petrifiedLiftApplied);
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.petrifiedBlockPlaced = input.getBooleanOr(NBT_PETRIFIED_BLOCK, false);
+        this.petrifiedLiftApplied = input.getBooleanOr(NBT_PETRIFIED_LIFT, false);
     }
 
     /** 白天石化时不可被鼠标拾取，让左键射线直接命中脚底的可挖掘石像方块 */

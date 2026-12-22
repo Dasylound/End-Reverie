@@ -24,6 +24,7 @@ import java.util.List;
  * 为支持飞行扑扇，把原导出中左右合并在同一 cube_rN 的翼膜拆成左右两个独立 ModelPart，
  * 加上本来独立的 cube_r7 / cube_r8，共 10 个翼膜部件；其余身体/头/角/爪部件保持原固定姿态。
  * 夜间飞行时两翼绕 X 轴同步上下扑扇，白天石化（petrified）时定格。
+ * 根节点 scale_root 以实体脚底为轴心整体放大 1.5 倍，配合 1.8×3.0 碰撞箱。
  */
 @OnlyIn(Dist.CLIENT)
 public class GargoyleModel extends EntityModel<GargoyleRenderer.GargoyleRenderState> {
@@ -37,7 +38,8 @@ public class GargoyleModel extends EntityModel<GargoyleRenderer.GargoyleRenderSt
 
     public GargoyleModel(ModelPart root) {
         super(root);
-        this.bb_main = root.getChild("bb_main");
+        // scale_root 以实体脚底（模型原点）为轴心整体放大 1.5 倍，与 1.8×3.0 碰撞箱匹配
+        this.bb_main = root.getChild("scale_root").getChild("bb_main");
         for (String name : new String[] {
             "wing_r1_l", "wing_r1_r", "wing_r2_l", "wing_r2_r",
             "wing_r3_l", "wing_r3_r", "wing_r4_l", "wing_r4_r",
@@ -53,7 +55,10 @@ public class GargoyleModel extends EntityModel<GargoyleRenderer.GargoyleRenderSt
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
 
-        PartDefinition bb_main = partdefinition.addOrReplaceChild("bb_main", CubeListBuilder.create()
+        PartDefinition scaleRoot = partdefinition.addOrReplaceChild("scale_root", CubeListBuilder.create(),
+            PartPose.offset(0.0F, 0.0F, 0.0F).withScale(1.5F));
+
+        PartDefinition bb_main = scaleRoot.addOrReplaceChild("bb_main", CubeListBuilder.create()
             .texOffs(20, 53).addBox(4.0F, -27.0F, 1.0F, 1.0F, 4.0F, 1.0F, CubeDeformation.NONE)
             .texOffs(20, 53).addBox(4.0F, -27.0F, 8.0F, 1.0F, 4.0F, 1.0F, CubeDeformation.NONE)
             .texOffs(50, 59).addBox(3.0F, -28.0F, 1.0F, 1.0F, 2.0F, 1.0F, CubeDeformation.NONE)

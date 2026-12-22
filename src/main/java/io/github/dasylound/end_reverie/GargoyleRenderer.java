@@ -27,7 +27,7 @@ public class GargoyleRenderer extends MobRenderer<GargoyleEntity, GargoyleRender
     }
 
     public GargoyleRenderer(EntityRendererProvider.Context context) {
-        super(context, new GargoyleModel(context.bakeLayer(GargoyleModel.LAYER_LOCATION)), 0.5F);
+        super(context, new GargoyleModel(context.bakeLayer(GargoyleModel.LAYER_LOCATION)), 0.75F);
     }
 
     @Override

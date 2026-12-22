@@ -507,7 +507,7 @@ public final class EndReverie {
     public static final RegistryObject<EntityType<GargoyleEntity>> GARGOYLE =
         ENTITY_TYPES.register("gargoyle",
             () -> EntityType.Builder.<GargoyleEntity>of(GargoyleEntity::new, MobCategory.MONSTER)
-                .sized(1.2F, 2.0F)
+                .sized(1.8F, 3.0F)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("gargoyle")))
         );
     public static final RegistryObject<Item> GARGOYLE_SPAWN_EGG = ITEMS.register("gargoyle_spawn_egg",
