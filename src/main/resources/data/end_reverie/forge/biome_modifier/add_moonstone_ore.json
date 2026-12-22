@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "minecraft:stony_shore",
+  "features": "end_reverie:moonstone_ore",
+  "step": "underground_ores"
+}

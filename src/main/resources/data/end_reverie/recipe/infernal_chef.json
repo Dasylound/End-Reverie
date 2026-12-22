@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BFB",
+    "F F",
+    "RRR"
+  ],
+  "key": {
+    "B": "minecraft:nether_bricks",
+    "F": "#c:player_workstations/furnaces",
+    "R": "#forge:netherrack"
+  },
+  "result": {
+    "id": "end_reverie:infernal_chef",
+    "count": 1
+  }
+}

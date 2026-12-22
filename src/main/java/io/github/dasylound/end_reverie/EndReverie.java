@@ -7,6 +7,10 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
@@ -39,11 +43,15 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.GrindstoneEvent;
+import net.minecraftforge.event.LootTableLoadEvent;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
@@ -79,6 +87,9 @@ public final class EndReverie {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
     // 方块实体注册器
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
+    // 菜单类型注册器
+    public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENU_TYPES =
+        DeferredRegister.create(Registries.MENU, MODID);
     // 生物实体注册器
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
     // 数据组件注册器（银特质：临时附魔状态）
@@ -127,6 +138,60 @@ public final class EndReverie {
                 Optional.of(SoundEvents.SHIELD_BLOCK),
                 Optional.of(SoundEvents.SHIELD_BREAK)
             ))
+        )
+    );
+
+    // 罚斫斧：金斧 + 下界合金升级模板 + 下界合金锭 锻造而来
+    // 14 攻击伤害（1 + 13），攻速沿用金斧（4 - 3 = 1），低耐久 32
+    public static final RegistryObject<Item> PUNISHING_AXE = ITEMS.register("punishing_axe",
+        () -> new Item(new Item.Properties()
+            .setId(ITEMS.key("punishing_axe"))
+            .axe(ToolMaterial.GOLD, 13.0F, -3.0F)
+            .durability(32)
+        )
+    );
+
+    // crystal 材质：耐久 250、附魔值 20、无修理材料（空标签 = 无法修理）
+    // 挖掘标签也用空标签（剑用不到）
+    public static final ToolMaterial CRYSTAL = new ToolMaterial(
+        TagKey.create(Registries.BLOCK, id("none")),
+        250,       // 耐久
+        6.0F,      // 挖掘速度（剑用不到）
+        2.0F,      // 攻击伤害加成（被匕首的 attributes 覆盖，不生效）
+        20,        // 附魔值（高于钻石 10，接近金 22）
+        TagKey.create(Registries.ITEM, id("none")) // 修理材料空标签 = 无法修理
+    );
+
+    // 鞣弱水御晶胞：短剑/匕首，爆炸类伤害，攻速快、距离短、手持加速
+    // 总伤害 7（基础 2 + 5），攻速 2.0（基础 4.0 - 2.0），攻击距离 2.0（基础 3.0 - 1.0）
+    // 移速 +0.02、游泳速度 +0.8
+    // 攻击伤害/攻速用官方 base_attack_* ID，提示框才会显示为“武器”而不是“装备”
+    public static final RegistryObject<Item> FRAIL_CRYSTAL_GRASP = ITEMS.register("frail_crystal_grasp",
+        () -> new io.github.dasylound.end_reverie.item.FrailCrystalGraspItem(new Item.Properties()
+            .setId(ITEMS.key("frail_crystal_grasp"))
+            // sword 提供武器标记与攻速基准；attributes 会覆盖其默认属性，所以下面把属性写齐
+            .sword(CRYSTAL, 6.0F, -2.0F)
+            // 攻击使用戳刺（STAB）动画，时长 6 tick 与原版默认一致
+            .component(net.minecraft.core.component.DataComponents.SWING_ANIMATION,
+                new net.minecraft.world.item.component.SwingAnimation(
+                    net.minecraft.world.item.SwingAnimationType.STAB, 6))
+            .attributes(ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE,
+                    new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, 5.0, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ATTACK_SPEED,
+                    new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, -2.0, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ENTITY_INTERACTION_RANGE,
+                    new AttributeModifier(id("grasp_attack_range"), -1.0, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.MOVEMENT_SPEED,
+                    new AttributeModifier(id("grasp_movement_speed"), 0.02, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(ForgeMod.SWIM_SPEED.getHolder().get(),
+                    new AttributeModifier(id("grasp_swim_speed"), 0.8, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .build())
         )
     );
 
@@ -324,6 +389,48 @@ public final class EndReverie {
         () -> new BlockItem(SILVER_BLOCK.get(), new Item.Properties().setId(ITEMS.key("silver_block")))
     );
 
+    // ==================== 宝石与矿石 ====================
+    // 五个宝石：纯材料，可堆叠 64。瑟瑟/托帕石进 c:gems 公共标签，其余进自建标签。
+    public static final RegistryObject<Item> SAPPHIRE = ITEMS.register("sapphire",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("sapphire"))));
+    public static final RegistryObject<Item> TOPAZ = ITEMS.register("topaz",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("topaz"))));
+    public static final RegistryObject<Item> GARNET = ITEMS.register("garnet",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("garnet"))));
+    public static final RegistryObject<Item> BLACK_TOURMALINE = ITEMS.register("black_tourmaline",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("black_tourmaline"))));
+    public static final RegistryObject<Item> MOONSTONE = ITEMS.register("moonstone",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("moonstone"))));
+
+    // 三种矿石：照搬银矿（硬度3.0/3.0、石头声、需铁级工具、0经验），掉落由 loot table 控制
+    public static final RegistryObject<Block> SAPPHIRE_ORE = BLOCKS.register("sapphire_ore",
+        () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("sapphire_ore"))
+            .mapColor(MapColor.STONE)
+            .requiresCorrectToolForDrops()
+            .strength(3.0F, 3.0F)
+        ));
+    public static final RegistryObject<Block> BLACK_TOURMALINE_ORE = BLOCKS.register("black_tourmaline_ore",
+        () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("black_tourmaline_ore"))
+            .mapColor(MapColor.STONE)
+            .requiresCorrectToolForDrops()
+            .strength(3.0F, 3.0F)
+        ));
+    public static final RegistryObject<Block> MOONSTONE_ORE = BLOCKS.register("moonstone_ore",
+        () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("moonstone_ore"))
+            .mapColor(MapColor.STONE)
+            .requiresCorrectToolForDrops()
+            .strength(3.0F, 3.0F)
+        ));
+    public static final RegistryObject<Item> SAPPHIRE_ORE_ITEM = ITEMS.register("sapphire_ore",
+        () -> new BlockItem(SAPPHIRE_ORE.get(), new Item.Properties().setId(ITEMS.key("sapphire_ore"))));
+    public static final RegistryObject<Item> BLACK_TOURMALINE_ORE_ITEM = ITEMS.register("black_tourmaline_ore",
+        () -> new BlockItem(BLACK_TOURMALINE_ORE.get(), new Item.Properties().setId(ITEMS.key("black_tourmaline_ore"))));
+    public static final RegistryObject<Item> MOONSTONE_ORE_ITEM = ITEMS.register("moonstone_ore",
+        () -> new BlockItem(MOONSTONE_ORE.get(), new Item.Properties().setId(ITEMS.key("moonstone_ore"))));
+
     // ==================== 银发电机（红石器）====================
     // 贴高炉放置，读燃料槽按时长输出递减红石信号。橙红面(FACING)贴高炉，扁形口输出。
     public static final RegistryObject<Block> SILVER_GENERATOR = BLOCKS.register("silver_generator",
@@ -373,6 +480,28 @@ public final class EndReverie {
         () -> new BlockItem(REVERIE_TERMINAL_BLOCK.get(),
             new Item.Properties().setId(ITEMS.key("reverie_terminal")))
     );
+
+    // ==================== 炼狱厨子（特殊熔炉）====================
+    // 套原版熔炉：输入格与燃料格锁定种类，火点燃后永不熄灭、燃料不消耗。
+    // GUI 先复用原版熔炉，贴图暂用原版熔炉，等用户提供 blast_hellfurnace PNG 后替换。
+    public static final RegistryObject<Block> INFERNAL_CHEF_BLOCK = BLOCKS.register("infernal_chef",
+        () -> new InfernalChefBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.FURNACE)
+            .setId(BLOCKS.key("infernal_chef"))
+        )
+    );
+    public static final RegistryObject<Item> INFERNAL_CHEF_ITEM = ITEMS.register("infernal_chef",
+        () -> new BlockItem(INFERNAL_CHEF_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("infernal_chef")))
+    );
+    public static final RegistryObject<BlockEntityType<InfernalChefBlockEntity>> INFERNAL_CHEF_BE =
+        BLOCK_ENTITY_TYPES.register("infernal_chef",
+            () -> new BlockEntityType<>(InfernalChefBlockEntity::new, Set.of(INFERNAL_CHEF_BLOCK.get()))
+        );
+    public static final RegistryObject<net.minecraft.world.inventory.MenuType<InfernalChefMenu>> INFERNAL_CHEF_MENU =
+        MENU_TYPES.register("infernal_chef",
+            () -> new net.minecraft.world.inventory.MenuType<>(
+                InfernalChefMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS)
+        );
 
     // ==================== 下级吸血鬼（被银套装克制的特殊生物）====================
     public static final RegistryObject<EntityType<LowerVampireEntity>> LOWER_VAMPIRE =
@@ -450,7 +579,12 @@ public final class EndReverie {
                 output.accept(SILVER_GENERATOR_ITEM.get());
                 output.accept(REDSTONE_BLOCKER_ITEM.get());
                 output.accept(REVERIE_TERMINAL_ITEM.get());
+                output.accept(INFERNAL_CHEF_ITEM.get());
                 output.accept(MORTAR_ITEM.get());
+                // 三种宝石矿石方块（从神匠栏移入新末主栏）
+                output.accept(SAPPHIRE_ORE_ITEM.get());
+                output.accept(BLACK_TOURMALINE_ORE_ITEM.get());
+                output.accept(MOONSTONE_ORE_ITEM.get());
                 output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
                 output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
             }).build());
@@ -461,6 +595,14 @@ public final class EndReverie {
             .icon(() -> SWORD_OF_APOSTLES.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
                 output.accept(SWORD_OF_APOSTLES.get());
+                output.accept(PUNISHING_AXE.get());
+                output.accept(FRAIL_CRYSTAL_GRASP.get());
+                // 宝石与矿石（新材料默认进神匠栏）
+                output.accept(SAPPHIRE.get());
+                output.accept(TOPAZ.get());
+                output.accept(GARNET.get());
+                output.accept(BLACK_TOURMALINE.get());
+                output.accept(MOONSTONE.get());
                 output.accept(DECAYED_WOOD.get());
                 output.accept(SHADOW_POWDER.get());
                 output.accept(OBSIDIAN_TEAR.get());
@@ -494,6 +636,8 @@ public final class EndReverie {
         CREATIVE_MODE_TABS.register(modBusGroup);
         // Register block entities
         BLOCK_ENTITY_TYPES.register(modBusGroup);
+        // Register menus
+        MENU_TYPES.register(modBusGroup);
         // 生物实体与状态效果
         ENTITY_TYPES.register(modBusGroup);
         VampireEffects.MOB_EFFECTS.register(modBusGroup);
@@ -526,6 +670,21 @@ public final class EndReverie {
 
         // 砂轮配方（2 骨头 + 1 燧石 -> 活髓之柄）
         GrindstoneEvent.OnPlaceItem.BUS.addListener(GrindstoneEvents::onGrindstonePlace);
+
+        // 罚斫斧：击杀猪灵/凋零骷髅时 10% 掉头颅
+        LivingDropsEvent.BUS.addListener(ModEvents::onPunishingAxeHeadDrop);
+
+        // 宝石：挖砂岩掉托帕石（5%）
+        BlockEvent.BreakEvent.BUS.addListener(ModEvents::onBreakSandstone);
+
+        // 宝石：沙漠神殿箱子 20% 掉托帕石（往原版战利品表追加一个池）
+        LootTableLoadEvent.BUS.addListener(ModEvents::onLootTableLoad);
+
+        // 黑碧玺矿石：弱避雷针（雷击落点附近有小半径矿石时重定向过来）
+        EntityJoinLevelEvent.BUS.addListener(ModEvents::onEntityJoinLightning);
+        net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed.BUS.addListener(ModEvents::onGemOreBreakSpeed);
+        net.minecraftforge.event.entity.player.PlayerEvent.ItemSmeltedEvent.BUS.addListener(ModEvents::onGemSmelted);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(ModEvents::onCrystalEquipTick);
 
         // Register our mod's ForgeConfigSpec so that Forge can create and load the config file for us
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
@@ -604,6 +763,10 @@ public final class EndReverie {
                 net.minecraft.client.gui.screens.MenuScreens.register(
                     io.github.dasylound.end_reverie.terminal.EndReverieTerminalRegisters.REVERIE_TERMINAL_MENU.get(),
                     io.github.dasylound.end_reverie.terminal.ReverieTerminalScreen::new);
+
+                // 炼狱厨子：自定义熔炉 GUI 贴图
+                net.minecraft.client.gui.screens.MenuScreens.register(
+                    INFERNAL_CHEF_MENU.get(), InfernalChefScreen::new);
 
                 // 银粉用 cutout 渲染层：透明区域被裁剪，呈现红石粉那样的中心点状粉末，
                 // 而不是 solid 层下一整块实心的"地毯"。
