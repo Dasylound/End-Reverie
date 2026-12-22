@@ -78,5 +78,14 @@
   "item.end_reverie.white_stone": "白石",
   "item.end_reverie.white_scabbard": "白鞘",
   "block.end_reverie.white_stone_ore": "白石矿",
-  "item.end_reverie.white_stone_ore": "白石矿"
+  "item.end_reverie.white_stone_ore": "白石矿",
+  "block.end_reverie.compressed_iron_block": "压缩铁块",
+  "item.end_reverie.compressed_iron_block": "压缩铁块",
+  "item.end_reverie.black_iron_ingot": "黑铁锭",
+  "block.end_reverie.ink_stone": "墨石",
+  "item.end_reverie.ink_stone": "墨石",
+  "item.end_reverie.mojun_blade": "剑身",
+  "item.end_reverie.yin_yang_jade": "阴阳玉",
+  "item.end_reverie.mojun": "墨均",
+  "effect.end_reverie.ink_slow": "墨缚"
 }

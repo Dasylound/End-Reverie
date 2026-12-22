@@ -1,0 +1,19 @@
+{
+  "feature": "end_reverie:ink_stone",
+  "placement": [
+    {
+      "type": "minecraft:chance",
+      "chance": 0.000512
+    },
+    {
+      "type": "minecraft:in_square"
+    },
+    {
+      "type": "minecraft:heightmap",
+      "heightmap": "WORLD_SURFACE"
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

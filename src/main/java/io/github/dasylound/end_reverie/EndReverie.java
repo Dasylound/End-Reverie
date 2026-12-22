@@ -51,7 +51,9 @@ import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
@@ -258,6 +260,25 @@ public final class EndReverie {
     // 神器手柄：银骨与 8 山黛青在新末终端合成的神器材料（神匠）
     public static final RegistryObject<Item> ARTIFACT_HANDLE = ITEMS.register("artifact_handle",
         () -> new Item(new Item.Properties().setId(ITEMS.key("artifact_handle")))
+    );
+
+    // 墨均链：压缩铁块（64 铁块）→ 黑铁锭；墨石、黑碧玺、黑铁锭合成剑身；剑身 + 阴阳玉 + 神器手柄 + 白鞘合成墨均
+    public static final RegistryObject<Item> BLACK_IRON_INGOT = ITEMS.register("black_iron_ingot",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("black_iron_ingot")))
+    );
+    public static final RegistryObject<Item> MOJUN_BLADE = ITEMS.register("mojun_blade",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("mojun_blade")))
+    );
+    public static final RegistryObject<Item> YIN_YANG_JADE = ITEMS.register("yin_yang_jade",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("yin_yang_jade")))
+    );
+    // 墨均：基础伤害 70、攻速 +10、耐久 20000；连击增伤提速、命中放缓、第一人称水墨切换动画
+    public static final RegistryObject<Item> MOJUN = ITEMS.register("mojun",
+        () -> new MojunItem(new Item.Properties()
+            .setId(ITEMS.key("mojun"))
+            .sword(ToolMaterial.IRON, 69.0F, 10.0F) // 玩家基础 1 + 69 = 70 点伤害；攻速 4 + 10 = 14
+            .durability(20000)
+            .fireResistant())
     );
 
     // ==================== 银材质定义 ====================
@@ -495,6 +516,28 @@ public final class EndReverie {
     public static final RegistryObject<Item> WHITE_STONE_ORE_ITEM = ITEMS.register("white_stone_ore",
         () -> new BlockItem(WHITE_STONE_ORE.get(), new Item.Properties().setId(ITEMS.key("white_stone_ore"))));
 
+    // 压缩铁块：64 个铁块在新末终端压成 1 块，熔炉煅烧 600 tick 得 1 黑铁锭
+    public static final RegistryObject<Block> COMPRESSED_IRON_BLOCK = BLOCKS.register("compressed_iron_block",
+        () -> new Block(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("compressed_iron_block"))
+            .mapColor(MapColor.METAL)
+            .requiresCorrectToolForDrops()
+            .strength(12.0F, 12.0F)
+        ));
+    public static final RegistryObject<Item> COMPRESSED_IRON_BLOCK_ITEM = ITEMS.register("compressed_iron_block",
+        () -> new BlockItem(COMPRESSED_IRON_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("compressed_iron_block"))));
+
+    // 墨石：主世界地表极稀有石块，可挖、直接掉落自身，无挖掘等级限制
+    public static final RegistryObject<Block> INK_STONE = BLOCKS.register("ink_stone",
+        () -> new Block(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("ink_stone"))
+            .mapColor(MapColor.COLOR_BLACK)
+            .strength(2.0F, 3.0F)
+        ));
+    public static final RegistryObject<Item> INK_STONE_ITEM = ITEMS.register("ink_stone",
+        () -> new BlockItem(INK_STONE.get(), new Item.Properties().setId(ITEMS.key("ink_stone"))));
+
     // ==================== 银发电机（红石器）====================
     // 贴高炉放置，读燃料槽按时长输出递减红石信号。橙红面(FACING)贴高炉，扁形口输出。
     public static final RegistryObject<Block> SILVER_GENERATOR = BLOCKS.register("silver_generator",
@@ -653,6 +696,9 @@ public final class EndReverie {
                 output.accept(WHITE_STONE.get());
                 output.accept(WHITE_SCABBARD.get());
                 output.accept(WHITE_STONE_ORE_ITEM.get());
+                // 墨均链方块与矿物
+                output.accept(COMPRESSED_IRON_BLOCK_ITEM.get());
+                output.accept(INK_STONE_ITEM.get());
                 output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
                 output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
             }).build());
@@ -681,6 +727,10 @@ public final class EndReverie {
                 output.accept(SHAN_DAI_QING.get());
                 output.accept(SILVER_BONE.get());
                 output.accept(ARTIFACT_HANDLE.get());
+                output.accept(BLACK_IRON_INGOT.get());
+                output.accept(MOJUN_BLADE.get());
+                output.accept(YIN_YANG_JADE.get());
+                output.accept(MOJUN.get());
                 output.accept(SILVER_WIRE.get());
                 output.accept(SILVER_POWDER.get());
                 output.accept(MORTAR_ITEM.get());
@@ -723,6 +773,11 @@ public final class EndReverie {
         SpawnPlacementRegisterEvent.BUS.addListener(EndReverie::onSpawnPlacement);
         LivingDamageEvent.BUS.addListener(VampireEvents::onLivingDamage);
         LivingHurtEvent.BUS.addListener(VampireEvents::onLivingHurt);
+        // 墨均：连击增伤提速、命中墨缚、切换武器/死亡/超时清零
+        LivingHurtEvent.BUS.addListener(MojunItem::onLivingHurt);
+        LivingEquipmentChangeEvent.BUS.addListener(MojunItem::onEquipmentChange);
+        LivingDeathEvent.BUS.addListener(MojunItem::onDeath);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MojunItem::onPlayerTick);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 客户端：模型层与渲染器
@@ -859,6 +914,14 @@ public final class EndReverie {
             // 手持银特质物品的蓝白光晕粒子
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 SilverGlintParticles::onClientPostTick);
+
+            // 墨均第一人称「抚剑入墨」动画（主手拿到即播）
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                MojunClientAnimation::onClientTick);
+            net.minecraftforge.client.event.RenderHandEvent.BUS.addListener(
+                MojunClientAnimation::onRenderHand);
+            net.minecraftforge.client.event.RenderArmEvent.BUS.addListener(
+                MojunClientAnimation::onRenderArm);
         }
     }
 }

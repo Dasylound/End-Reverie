@@ -1,0 +1,21 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "misc",
+  "pattern": [
+    "..S..",
+    "..B..",
+    "..Y..",
+    "..H..",
+    "....."
+  ],
+  "key": {
+    "S": "end_reverie:white_scabbard",
+    "B": "end_reverie:mojun_blade",
+    "Y": "end_reverie:yin_yang_jade",
+    "H": "end_reverie:artifact_handle"
+  },
+  "result": {
+    "id": "end_reverie:mojun",
+    "count": 1
+  }
+}
