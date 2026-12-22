@@ -52,5 +52,7 @@
   "effect.end_reverie.bloodthirst": "喋血",
   "block.end_reverie.cain_soil": "该隐墓土",
   "item.end_reverie.cain_soil": "该隐墓土",
-  "biome.end_reverie.cain_graveyard": "该隐墓地"
+  "biome.end_reverie.cain_graveyard": "该隐墓地",
+  "entity.end_reverie.gargoyle": "石像鬼",
+  "item.end_reverie.gargoyle_spawn_egg": "石像鬼刷怪蛋"
 }

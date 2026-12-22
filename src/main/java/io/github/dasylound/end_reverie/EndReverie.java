@@ -444,6 +444,20 @@ public final class EndReverie {
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("blood_spike")))
         );
 
+    // ==================== 石像鬼（独立建模，幻翼式飞行，白天石化）====================
+    public static final RegistryObject<EntityType<GargoyleEntity>> GARGOYLE =
+        ENTITY_TYPES.register("gargoyle",
+            () -> EntityType.Builder.<GargoyleEntity>of(GargoyleEntity::new, MobCategory.MONSTER)
+                .sized(1.2F, 2.0F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("gargoyle")))
+        );
+    public static final RegistryObject<Item> GARGOYLE_SPAWN_EGG = ITEMS.register("gargoyle_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("gargoyle_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(GARGOYLE.get(), new CompoundTag())))
+    );
+
     /** 取本模组的命名空间 ID。 */
     public static net.minecraft.resources.Identifier id(String path) {
         return net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, path);
@@ -468,6 +482,7 @@ public final class EndReverie {
                 output.accept(MORTAR_ITEM.get());
                 output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
                 output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
+                output.accept(GARGOYLE_SPAWN_EGG.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -546,11 +561,12 @@ public final class EndReverie {
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
 
-    /** 注册吸血鬼系与召唤物属性 */
+    /** 注册吸血鬼系、召唤物与石像鬼属性 */
     private static void onEntityAttributes(EntityAttributeCreationEvent event) {
         event.put(LOWER_VAMPIRE.get(), LowerVampireEntity.createAttributes().build());
         event.put(ADVANCED_VAMPIRE.get(), AdvancedVampireEntity.createAttributes().build());
         event.put(BLOODTHIRSTY_BAT.get(), BloodthirstyBatEntity.createAttributes().build());
+        event.put(GARGOYLE.get(), GargoyleEntity.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -565,6 +581,11 @@ public final class EndReverie {
             (type, level, reason, pos, random) ->
                 net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
             SpawnPlacementRegisterEvent.Operation.REPLACE);
+        event.register(GARGOYLE.get(), SpawnPlacementTypes.ON_GROUND,
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            (type, level, reason, pos, random) ->
+                net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
+            SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 
     /** 注册模型层（客户端） */
@@ -573,6 +594,7 @@ public final class EndReverie {
         event.registerLayerDefinition(AdvancedVampireRenderer.LAYER_LOCATION, AdvancedVampireRenderer::createBodyLayer);
         event.registerLayerDefinition(VampireAccessoriesModel.CAPE_LAYER, VampireAccessoriesModel.Cape::createLayer);
         event.registerLayerDefinition(VampireAccessoriesModel.STAFF_LAYER, VampireAccessoriesModel.Staff::createLayer);
+        event.registerLayerDefinition(GargoyleModel.LAYER_LOCATION, GargoyleModel::createBodyLayer);
     }
 
     /** 注册实体渲染器（客户端） */
@@ -584,6 +606,7 @@ public final class EndReverie {
         event.registerEntityRenderer(MAGIC_ORB_ENTITY.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         event.registerEntityRenderer(BLOOD_SPIKE.get(), BloodSpikeRenderer::new);
+        event.registerEntityRenderer(GARGOYLE.get(), GargoyleRenderer::new);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
