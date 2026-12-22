@@ -79,6 +79,15 @@ public class GargoyleModel extends EntityModel<GargoyleRenderer.GargoyleRenderSt
             .texOffs(40, 24).addBox(-5.0F, -6.0F, -1.0F, 6.0F, 6.0F, 8.0F, CubeDeformation.NONE),
             PartPose.offsetAndRotation(-10.0F, -2.0F, 2.0F, 0.0F, 0.0F, -0.3491F));
 
+        // 躯干（cube_r10）与头部（cube_r11）保持静态，随 bb_main 一起放大
+        bb_main.addOrReplaceChild("cube_r10", CubeListBuilder.create()
+            .texOffs(0, 24).addBox(-9.0F, -10.0F, -1.0F, 10.0F, 10.0F, 10.0F, CubeDeformation.NONE),
+            PartPose.offsetAndRotation(5.0F, -12.0F, 1.0F, 0.0F, 0.0F, 0.48F));
+
+        bb_main.addOrReplaceChild("cube_r11", CubeListBuilder.create()
+            .texOffs(0, 0).addBox(-11.0F, -12.0F, -1.0F, 12.0F, 12.0F, 12.0F, CubeDeformation.NONE),
+            PartPose.offsetAndRotation(2.0F, -5.0F, 0.0F, 0.0F, 0.0F, -0.48F));
+
         // 两个整组翼：肩胛 + 肩臂 + 翼根 + 翼膜 + 翼尖，全部随组一起绕 PIVOT 转动
         PartDefinition wingL = scaleRoot.addOrReplaceChild("wing_l", CubeListBuilder.create(),
             PartPose.offset(PIVOT_X, PIVOT_Y, PIVOT_Z));
