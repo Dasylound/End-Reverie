@@ -517,6 +517,20 @@ public final class EndReverie {
                 TypedEntityData.of(GARGOYLE.get(), new CompoundTag())))
     );
 
+    // ==================== 狼人（4~6 只成群，双攻击方式）====================
+    public static final RegistryObject<EntityType<WerewolfEntity>> WEREWOLF =
+        ENTITY_TYPES.register("werewolf",
+            () -> EntityType.Builder.<WerewolfEntity>of(WerewolfEntity::new, MobCategory.MONSTER)
+                .sized(0.7F, 2.0F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("werewolf")))
+        );
+    public static final RegistryObject<Item> WEREWOLF_SPAWN_EGG = ITEMS.register("werewolf_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("werewolf_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(WEREWOLF.get(), new CompoundTag())))
+    );
+
     /** 石化石像鬼方块：仅保留注册以兼容早期存档残留方块，新生成的石像鬼白天不再放置（脚底直接贴地） */
     public static final RegistryObject<Block> PETRIFIED_GARGOYLE = BLOCKS.register("petrified_gargoyle",
         () -> new PetrifiedGargoyleBlock(BlockBehaviour.Properties.of()
@@ -558,6 +572,7 @@ public final class EndReverie {
                 output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
                 output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
                 output.accept(GARGOYLE_SPAWN_EGG.get());
+                output.accept(WEREWOLF_SPAWN_EGG.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -636,12 +651,13 @@ public final class EndReverie {
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
 
-    /** 注册吸血鬼系、召唤物与石像鬼属性 */
+    /** 注册吸血鬼系、召唤物、石像鬼与狼人属性 */
     private static void onEntityAttributes(EntityAttributeCreationEvent event) {
         event.put(LOWER_VAMPIRE.get(), LowerVampireEntity.createAttributes().build());
         event.put(ADVANCED_VAMPIRE.get(), AdvancedVampireEntity.createAttributes().build());
         event.put(BLOODTHIRSTY_BAT.get(), BloodthirstyBatEntity.createAttributes().build());
         event.put(GARGOYLE.get(), GargoyleEntity.createAttributes().build());
+        event.put(WEREWOLF.get(), WerewolfEntity.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -661,6 +677,11 @@ public final class EndReverie {
             (type, level, reason, pos, random) ->
                 net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
             SpawnPlacementRegisterEvent.Operation.REPLACE);
+        event.register(WEREWOLF.get(), SpawnPlacementTypes.ON_GROUND,
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            (type, level, reason, pos, random) ->
+                net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
+            SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 
     /** 注册模型层（客户端） */
@@ -670,6 +691,7 @@ public final class EndReverie {
         event.registerLayerDefinition(VampireAccessoriesModel.CAPE_LAYER, VampireAccessoriesModel.Cape::createLayer);
         event.registerLayerDefinition(VampireAccessoriesModel.STAFF_LAYER, VampireAccessoriesModel.Staff::createLayer);
         event.registerLayerDefinition(GargoyleModel.LAYER_LOCATION, GargoyleModel::createBodyLayer);
+        event.registerLayerDefinition(WerewolfRenderer.LAYER_LOCATION, WerewolfRenderer::createBodyLayer);
     }
 
     /** 注册实体渲染器（客户端） */
@@ -682,6 +704,7 @@ public final class EndReverie {
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         event.registerEntityRenderer(BLOOD_SPIKE.get(), BloodSpikeRenderer::new);
         event.registerEntityRenderer(GARGOYLE.get(), GargoyleRenderer::new);
+        event.registerEntityRenderer(WEREWOLF.get(), WerewolfRenderer::new);
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 
