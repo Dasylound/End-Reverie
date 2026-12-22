@@ -1,0 +1,32 @@
+{
+  "multipart": [
+    {
+      "apply": { "model": "end_reverie:block/silver_powder_dot" },
+      "when": {
+        "OR": [
+          { "east": "none", "north": "none", "south": "none", "west": "none" },
+          { "east": "side", "north": "side" },
+          { "east": "side", "south": "side" },
+          { "south": "side", "west": "side" },
+          { "north": "side", "west": "side" }
+        ]
+      }
+    },
+    {
+      "apply": { "model": "end_reverie:block/silver_powder_side0" },
+      "when": { "north": "side" }
+    },
+    {
+      "apply": { "model": "end_reverie:block/silver_powder_side_alt0" },
+      "when": { "south": "side" }
+    },
+    {
+      "apply": { "model": "end_reverie:block/silver_powder_side_alt1", "y": 270 },
+      "when": { "east": "side" }
+    },
+    {
+      "apply": { "model": "end_reverie:block/silver_powder_side1", "y": 270 },
+      "when": { "west": "side" }
+    }
+  ]
+}
