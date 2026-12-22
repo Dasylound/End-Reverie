@@ -1,0 +1,6 @@
+{
+  "parent": "end_reverie:block/silver_powder_side",
+  "textures": {
+    "line": "end_reverie:block/silver_powder_line1"
+  }
+}

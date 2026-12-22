@@ -3,6 +3,7 @@ package io.github.dasylound.end_reverie;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -28,7 +29,6 @@ import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.equipment.ArmorType;
@@ -53,6 +53,7 @@ import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
@@ -91,6 +92,11 @@ public final class EndReverie {
         DeferredRegister.create(Registries.MENU, MODID);
     // 生物实体注册器
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
+    // 数据组件注册器（银特质：临时附魔状态）
+    public static final DeferredRegister<DataComponentType<?>> DATA_COMPONENTS =
+        DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
+    public static final RegistryObject<DataComponentType<Long>> SILVER_TRAIT =
+        DATA_COMPONENTS.register("silver_trait", () -> SilverTrait.TYPE);
 
     // 重实木：9 压 1 的致密木头，比原木更硬、更难挖、难燃耐烧、可作燃料
     public static final RegistryObject<Block> DENSE_TIMBER = BLOCKS.register("dense_timber",
@@ -253,7 +259,7 @@ public final class EndReverie {
     // 银粉：银丝分解产物（1 银丝 -> 3 银粉），最多堆叠 16。
     // 可像红石粉一样铺在方块顶面（装饰用，不导电）；临时银特质附魔后续接入研钵。
     public static final RegistryObject<Block> SILVER_POWDER_BLOCK = BLOCKS.register("silver_powder",
-        () -> new Block(BlockBehaviour.Properties.of()
+        () -> new SilverPowderBlock(BlockBehaviour.Properties.of()
             .setId(BLOCKS.key("silver_powder"))
             .mapColor(MapColor.METAL)
             .noCollision()
@@ -593,12 +599,16 @@ public final class EndReverie {
         // 生物实体与状态效果
         ENTITY_TYPES.register(modBusGroup);
         VampireEffects.MOB_EFFECTS.register(modBusGroup);
+        // 数据组件（银特质）
+        DATA_COMPONENTS.register(modBusGroup);
 
         // 下级吸血鬼：属性、生成规则、伤害事件
         EntityAttributeCreationEvent.BUS.addListener(EndReverie::onEntityAttributes);
         SpawnPlacementRegisterEvent.BUS.addListener(EndReverie::onSpawnPlacement);
         LivingDamageEvent.BUS.addListener(VampireEvents::onLivingDamage);
         LivingHurtEvent.BUS.addListener(VampireEvents::onLivingHurt);
+        // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
+        PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
@@ -690,13 +700,22 @@ public final class EndReverie {
             LOGGER.info("HELLO FROM CLIENT SETUP");
             LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
 
-            // 绑定新末终端的 GUI
-            event.enqueueWork(() -> net.minecraft.client.gui.screens.MenuScreens.register(
-                io.github.dasylound.end_reverie.terminal.EndReverieTerminalRegisters.REVERIE_TERMINAL_MENU.get(),
-                io.github.dasylound.end_reverie.terminal.ReverieTerminalScreen::new));
-            // 炼狱厨子：自定义熔炉 GUI 贴图
-            event.enqueueWork(() -> net.minecraft.client.gui.screens.MenuScreens.register(
-                INFERNAL_CHEF_MENU.get(), InfernalChefScreen::new));
+            event.enqueueWork(() -> {
+                // 绑定新末终端的 GUI
+                net.minecraft.client.gui.screens.MenuScreens.register(
+                    io.github.dasylound.end_reverie.terminal.EndReverieTerminalRegisters.REVERIE_TERMINAL_MENU.get(),
+                    io.github.dasylound.end_reverie.terminal.ReverieTerminalScreen::new);
+
+                // 炼狱厨子：自定义熔炉 GUI 贴图
+                net.minecraft.client.gui.screens.MenuScreens.register(
+                    INFERNAL_CHEF_MENU.get(), InfernalChefScreen::new);
+
+                // 银粉用 cutout 渲染层：透明区域被裁剪，呈现红石粉那样的中心点状粉末，
+                // 而不是 solid 层下一整块实心的"地毯"。
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                    SILVER_POWDER_BLOCK.get(),
+                    net.minecraft.client.renderer.chunk.ChunkSectionLayer.CUTOUT);
+            });
         }
     }
 }
