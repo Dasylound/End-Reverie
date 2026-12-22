@@ -556,6 +556,8 @@ public final class EndReverie {
     private static void onRegisterLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(LowerVampireRenderer.LAYER_LOCATION, LowerVampireRenderer::createBodyLayer);
         event.registerLayerDefinition(AdvancedVampireRenderer.LAYER_LOCATION, AdvancedVampireRenderer::createBodyLayer);
+        event.registerLayerDefinition(VampireAccessoriesModel.CAPE_LAYER, VampireAccessoriesModel.Cape::createLayer);
+        event.registerLayerDefinition(VampireAccessoriesModel.STAFF_LAYER, VampireAccessoriesModel.Staff::createLayer);
     }
 
     /** 注册实体渲染器（客户端） */

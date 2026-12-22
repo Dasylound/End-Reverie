@@ -28,6 +28,7 @@ public class AdvancedVampireRenderer extends HumanoidMobRenderer<AdvancedVampire
 
     public AdvancedVampireRenderer(EntityRendererProvider.Context context) {
         super(context, new HumanoidModel<>(context.bakeLayer(LAYER_LOCATION)), 0.5F);
+        this.addLayer(new VampireAccessoriesLayer(this, context.getModelSet()));
     }
 
     public static LayerDefinition createBodyLayer() {
