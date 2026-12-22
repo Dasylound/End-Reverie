@@ -21,11 +21,11 @@ public class InfernalChefSmeltingRecipe extends SmeltingRecipe {
 
     @Override
     public RecipeSerializer<SmeltingRecipe> getSerializer() {
-        return EndReverie.INFERNAL_CHEF_SMELTING_SERIALIZER;
+        return EndReverie.INFERNAL_CHEF_SMELTING_SERIALIZER.get();
     }
 
     @Override
     public RecipeType<SmeltingRecipe> getType() {
-        return EndReverie.INFERNAL_CHEF_SMELTING;
+        return EndReverie.INFERNAL_CHEF_SMELTING.get();
     }
 }

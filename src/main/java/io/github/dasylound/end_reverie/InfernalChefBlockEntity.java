@@ -21,8 +21,8 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
  * 炼狱厨子的方块实体：一套特殊熔炉。
  *
  * 规则（用户确认）：
- * - 输入格（槽 0）和燃料格（槽 1）都永久锁定种类：第一次放入某种物品后，
- *   该厨子永远只能使用这种输入与这种燃料，即使取出、烧完、拆掉重放或重启也不会解锁。
+ * - 输入格（槽 0）和燃料格（槽 1）在点火瞬间永久锁定种类：点火前随意放入/取出不会锁，
+ *   点火后该厨子永远只能使用这种输入与这种燃料，取出、烧完、拆掉重放或重启也不会解锁。
  * - 不同厨子的锁定各自独立，互不影响。
  * - 输出格（槽 2）不锁。
  * - 火一旦点燃不会熄灭：点燃后燃烧计时被锁在满值，永不走到“消耗燃料重燃”的分支，
@@ -53,15 +53,17 @@ public class InfernalChefBlockEntity extends AbstractFurnaceBlockEntity {
         net.minecraft.world.item.crafting.SingleRecipeInput,
         net.minecraft.world.item.crafting.SmeltingRecipe> VANILLA_CHECK =
         net.minecraft.world.item.crafting.RecipeManager.createCheck(RecipeType.SMELTING);
-    private static final net.minecraft.world.item.crafting.RecipeManager.CachedCheck<
+    private static net.minecraft.world.item.crafting.RecipeManager.CachedCheck<
         net.minecraft.world.item.crafting.SingleRecipeInput,
-        net.minecraft.world.item.crafting.SmeltingRecipe> CHEF_CHECK =
-        net.minecraft.world.item.crafting.RecipeManager.createCheck(EndReverie.INFERNAL_CHEF_SMELTING);
+        net.minecraft.world.item.crafting.SmeltingRecipe> chefCheck;
 
     private static net.minecraft.world.item.crafting.RecipeHolder<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe>
     findRecipe(net.minecraft.world.item.crafting.SingleRecipeInput input, ServerLevel level) {
+        if (chefCheck == null) {
+            chefCheck = net.minecraft.world.item.crafting.RecipeManager.createCheck(EndReverie.INFERNAL_CHEF_SMELTING.get());
+        }
         net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.SmeltingRecipe> chef =
-            CHEF_CHECK.getRecipeFor(input, level).orElse(null);
+            chefCheck.getRecipeFor(input, level).orElse(null);
         return chef != null ? chef : VANILLA_CHECK.getRecipeFor(input, level).orElse(null);
     }
 
@@ -74,16 +76,12 @@ public class InfernalChefBlockEntity extends AbstractFurnaceBlockEntity {
         }
         ItemStack resultBefore = be.getItem(2).copy();
         serverTickCustom(level, pos, state, be);
-        // 首次点燃后永久记录，火焰常亮。
-        if (!be.everLit && be.dataAccess.get(AbstractFurnaceBlockEntity.DATA_LIT_TIME) > 0) {
-            be.everLit = true;
-            be.setChanged();
-        }
-        // 每次烧炼完成（输出格产物增加）时，15% 概率触发末影水晶级别的爆炸
+        // 只有烧末影水晶产出晶影泪时，烧炼完成有 15% 概率触发末影水晶级别的爆炸
         ItemStack resultAfter = be.getItem(2);
-        boolean completed = resultAfter.getCount() > resultBefore.getCount()
+        boolean crystalCompleted = resultAfter.is(EndReverie.CRYSTAL_SHADOW_TEAR.get())
+            && resultAfter.getCount() > resultBefore.getCount()
             && (resultBefore.isEmpty() || ItemStack.isSameItem(resultBefore, resultAfter));
-        if (completed && !be.isRemoved() && level.random.nextFloat() < 0.15F) {
+        if (crystalCompleted && !be.isRemoved() && level.random.nextFloat() < 0.15F) {
             level.explode(null, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
                 6.0F, false, net.minecraft.world.level.Level.ExplosionInteraction.BLOCK);
         }
@@ -111,6 +109,8 @@ public class InfernalChefBlockEntity extends AbstractFurnaceBlockEntity {
 
         if (lit || (hasFuel && hasInput)) {
             if (!lit && canBurn(recipe, single, maxStack, be, level)) {
+                // 点火瞬间锁定当前输入与燃料的种类（点火前误放的物品不会被锁）
+                be.onIgnited();
                 be.dataAccess.set(AbstractFurnaceBlockEntity.DATA_LIT_TIME, LIT_LOCKED);
                 be.dataAccess.set(AbstractFurnaceBlockEntity.DATA_LIT_DURATION, LIT_LOCKED);
                 lit = true;
@@ -185,6 +185,18 @@ public class InfernalChefBlockEntity extends AbstractFurnaceBlockEntity {
         return everLit;
     }
 
+    /** 点火瞬间把当前输入格与燃料格的种类定死；点火前放入/取出都不记录锁定。 */
+    private void onIgnited() {
+        everLit = true;
+        if (lockedItemId.isEmpty()) {
+            lockedItemId = BuiltInRegistries.ITEM.getKey(getItem(0).getItem()).toString();
+        }
+        if (lockedFuelId.isEmpty()) {
+            lockedFuelId = BuiltInRegistries.ITEM.getKey(getItem(1).getItem()).toString();
+        }
+        setChanged();
+    }
+
     /** GUI 标题。 */
     @Override
     protected Component getDefaultName() {
@@ -242,7 +254,7 @@ public class InfernalChefBlockEntity extends AbstractFurnaceBlockEntity {
     }
 
     /**
-     * 种类锁定：输入格（0）与燃料格（1）都永久锁定第一次放入的物品种类，
+     * 种类锁定：输入格（0）与燃料格（1）在点火瞬间锁定种类，
      * 取出、烧完、拆掉重放都不能换（烧过粗铁就只能烧粗铁；点过煤就只能烧煤）。
      * 输出格（2）保持原版逻辑（不可手动放入）。
      * 注意：原版 AbstractFurnaceMenu 的槽位不调用 canPlaceItem，GUI 侧的拦截在 InfernalChefMenu 里。
@@ -253,23 +265,25 @@ public class InfernalChefBlockEntity extends AbstractFurnaceBlockEntity {
     }
 
     /**
-     * 输入格/燃料格真正放入物品时写入锁定种类，并作为所有放入路径（GUI、漏斗、配方书）的兜底校验：
-     * 已锁定的槽遇到不同种类的物品直接拒绝写入。
+     * 所有放入路径（GUI、漏斗、配方书）的兜底校验：已锁定的槽遇到不同种类的物品直接拒绝写入。
+     * 仅在点火之后才记录新锁，避免点火前误放的物品被永久锁死。
      */
     @Override
     public void setItem(int slot, ItemStack stack) {
         if ((slot == 0 || slot == 1) && !stack.isEmpty()) {
             if (!matchesSlotLock(slot, stack)) return;
-            String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-            boolean changed = false;
-            if (slot == 0 && lockedItemId.isEmpty()) {
-                lockedItemId = id;
-                changed = true;
-            } else if (slot == 1 && lockedFuelId.isEmpty()) {
-                lockedFuelId = id;
-                changed = true;
+            if (everLit) {
+                String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                boolean changed = false;
+                if (slot == 0 && lockedItemId.isEmpty()) {
+                    lockedItemId = id;
+                    changed = true;
+                } else if (slot == 1 && lockedFuelId.isEmpty()) {
+                    lockedFuelId = id;
+                    changed = true;
+                }
+                if (changed) setChanged();
             }
-            if (changed) setChanged();
         }
         super.setItem(slot, stack);
     }

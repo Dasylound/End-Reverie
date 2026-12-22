@@ -98,12 +98,18 @@ public final class EndReverie {
     public static final RegistryObject<DataComponentType<Long>> SILVER_TRAIT =
         DATA_COMPONENTS.register("silver_trait", () -> SilverTrait.TYPE);
     // 炼狱厨子专用配方类型与序列化器：与原版熔炼 JSON 格式相同，但只有厨子能识别
-    public static final net.minecraft.world.item.crafting.RecipeType<net.minecraft.world.item.crafting.SmeltingRecipe> INFERNAL_CHEF_SMELTING =
-        net.minecraft.world.item.crafting.RecipeType.register("end_reverie:infernal_chef_smelting");
-    public static final net.minecraft.world.item.crafting.RecipeSerializer<net.minecraft.world.item.crafting.SmeltingRecipe> INFERNAL_CHEF_SMELTING_SERIALIZER =
-        net.minecraft.core.Registry.register(
-            net.minecraft.core.registries.BuiltInRegistries.RECIPE_SERIALIZER,
-            "end_reverie:infernal_chef_smelting",
+    // 必须通过 Forge DeferredRegister 注册，静态直接 Registry.register 会遇到已锁定的注册表
+    public static final net.minecraftforge.registries.DeferredRegister<net.minecraft.world.item.crafting.RecipeType<?>> INFERNAL_CHEF_RECIPE_TYPES =
+        net.minecraftforge.registries.DeferredRegister.create(net.minecraft.core.registries.Registries.RECIPE_TYPE, MODID);
+    public static final net.minecraftforge.registries.DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> INFERNAL_CHEF_RECIPE_SERIALIZERS =
+        net.minecraftforge.registries.DeferredRegister.create(net.minecraft.core.registries.Registries.RECIPE_SERIALIZER, MODID);
+    @SuppressWarnings("unchecked")
+    public static final net.minecraftforge.registries.RegistryObject<net.minecraft.world.item.crafting.RecipeType<net.minecraft.world.item.crafting.SmeltingRecipe>> INFERNAL_CHEF_SMELTING =
+        INFERNAL_CHEF_RECIPE_TYPES.register("infernal_chef_smelting", () ->
+            (net.minecraft.world.item.crafting.RecipeType<net.minecraft.world.item.crafting.SmeltingRecipe>)
+                (net.minecraft.world.item.crafting.RecipeType<?>) net.minecraft.world.item.crafting.RecipeType.simple(id("infernal_chef_smelting")));
+    public static final net.minecraftforge.registries.RegistryObject<net.minecraft.world.item.crafting.RecipeSerializer<net.minecraft.world.item.crafting.SmeltingRecipe>> INFERNAL_CHEF_SMELTING_SERIALIZER =
+        INFERNAL_CHEF_RECIPE_SERIALIZERS.register("infernal_chef_smelting", () ->
             new net.minecraft.world.item.crafting.AbstractCookingRecipe.Serializer<>(
                 InfernalChefSmeltingRecipe::new, 200));
 
@@ -219,9 +225,9 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("obsidian_tear")))
     );
 
-    // 活髓之柄：砂轮用 2 骨头 + 1 燧石研磨得到的材料（神匠），可当燃料（1600 tick）
+    // 活髓之柄：砂轮用 2 骨头 + 1 燧石研磨得到的材料（神匠）
     public static final RegistryObject<Item> LIVING_MARROW_HANDLE = ITEMS.register("living_marrow_handle",
-        () -> new LivingMarrowHandleItem(new Item.Properties().setId(ITEMS.key("living_marrow_handle")))
+        () -> new Item(new Item.Properties().setId(ITEMS.key("living_marrow_handle")))
     );
 
     // 未知合金：银粉、影化粉、青金石与钻石在新末终端合成的中间材料（神匠）
@@ -722,6 +728,10 @@ public final class EndReverie {
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
+
+        // 炼狱厨子专用配方类型与序列化器
+        INFERNAL_CHEF_RECIPE_TYPES.register(modBusGroup);
+        INFERNAL_CHEF_RECIPE_SERIALIZERS.register(modBusGroup);
 
         // 新末终端：配方类型、序列化器、菜单、方块实体
         io.github.dasylound.end_reverie.terminal.EndReverieTerminalRegisters.RECIPE_TYPES.register(modBusGroup);
