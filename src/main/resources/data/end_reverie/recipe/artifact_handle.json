@@ -1,0 +1,19 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "misc",
+  "pattern": [
+    ".....",
+    ".QQQ.",
+    ".QBQ.",
+    ".QQQ.",
+    "....."
+  ],
+  "key": {
+    "B": "end_reverie:silver_bone",
+    "Q": "end_reverie:shan_dai_qing"
+  },
+  "result": {
+    "id": "end_reverie:artifact_handle",
+    "count": 1
+  }
+}
