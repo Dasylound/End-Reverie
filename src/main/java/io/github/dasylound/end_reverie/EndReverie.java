@@ -215,6 +215,16 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("living_marrow_handle")))
     );
 
+    // 未知合金：银粉、影化粉、青金石与钻石在新末终端合成的中间材料（神匠）
+    public static final RegistryObject<Item> UNKNOWN_ALLOY = ITEMS.register("unknown_alloy",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("unknown_alloy")))
+    );
+
+    // 山黛青：未知合金在熔炉中长时间煅烧所得的装备/工具材料（神匠）
+    public static final RegistryObject<Item> SHAN_DAI_QING = ITEMS.register("shan_dai_qing",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("shan_dai_qing")))
+    );
+
     // ==================== 银材质定义 ====================
     // 银锭修复材料标签（银工具套与银矛共用，银锭可修复银制工具/武器）
     public static final TagKey<Item> SILVER_TOOL_MATERIALS =
@@ -607,6 +617,8 @@ public final class EndReverie {
                 output.accept(SHADOW_POWDER.get());
                 output.accept(OBSIDIAN_TEAR.get());
                 output.accept(LIVING_MARROW_HANDLE.get());
+                output.accept(UNKNOWN_ALLOY.get());
+                output.accept(SHAN_DAI_QING.get());
                 output.accept(SILVER_WIRE.get());
                 output.accept(SILVER_POWDER.get());
                 output.accept(MORTAR_ITEM.get());

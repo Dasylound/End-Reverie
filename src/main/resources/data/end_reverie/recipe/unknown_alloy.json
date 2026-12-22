@@ -1,0 +1,21 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "misc",
+  "pattern": [
+    "DSSSD",
+    "SPLPS",
+    "SLLLS",
+    "SPLPS",
+    "DSSSD"
+  ],
+  "key": {
+    "S": "end_reverie:silver_powder",
+    "P": "end_reverie:shadow_powder",
+    "L": "minecraft:lapis_lazuli",
+    "D": "minecraft:diamond"
+  },
+  "result": {
+    "id": "end_reverie:unknown_alloy",
+    "count": 1
+  }
+}
