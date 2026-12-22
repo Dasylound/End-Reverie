@@ -243,6 +243,19 @@ public final class EndReverie {
         () -> new BlockItem(CAIN_LOG.get(), new Item.Properties().setId(ITEMS.key("cain_log")))
     );
 
+    // 该隐木板：橡木板纹理改暗红与米白逐条相间，1 原木合成 4 木板，可作为建筑材料使用
+    public static final RegistryObject<Block> CAIN_PLANKS = BLOCKS.register("cain_planks",
+        () -> new Block(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("cain_planks"))
+            .mapColor(MapColor.COLOR_RED)
+            .strength(2.0F, 3.0F)
+            .sound(SoundType.WOOD)
+        )
+    );
+    public static final RegistryObject<Item> CAIN_PLANKS_ITEM = ITEMS.register("cain_planks",
+        () -> new BlockItem(CAIN_PLANKS.get(), new Item.Properties().setId(ITEMS.key("cain_planks")))
+    );
+
     // 该隐树叶：原版深色橡木树叶改暗红与灰相间；Untinted 不随群系染色，保留自绘配色，
     // 掉落暗红落叶粒子。可剪切、可自然衰减（LeavesBlock 机制）。
     public static final RegistryObject<Block> CAIN_LEAVES = BLOCKS.register("cain_leaves",
@@ -558,6 +571,7 @@ public final class EndReverie {
                 output.accept(RICH_SOIL_ITEM.get());
                 output.accept(CAIN_SOIL_ITEM.get());
                 output.accept(CAIN_LOG_ITEM.get());
+                output.accept(CAIN_PLANKS_ITEM.get());
                 output.accept(CAIN_LEAVES_ITEM.get());
                 output.accept(CAIN_SAPLING_ITEM.get());
                 output.accept(RAW_SILVER.get());
