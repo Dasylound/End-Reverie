@@ -22,6 +22,8 @@ public class GargoyleRenderer extends MobRenderer<GargoyleEntity, GargoyleRender
 
     public static class GargoyleRenderState extends LivingEntityRenderState {
         public boolean petrified;
+        /** 翅膀扑扇相位（entity.tickCount + partialTick） */
+        public float flapPhase;
     }
 
     public GargoyleRenderer(EntityRendererProvider.Context context) {
@@ -37,6 +39,7 @@ public class GargoyleRenderer extends MobRenderer<GargoyleEntity, GargoyleRender
     public void extractRenderState(GargoyleEntity entity, GargoyleRenderState state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
         state.petrified = entity.isPetrified();
+        state.flapPhase = entity.tickCount + partialTick;
     }
 
     @Override

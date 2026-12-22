@@ -9,28 +9,44 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 石像鬼模型：照搬 Blockbench「模组版实体」导出（石像鬼1.java）的 29 个 cube 几何与 128×128 UV，
  * 贴图 {@code textures/entity/gargoyle.png}（石化时渲染器切 {@code gargoyle_stone.png}）。
- * 模型为单根 bb_main + 11 个带旋转的 cube_rN 子部件，无独立骨骼动画，
- * 白天石化与夜间飞行均保持这套固定姿态，靠实体移动/转向体现飞行。
+ *
+ * 为支持飞行扑扇，把原导出中左右合并在同一 cube_rN 的翼膜拆成左右两个独立 ModelPart，
+ * 加上本来独立的 cube_r7 / cube_r8，共 10 个翼膜部件；其余身体/头/角/爪部件保持原固定姿态。
+ * 夜间飞行时两翼绕 X 轴同步上下扑扇，白天石化（petrified）时定格。
  */
 @OnlyIn(Dist.CLIENT)
-public class GargoyleModel extends EntityModel<LivingEntityRenderState> {
+public class GargoyleModel extends EntityModel<GargoyleRenderer.GargoyleRenderState> {
 
     public static final ModelLayerLocation LAYER_LOCATION =
         new ModelLayerLocation(Identifier.fromNamespaceAndPath(EndReverie.MODID, "gargoyle"), "main");
 
     private final ModelPart bb_main;
+    private final List<ModelPart> wings = new ArrayList<>();
+    private final List<Float> wingBaseXRot = new ArrayList<>();
 
     public GargoyleModel(ModelPart root) {
         super(root);
         this.bb_main = root.getChild("bb_main");
+        for (String name : new String[] {
+            "wing_r1_l", "wing_r1_r", "wing_r2_l", "wing_r2_r",
+            "wing_r3_l", "wing_r3_r", "wing_r4_l", "wing_r4_r",
+            "cube_r7", "cube_r8"
+        }) {
+            ModelPart part = this.bb_main.getChild(name);
+            this.wings.add(part);
+            this.wingBaseXRot.add(part.xRot);
+        }
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -52,23 +68,35 @@ public class GargoyleModel extends EntityModel<LivingEntityRenderState> {
             .texOffs(14, 59).addBox(-1.0F, -2.0F, -1.0F, 2.0F, 2.0F, 2.0F, CubeDeformation.NONE),
             PartPose.offset(0.0F, 24.0F, 0.0F));
 
-        bb_main.addOrReplaceChild("cube_r1", CubeListBuilder.create()
-            .texOffs(44, 59).addBox(-1.0F, -3.0F, -1.0F, 2.0F, 3.0F, 1.0F, CubeDeformation.NONE)
+        // cube_r1 左右拆分（翼尖小骨刺）
+        bb_main.addOrReplaceChild("wing_r1_l", CubeListBuilder.create()
+            .texOffs(44, 59).addBox(-1.0F, -3.0F, -1.0F, 2.0F, 3.0F, 1.0F, CubeDeformation.NONE),
+            PartPose.offsetAndRotation(-24.0F, -16.0F, 15.0F, 0.0F, 0.0F, 0.5236F));
+        bb_main.addOrReplaceChild("wing_r1_r", CubeListBuilder.create()
             .texOffs(44, 59).addBox(-1.0F, -3.0F, -20.0F, 2.0F, 3.0F, 1.0F, CubeDeformation.NONE),
             PartPose.offsetAndRotation(-24.0F, -16.0F, 15.0F, 0.0F, 0.0F, 0.5236F));
 
-        bb_main.addOrReplaceChild("cube_r2", CubeListBuilder.create()
-            .texOffs(24, 52).addBox(-8.0F, -10.0F, -1.0F, 9.0F, 10.0F, 1.0F, CubeDeformation.NONE)
+        // cube_r2 左右拆分（上翼膜 9×10×1）
+        bb_main.addOrReplaceChild("wing_r2_l", CubeListBuilder.create()
+            .texOffs(24, 52).addBox(-8.0F, -10.0F, -1.0F, 9.0F, 10.0F, 1.0F, CubeDeformation.NONE),
+            PartPose.offsetAndRotation(-14.0F, -23.0F, -4.0F, 0.0F, 0.0F, -2.0508F));
+        bb_main.addOrReplaceChild("wing_r2_r", CubeListBuilder.create()
             .texOffs(24, 52).addBox(-8.0F, -10.0F, 18.0F, 9.0F, 10.0F, 1.0F, CubeDeformation.NONE),
             PartPose.offsetAndRotation(-14.0F, -23.0F, -4.0F, 0.0F, 0.0F, -2.0508F));
 
-        bb_main.addOrReplaceChild("cube_r3", CubeListBuilder.create()
-            .texOffs(44, 52).addBox(-8.0F, -6.0F, -1.0F, 9.0F, 6.0F, 1.0F, CubeDeformation.NONE)
+        // cube_r3 左右拆分（中翼膜 9×6×1）
+        bb_main.addOrReplaceChild("wing_r3_l", CubeListBuilder.create()
+            .texOffs(44, 52).addBox(-8.0F, -6.0F, -1.0F, 9.0F, 6.0F, 1.0F, CubeDeformation.NONE),
+            PartPose.offsetAndRotation(-11.0F, -12.0F, -3.0F, 0.0F, 0.0F, 0.5672F));
+        bb_main.addOrReplaceChild("wing_r3_r", CubeListBuilder.create()
             .texOffs(44, 52).addBox(-8.0F, -6.0F, 16.0F, 9.0F, 6.0F, 1.0F, CubeDeformation.NONE),
             PartPose.offsetAndRotation(-11.0F, -12.0F, -3.0F, 0.0F, 0.0F, 0.5672F));
 
-        bb_main.addOrReplaceChild("cube_r4", CubeListBuilder.create()
-            .texOffs(48, 13).addBox(-8.0F, -4.0F, -1.0F, 9.0F, 4.0F, 3.0F, CubeDeformation.NONE)
+        // cube_r4 左右拆分（下翼膜 9×4×3）
+        bb_main.addOrReplaceChild("wing_r4_l", CubeListBuilder.create()
+            .texOffs(48, 13).addBox(-8.0F, -4.0F, -1.0F, 9.0F, 4.0F, 3.0F, CubeDeformation.NONE),
+            PartPose.offsetAndRotation(-11.0F, 4.0F, -2.0F, 0.0F, 0.0F, -0.2618F));
+        bb_main.addOrReplaceChild("wing_r4_r", CubeListBuilder.create()
             .texOffs(48, 13).addBox(-8.0F, -4.0F, 12.0F, 9.0F, 4.0F, 3.0F, CubeDeformation.NONE),
             PartPose.offsetAndRotation(-11.0F, 4.0F, -2.0F, 0.0F, 0.0F, -0.2618F));
 
@@ -82,6 +110,7 @@ public class GargoyleModel extends EntityModel<LivingEntityRenderState> {
             .texOffs(48, 0).addBox(-5.0F, -9.0F, 15.0F, 6.0F, 9.0F, 4.0F, CubeDeformation.NONE),
             PartPose.offsetAndRotation(2.0F, 0.0F, -4.0F, 0.0F, 0.0F, -0.2182F));
 
+        // cube_r7 / cube_r8 本就是左右独立翼根部件
         bb_main.addOrReplaceChild("cube_r7", CubeListBuilder.create()
             .texOffs(0, 44).addBox(-8.0F, -6.0F, -1.0F, 9.0F, 6.0F, 3.0F, CubeDeformation.NONE),
             PartPose.offsetAndRotation(-13.0F, -6.0F, -1.0F, 0.0562F, 0.0668F, -2.4416F));
@@ -106,7 +135,11 @@ public class GargoyleModel extends EntityModel<LivingEntityRenderState> {
     }
 
     @Override
-    public void setupAnim(LivingEntityRenderState state) {
-        // 固定姿态模型：白天石化与夜间飞行共用，无骨骼动画
+    public void setupAnim(GargoyleRenderer.GargoyleRenderState state) {
+        // 白天石化定格；夜间飞行时左右翼同步上下扑扇（绕 X 轴，周期约 18 tick，幅度约 18°）
+        float flap = state.petrified ? 0.0F : Mth.sin(state.flapPhase * 0.35F) * 0.32F;
+        for (int i = 0; i < this.wings.size(); i++) {
+            this.wings.get(i).xRot = this.wingBaseXRot.get(i) + flap;
+        }
     }
 }

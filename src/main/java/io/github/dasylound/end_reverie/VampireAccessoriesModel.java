@@ -74,17 +74,18 @@ public class VampireAccessoriesModel extends HumanoidModel<HumanoidRenderState> 
             PartDefinition head = root.addOrReplaceChild("head", CubeListBuilder.create(), PartPose.offset(0.0F, 0.0F, 0.0F));
             head.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.ZERO);
             root.addOrReplaceChild("body", CubeListBuilder.create(), PartPose.offset(0.0F, 0.0F, 0.0F));
-            // 手杖挂在 right_arm 下的子骨骼 staff_pivot，按三视图斜握：
-            // 主要绕 X 轴前倾约 60°（长柄朝前下方伸出），绕 Z 轴微倾约 11°；
-            // 正面看近乎竖直、斜视看横斜前伸，金色杖头仍在手握处附近。
+            // 手杖挂在 right_arm 下的子骨骼 staff_pivot：
+            // 手握柄中部（几何沿局部 Y 下移 6，使原点落在握持处），绕 X 轴 +2.0 rad（约 115°），
+            // 使局部 -Y 端的金色杖头朝吸血鬼前方（-Z）并略向上抬起约 25°，长柄向后下方伸出；
+            // 绕 Z 轴微倾 -0.20 rad 保持外侧斜度。
             root.addOrReplaceChild("right_arm",
                 CubeListBuilder.create(),
                 PartPose.offset(-5.0F, 2.0F, 0.0F))
                 .addOrReplaceChild("staff_pivot",
         CubeListBuilder.create()
-            .texOffs(0, 0).addBox(-0.75F, -1.00F, -0.75F, 1.50F, 13.50F, 1.50F)
-            .texOffs(6, 0).addBox(0.00F, -2.50F, -0.38F, 0.75F, 3.00F, 2.25F)
-                , PartPose.offsetAndRotation(0.0F, 10.0F, -2.0F, -1.05F, 0.0F, -0.20F));
+            .texOffs(0, 0).addBox(-0.75F, -7.00F, -0.75F, 1.50F, 13.50F, 1.50F)
+            .texOffs(6, 0).addBox(0.00F, -8.50F, -0.38F, 0.75F, 3.00F, 2.25F)
+                , PartPose.offsetAndRotation(0.0F, 10.0F, -2.0F, 2.0F, 0.0F, -0.20F));
             root.addOrReplaceChild("left_arm", CubeListBuilder.create(), PartPose.offset(5.0F, 2.0F, 0.0F));
             root.addOrReplaceChild("right_leg", CubeListBuilder.create(), PartPose.offset(-1.9F, 12.0F, 0.0F));
             root.addOrReplaceChild("left_leg", CubeListBuilder.create(), PartPose.offset(1.9F, 12.0F, 0.0F));

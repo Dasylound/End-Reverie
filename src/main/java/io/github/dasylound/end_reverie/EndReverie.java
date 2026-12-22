@@ -682,7 +682,7 @@ public final class EndReverie {
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         event.registerEntityRenderer(BLOOD_SPIKE.get(), BloodSpikeRenderer::new);
         event.registerEntityRenderer(GARGOYLE.get(), GargoyleRenderer::new);
-        event.registerBlockEntityRenderer(PETRIFIED_GARGOYLE_BE.get(), PetrifiedGargoyleBlockEntityRenderer::new);
+        // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {

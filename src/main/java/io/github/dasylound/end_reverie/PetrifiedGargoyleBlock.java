@@ -13,13 +13,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import javax.annotation.Nullable;
 
 /**
- * 石化石像鬼方块：石像鬼白天石化后不再是无敌定住的实体，而是变成这样一块可被挖掘的石雕方块。
- * 方块自身不渲染实体模型（RenderShape.INVISIBLE），完整石像外观由
- * {@link PetrifiedGargoyleBlockEntityRenderer} 复用 {@link GargoyleModel} + 灰石贴图绘制，
- * 挖掘裂纹也直接叠加到石像模型上。
- *
- * 破坏后按 loot table 掉落圆石，且不再复活；若一直未被破坏，入夜时由
- * {@link PetrifiedGargoyleBlockEntity#tick} 还原为 {@link GargoyleEntity}。
+ * 石化石像鬼方块：石像鬼白天石化时在其脚底格放置这样一块可被挖掘的隐形石雕方块，
+ * 让玩家左键能命中并挖掘（破坏后按 loot table 掉落圆石，石像鬼实体随之永久移除，不复活）。
+ * 方块自身不渲染（RenderShape.INVISIBLE），灰石石像外观由同位常驻的
+ * {@link GargoyleEntity} / {@link GargoyleRenderer} 以正常实体管线绘制。
+ * 若一直未被破坏，入夜时由 {@link PetrifiedGargoyleBlockEntity#tick} 移除方块，
+ * 实体恢复幻翼飞行与攻击。
  */
 public class PetrifiedGargoyleBlock extends BaseEntityBlock {
     public static final MapCodec<PetrifiedGargoyleBlock> CODEC = simpleCodec(PetrifiedGargoyleBlock::new);
