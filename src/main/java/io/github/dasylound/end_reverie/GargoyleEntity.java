@@ -19,6 +19,7 @@ import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -40,8 +41,8 @@ public class GargoyleEntity extends Phantom {
 
     /** 攻击间隔 1.2 秒 = 24 tick */
     private static final int ATTACK_INTERVAL = 24;
-    /** 白天石化时整体抬升 1 格：1.5 倍模型最低点约在实体原点下方 0.85 格，抬升后石像悬离地面约 0.15 格，避免穿模 */
-    private static final double PETRIFIED_LIFT = 1.0D;
+    /** 白天石化时整体抬升 1.6 格：1.5 倍模型最低点约在实体原点下方 0.85 格，抬升后石像悬离地面约 0.75 格，平视可见完整足部 */
+    private static final double PETRIFIED_LIFT = 1.6D;
     private int attackCooldown = 0;
     private static final String NBT_PETRIFIED_BLOCK = "PetrifiedBlockPlaced";
     private static final String NBT_PETRIFIED_LIFT = "PetrifiedLiftApplied";
@@ -129,8 +130,8 @@ public class GargoyleEntity extends Phantom {
             this.attackCooldown = 0;
         } else {
             if (!this.level().isClientSide() && this.petrifiedLiftApplied) {
-                // 入夜还原高度并恢复幻翼飞行，避免每次昼夜循环累计抬升
-                this.setPos(this.getX(), this.getY() - PETRIFIED_LIFT, this.getZ());
+                // 入夜还原为飞行实体：立刻升空到幻翼常用的盘旋高度（地面/海平面以上 20~31 格）
+                this.launchToPhantomAltitude();
                 this.petrifiedLiftApplied = false;
             }
             if (this.isNoAi()) this.setNoAi(false);
@@ -143,6 +144,21 @@ public class GargoyleEntity extends Phantom {
         if (this.isPetrified()) {
             this.setDeltaMovement(Vec3.ZERO);
         }
+    }
+
+    /**
+     * 石化石像入夜还原为实体时立刻升空到幻翼常用巡航高度。
+     * 原版幻翼的目标锚点位于目标上方 20~39 格，这里取地面/海平面以上 20~31 格，
+     * 并给一个向上的初速度，让石像鬼直接在高空继续盘旋与俯冲，而不是贴地爬升。
+     */
+    private void launchToPhantomAltitude() {
+        Level level = this.level();
+        BlockPos pos = this.blockPosition();
+        int groundY = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, pos).getY();
+        int baseY = Math.max(groundY, level.getSeaLevel());
+        double targetY = baseY + 20.0D + this.random.nextInt(12);
+        this.setPos(this.getX(), targetY, this.getZ());
+        this.setDeltaMovement(0.0D, 1.0D, 0.0D);
     }
 
     /**

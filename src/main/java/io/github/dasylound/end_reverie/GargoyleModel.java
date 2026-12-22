@@ -14,16 +14,13 @@ import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
  * 石像鬼模型：照搬 Blockbench「模组版实体」导出（石像鬼1.java）的 29 个 cube 几何与 128×128 UV，
  * 贴图 {@code textures/entity/gargoyle.png}（石化时渲染器切 {@code gargoyle_stone.png}）。
  *
- * 为支持飞行扑扇，把原导出中左右合并在同一 cube_rN 的翼膜拆成左右两个独立 ModelPart，
- * 加上本来独立的 cube_r7 / cube_r8，共 10 个翼膜部件；其余身体/头/角/爪部件保持原固定姿态。
- * 夜间飞行时两翼绕 X 轴同步上下扑扇，白天石化（petrified）时定格。
+ * 肩胛骨（cube_r5）、肩臂（cube_r6）、翼根（cube_r7/r8）、三段翼膜（cube_r2/r3/r4）与翼尖骨刺（cube_r1）
+ * 按左右分别归入 wing_l / wing_r 两个整组，绕共同肩胛轴整体运动；飞行时参考原版幻翼的余弦相位
+ * 左右反相扑扇，白天石化时定格。
  * 根节点 scale_root 以实体脚底为轴心整体放大 1.5 倍，配合 1.8×3.0 碰撞箱。
  */
 @OnlyIn(Dist.CLIENT)
@@ -32,32 +29,37 @@ public class GargoyleModel extends EntityModel<GargoyleRenderer.GargoyleRenderSt
     public static final ModelLayerLocation LAYER_LOCATION =
         new ModelLayerLocation(Identifier.fromNamespaceAndPath(EndReverie.MODID, "gargoyle"), "main");
 
-    private final ModelPart bb_main;
-    private final List<ModelPart> wings = new ArrayList<>();
-    private final List<Float> wingBaseXRot = new ArrayList<>();
+    /** 双翼共同肩胛旋转轴（模型原始单位，与 bb_main 的 y=24 同一坐标系；左右对称轴为 z=5） */
+    private static final float PIVOT_X = -5.0F;
+    private static final float PIVOT_Y = 22.0F;
+    private static final float PIVOT_Z = 5.0F;
+
+    private final ModelPart wingLeft;
+    private final ModelPart wingRight;
 
     public GargoyleModel(ModelPart root) {
         super(root);
-        // scale_root 以实体脚底（模型原点）为轴心整体放大 1.5 倍，与 1.8×3.0 碰撞箱匹配
-        this.bb_main = root.getChild("scale_root").getChild("bb_main");
-        for (String name : new String[] {
-            "wing_r1_l", "wing_r1_r", "wing_r2_l", "wing_r2_r",
-            "wing_r3_l", "wing_r3_r", "wing_r4_l", "wing_r4_r",
-            "cube_r7", "cube_r8"
-        }) {
-            ModelPart part = this.bb_main.getChild(name);
-            this.wings.add(part);
-            this.wingBaseXRot.add(part.xRot);
-        }
+        ModelPart scaleRoot = root.getChild("scale_root");
+        this.wingLeft = scaleRoot.getChild("wing_l");
+        this.wingRight = scaleRoot.getChild("wing_r");
+    }
+
+    /** 把原 bb_main 坐标系下的部件挂入肩胛翼组，保持初始姿态完全不变 */
+    private static void addWingPart(PartDefinition group, String name, CubeListBuilder builder,
+                                    float x, float y, float z, float xRot, float yRot, float zRot) {
+        group.addOrReplaceChild(name, builder,
+            PartPose.offsetAndRotation(x - PIVOT_X, 24.0F + y - PIVOT_Y, z - PIVOT_Z, xRot, yRot, zRot));
     }
 
     public static LayerDefinition createBodyLayer() {
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
 
+        // scale_root 以实体脚底（模型原点）为轴心整体放大 1.5 倍
         PartDefinition scaleRoot = partdefinition.addOrReplaceChild("scale_root", CubeListBuilder.create(),
             PartPose.offset(0.0F, 0.0F, 0.0F).withScale(1.5F));
 
+        // 身体、头部、角、足爪等静态部件
         PartDefinition bb_main = scaleRoot.addOrReplaceChild("bb_main", CubeListBuilder.create()
             .texOffs(20, 53).addBox(4.0F, -27.0F, 1.0F, 1.0F, 4.0F, 1.0F, CubeDeformation.NONE)
             .texOffs(20, 53).addBox(4.0F, -27.0F, 8.0F, 1.0F, 4.0F, 1.0F, CubeDeformation.NONE)
@@ -73,78 +75,86 @@ public class GargoyleModel extends EntityModel<GargoyleRenderer.GargoyleRenderSt
             .texOffs(14, 59).addBox(-1.0F, -2.0F, -1.0F, 2.0F, 2.0F, 2.0F, CubeDeformation.NONE),
             PartPose.offset(0.0F, 24.0F, 0.0F));
 
-        // cube_r1 左右拆分（翼尖小骨刺）
-        bb_main.addOrReplaceChild("wing_r1_l", CubeListBuilder.create()
-            .texOffs(44, 59).addBox(-1.0F, -3.0F, -1.0F, 2.0F, 3.0F, 1.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(-24.0F, -16.0F, 15.0F, 0.0F, 0.0F, 0.5236F));
-        bb_main.addOrReplaceChild("wing_r1_r", CubeListBuilder.create()
-            .texOffs(44, 59).addBox(-1.0F, -3.0F, -20.0F, 2.0F, 3.0F, 1.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(-24.0F, -16.0F, 15.0F, 0.0F, 0.0F, 0.5236F));
-
-        // cube_r2 左右拆分（上翼膜 9×10×1）
-        bb_main.addOrReplaceChild("wing_r2_l", CubeListBuilder.create()
-            .texOffs(24, 52).addBox(-8.0F, -10.0F, -1.0F, 9.0F, 10.0F, 1.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(-14.0F, -23.0F, -4.0F, 0.0F, 0.0F, -2.0508F));
-        bb_main.addOrReplaceChild("wing_r2_r", CubeListBuilder.create()
-            .texOffs(24, 52).addBox(-8.0F, -10.0F, 18.0F, 9.0F, 10.0F, 1.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(-14.0F, -23.0F, -4.0F, 0.0F, 0.0F, -2.0508F));
-
-        // cube_r3 左右拆分（中翼膜 9×6×1）
-        bb_main.addOrReplaceChild("wing_r3_l", CubeListBuilder.create()
-            .texOffs(44, 52).addBox(-8.0F, -6.0F, -1.0F, 9.0F, 6.0F, 1.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(-11.0F, -12.0F, -3.0F, 0.0F, 0.0F, 0.5672F));
-        bb_main.addOrReplaceChild("wing_r3_r", CubeListBuilder.create()
-            .texOffs(44, 52).addBox(-8.0F, -6.0F, 16.0F, 9.0F, 6.0F, 1.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(-11.0F, -12.0F, -3.0F, 0.0F, 0.0F, 0.5672F));
-
-        // cube_r4 左右拆分（下翼膜 9×4×3）
-        bb_main.addOrReplaceChild("wing_r4_l", CubeListBuilder.create()
-            .texOffs(48, 13).addBox(-8.0F, -4.0F, -1.0F, 9.0F, 4.0F, 3.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(-11.0F, 4.0F, -2.0F, 0.0F, 0.0F, -0.2618F));
-        bb_main.addOrReplaceChild("wing_r4_r", CubeListBuilder.create()
-            .texOffs(48, 13).addBox(-8.0F, -4.0F, 12.0F, 9.0F, 4.0F, 3.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(-11.0F, 4.0F, -2.0F, 0.0F, 0.0F, -0.2618F));
-
-        bb_main.addOrReplaceChild("cube_r5", CubeListBuilder.create()
-            .texOffs(24, 44).addBox(-3.0F, -5.0F, -1.0F, 4.0F, 5.0F, 3.0F, CubeDeformation.NONE)
-            .texOffs(24, 44).addBox(-3.0F, -5.0F, -16.0F, 4.0F, 5.0F, 3.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(0.0F, 0.0F, 12.0F, 0.0F, 0.0F, 2.1817F));
-
-        bb_main.addOrReplaceChild("cube_r6", CubeListBuilder.create()
-            .texOffs(48, 0).addBox(-5.0F, -9.0F, -1.0F, 6.0F, 9.0F, 4.0F, CubeDeformation.NONE)
-            .texOffs(48, 0).addBox(-5.0F, -9.0F, 15.0F, 6.0F, 9.0F, 4.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(2.0F, 0.0F, -4.0F, 0.0F, 0.0F, -0.2182F));
-
-        // cube_r7 / cube_r8 本就是左右独立翼根部件
-        bb_main.addOrReplaceChild("cube_r7", CubeListBuilder.create()
-            .texOffs(0, 44).addBox(-8.0F, -6.0F, -1.0F, 9.0F, 6.0F, 3.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(-13.0F, -6.0F, -1.0F, 0.0562F, 0.0668F, -2.4416F));
-
-        bb_main.addOrReplaceChild("cube_r8", CubeListBuilder.create()
-            .texOffs(0, 44).addBox(-8.0F, -6.0F, -1.0F, 9.0F, 6.0F, 3.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(-14.0F, -6.0F, 10.0F, 0.0562F, 0.0668F, -2.4416F));
-
         bb_main.addOrReplaceChild("cube_r9", CubeListBuilder.create()
             .texOffs(40, 24).addBox(-5.0F, -6.0F, -1.0F, 6.0F, 6.0F, 8.0F, CubeDeformation.NONE),
             PartPose.offsetAndRotation(-10.0F, -2.0F, 2.0F, 0.0F, 0.0F, -0.3491F));
 
-        bb_main.addOrReplaceChild("cube_r10", CubeListBuilder.create()
-            .texOffs(0, 24).addBox(-9.0F, -10.0F, -1.0F, 10.0F, 10.0F, 10.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(5.0F, -12.0F, 1.0F, 0.0F, 0.0F, 0.48F));
+        // 两个整组翼：肩胛 + 肩臂 + 翼根 + 翼膜 + 翼尖，全部随组一起绕 PIVOT 转动
+        PartDefinition wingL = scaleRoot.addOrReplaceChild("wing_l", CubeListBuilder.create(),
+            PartPose.offset(PIVOT_X, PIVOT_Y, PIVOT_Z));
+        PartDefinition wingR = scaleRoot.addOrReplaceChild("wing_r", CubeListBuilder.create(),
+            PartPose.offset(PIVOT_X, PIVOT_Y, PIVOT_Z));
 
-        bb_main.addOrReplaceChild("cube_r11", CubeListBuilder.create()
-            .texOffs(0, 0).addBox(-11.0F, -12.0F, -1.0F, 12.0F, 12.0F, 12.0F, CubeDeformation.NONE),
-            PartPose.offsetAndRotation(2.0F, -5.0F, 0.0F, 0.0F, 0.0F, -0.48F));
+        // ---------- +Z 侧（左翼）----------
+        // 肩胛骨 cube_r5 的 +Z 半片
+        addWingPart(wingL, "wing_l_r5", CubeListBuilder.create()
+            .texOffs(24, 44).addBox(-3.0F, -5.0F, -1.0F, 4.0F, 5.0F, 3.0F, CubeDeformation.NONE),
+            0.0F, 0.0F, 12.0F, 0.0F, 0.0F, 2.1817F);
+        // 肩臂 cube_r6 的 +Z 半片
+        addWingPart(wingL, "wing_l_r6", CubeListBuilder.create()
+            .texOffs(48, 0).addBox(-5.0F, -9.0F, 15.0F, 6.0F, 9.0F, 4.0F, CubeDeformation.NONE),
+            2.0F, 0.0F, -4.0F, 0.0F, 0.0F, -0.2182F);
+        // 翼根 cube_r8
+        addWingPart(wingL, "wing_l_r8", CubeListBuilder.create()
+            .texOffs(0, 44).addBox(-8.0F, -6.0F, -1.0F, 9.0F, 6.0F, 3.0F, CubeDeformation.NONE),
+            -14.0F, -6.0F, 10.0F, 0.0562F, 0.0668F, -2.4416F);
+        // 上翼膜 cube_r2 的 +Z 半片
+        addWingPart(wingL, "wing_l_r2", CubeListBuilder.create()
+            .texOffs(24, 52).addBox(-8.0F, -10.0F, 18.0F, 9.0F, 10.0F, 1.0F, CubeDeformation.NONE),
+            -14.0F, -23.0F, -4.0F, 0.0F, 0.0F, -2.0508F);
+        // 中翼膜 cube_r3 的 +Z 半片
+        addWingPart(wingL, "wing_l_r3", CubeListBuilder.create()
+            .texOffs(44, 52).addBox(-8.0F, -6.0F, 16.0F, 9.0F, 6.0F, 1.0F, CubeDeformation.NONE),
+            -11.0F, -12.0F, -3.0F, 0.0F, 0.0F, 0.5672F);
+        // 下翼膜 cube_r4 的 +Z 半片
+        addWingPart(wingL, "wing_l_r4", CubeListBuilder.create()
+            .texOffs(48, 13).addBox(-8.0F, -4.0F, 12.0F, 9.0F, 4.0F, 3.0F, CubeDeformation.NONE),
+            -11.0F, 4.0F, -2.0F, 0.0F, 0.0F, -0.2618F);
+        // 翼尖骨刺 cube_r1 的 +Z 半片
+        addWingPart(wingL, "wing_l_r1", CubeListBuilder.create()
+            .texOffs(44, 59).addBox(-1.0F, -3.0F, -1.0F, 2.0F, 3.0F, 1.0F, CubeDeformation.NONE),
+            -24.0F, -16.0F, 15.0F, 0.0F, 0.0F, 0.5236F);
+
+        // ---------- -Z 侧（右翼）----------
+        // 肩胛骨 cube_r5 的 -Z 半片
+        addWingPart(wingR, "wing_r_r5", CubeListBuilder.create()
+            .texOffs(24, 44).addBox(-3.0F, -5.0F, -16.0F, 4.0F, 5.0F, 3.0F, CubeDeformation.NONE),
+            0.0F, 0.0F, 12.0F, 0.0F, 0.0F, 2.1817F);
+        // 肩臂 cube_r6 的 -Z 半片
+        addWingPart(wingR, "wing_r_r6", CubeListBuilder.create()
+            .texOffs(48, 0).addBox(-5.0F, -9.0F, -1.0F, 6.0F, 9.0F, 4.0F, CubeDeformation.NONE),
+            2.0F, 0.0F, -4.0F, 0.0F, 0.0F, -0.2182F);
+        // 翼根 cube_r7
+        addWingPart(wingR, "wing_r_r7", CubeListBuilder.create()
+            .texOffs(0, 44).addBox(-8.0F, -6.0F, -1.0F, 9.0F, 6.0F, 3.0F, CubeDeformation.NONE),
+            -13.0F, -6.0F, -1.0F, 0.0562F, 0.0668F, -2.4416F);
+        // 上翼膜 cube_r2 的 -Z 半片
+        addWingPart(wingR, "wing_r_r2", CubeListBuilder.create()
+            .texOffs(24, 52).addBox(-8.0F, -10.0F, -1.0F, 9.0F, 10.0F, 1.0F, CubeDeformation.NONE),
+            -14.0F, -23.0F, -4.0F, 0.0F, 0.0F, -2.0508F);
+        // 中翼膜 cube_r3 的 -Z 半片
+        addWingPart(wingR, "wing_r_r3", CubeListBuilder.create()
+            .texOffs(44, 52).addBox(-8.0F, -6.0F, -1.0F, 9.0F, 6.0F, 1.0F, CubeDeformation.NONE),
+            -11.0F, -12.0F, -3.0F, 0.0F, 0.0F, 0.5672F);
+        // 下翼膜 cube_r4 的 -Z 半片
+        addWingPart(wingR, "wing_r_r4", CubeListBuilder.create()
+            .texOffs(48, 13).addBox(-8.0F, -4.0F, -1.0F, 9.0F, 4.0F, 3.0F, CubeDeformation.NONE),
+            -11.0F, 4.0F, -2.0F, 0.0F, 0.0F, -0.2618F);
+        // 翼尖骨刺 cube_r1 的 -Z 半片
+        addWingPart(wingR, "wing_r_r1", CubeListBuilder.create()
+            .texOffs(44, 59).addBox(-1.0F, -3.0F, -20.0F, 2.0F, 3.0F, 1.0F, CubeDeformation.NONE),
+            -24.0F, -16.0F, 15.0F, 0.0F, 0.0F, 0.5236F);
 
         return LayerDefinition.create(meshdefinition, 128, 128);
     }
 
     @Override
     public void setupAnim(GargoyleRenderer.GargoyleRenderState state) {
-        // 白天石化定格；夜间飞行时左右翼同步上下扑扇（绕 X 轴，周期约 18 tick，幅度约 18°）
-        float flap = state.petrified ? 0.0F : Mth.sin(state.flapPhase * 0.35F) * 0.32F;
-        for (int i = 0; i < this.wings.size(); i++) {
-            this.wings.get(i).xRot = this.wingBaseXRot.get(i) + flap;
-        }
+        super.setupAnim(state);
+        // 参照幻翼：cos 相位（约 0.13 rad/tick，周期约 48 tick）、±20° 幅度，
+        // 左右肩胛翼组绕 X 轴反相上下扑扇；白天石化时定格
+        float flap = state.petrified ? 0.0F : Mth.cos(state.flapPhase * 0.13F) * 0.35F;
+        this.wingLeft.xRot = -flap;
+        this.wingRight.xRot = flap;
     }
 }
