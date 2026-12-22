@@ -73,5 +73,11 @@
   "chat.end_reverie.vampire_bargain_cost": "The bargain costs 1 Totem of Undying, or half your maximum health (requires max health above 2 HP).",
   "chat.end_reverie.vampire_bargain_drain": "You transferred %s HP to your bound vampire.",
   "chat.end_reverie.vampire_bargain_potion": "The healing potion restored %s HP to your bound vampire.",
-  "chat.end_reverie.vampire_bargain_full": "Your bound vampire is already at full health."
+  "chat.end_reverie.vampire_bargain_full": "Your bound vampire is already at full health.",
+  "chat.end_reverie.stop_usage": "Usage: /stop @ <Advanced Vampire name, or advanced vampire if unnamed> <player name>",
+  "chat.end_reverie.stop_no_player": "Player not found online: %s",
+  "chat.end_reverie.stop_no_vampire": "You have not bound any Advanced Vampire yet.",
+  "chat.end_reverie.stop_no_match": "No bound Advanced Vampire named \"%s\" was found.",
+  "chat.end_reverie.stop_marked": "%s is now considered friendly by \"%s\".",
+  "chat.end_reverie.stop_notified": "You are now considered friendly by %s's bound vampires."
 }

@@ -33,8 +33,12 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -83,6 +87,8 @@ public class AdvancedVampireEntity extends PathfinderMob {
     private LivingEntity chargeTarget;
     /** 已缔结契约的玩家 UUID，null 表示仍为敌对 */
     private UUID boundPlayerUUID;
+    /** /stop 指令标记为友方的其他玩家 UUID（由契约玩家指定） */
+    private final Set<UUID> friendlyPlayers = new HashSet<>();
     /** 契约玩家攻击过的敌人（友方单位当前追击目标） */
     private LivingEntity markedEnemy;
     private int markTimer = 0;
@@ -207,18 +213,51 @@ public class AdvancedVampireEntity extends PathfinderMob {
         return this.boundPlayerUUID != null && this.boundPlayerUUID.equals(player.getUUID());
     }
 
-    /** 是否为该实体的契约玩家（友方免伤判定） */
+    /** 是否为该实体的契约玩家或 /stop 标记的友方玩家（友方免伤判定） */
     public boolean isBoundPlayer(Entity entity) {
-        return this.boundPlayerUUID != null && this.boundPlayerUUID.equals(entity.getUUID());
+        return (this.boundPlayerUUID != null && this.boundPlayerUUID.equals(entity.getUUID()))
+            || this.friendlyPlayers.contains(entity.getUUID());
     }
 
     public UUID getBoundPlayerUUID() {
         return this.boundPlayerUUID;
     }
 
+    /** /stop 指令标记的友方玩家名单 */
+    public Set<UUID> getFriendlyPlayers() {
+        return this.friendlyPlayers;
+    }
+
+    /** 把一名玩家加入本吸血鬼的友方名单 */
+    public void addFriendlyPlayer(UUID playerUUID) {
+        this.friendlyPlayers.add(playerUUID);
+        if (this.getTarget() != null && this.isBoundPlayer(this.getTarget())) {
+            this.setTarget(null);
+        }
+    }
+
+    /** 清空 /stop 友方名单 */
+    public void clearFriendlyPlayers() {
+        this.friendlyPlayers.clear();
+    }
+
+    /** 是否匹配 /stop 指令中的高级吸血鬼称呼：未命名用 advanced vampire，命名后用自定义名 */
+    public boolean matchesStopName(String query) {
+        String q = query.trim().toLowerCase(Locale.ROOT);
+        if (q.isEmpty()) return false;
+        if (this.hasCustomName()
+            && this.getCustomName().getString().trim().toLowerCase(Locale.ROOT).equals(q)) {
+            return true;
+        }
+        boolean defaultAlias = q.equals("advanced vampire") || q.equals("advanced_vampire")
+            || q.equals("end_reverie:advanced_vampire") || q.equals("高级吸血鬼");
+        return defaultAlias && !this.hasCustomName();
+    }
+
     /** 缔结契约：停止敌对、清空当前目标，转为契约玩家的友方单位 */
     public void bindToPlayer(Player player) {
         this.boundPlayerUUID = player.getUUID();
+        this.friendlyPlayers.clear();
         this.setTarget(null);
         this.markedEnemy = null;
         this.markTimer = 0;
@@ -316,6 +355,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
         if (this.boundPlayerUUID != null) {
             output.putString("BoundPlayer", this.boundPlayerUUID.toString());
         }
+        VampireAllegiance.saveFriendlyPlayers(output, this.friendlyPlayers);
     }
 
     @Override
@@ -329,6 +369,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
             .forEach(this.lastBatSummon::add);
         this.boundPlayerUUID = input.getString("BoundPlayer")
             .map(UUID::fromString).orElse(null);
+        VampireAllegiance.readFriendlyPlayers(input, this.friendlyPlayers);
         this.markedEnemy = null;
         this.markTimer = 0;
     }
@@ -532,6 +573,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
                 minion.setPos(x, y, z);
                 minion.setYRot((float) (angle * 180.0D / Math.PI));
                 minion.setAlignedPlayer(AdvancedVampireEntity.this.boundPlayerUUID);
+                minion.setFriendlyPlayers(AdvancedVampireEntity.this.friendlyPlayers);
                 minion.setTarget(AdvancedVampireEntity.this.getTarget());
                 server.addFreshEntity(minion);
                 AdvancedVampireEntity.this.lastVampireSummon.add(minion.getUUID());
@@ -554,6 +596,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
                     AdvancedVampireEntity.this.getY() + 1.0D + AdvancedVampireEntity.this.random.nextDouble(),
                     AdvancedVampireEntity.this.getZ() + Math.sin(angle) * dist);
                 bat.setAlignedPlayer(AdvancedVampireEntity.this.boundPlayerUUID);
+                bat.setFriendlyPlayers(AdvancedVampireEntity.this.friendlyPlayers);
                 bat.setTarget(AdvancedVampireEntity.this.getTarget());
                 server.addFreshEntity(bat);
                 AdvancedVampireEntity.this.lastBatSummon.add(bat.getUUID());
@@ -603,6 +646,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
 
         /** 第五式：靠近目标快速挥击手杖，15 点伤害（单独结算，不走基础 14 攻） */
         private void swingStaff(LivingEntity target) {
+            if (AdvancedVampireEntity.this.isBoundPlayer(target)) return;
             AdvancedVampireEntity.this.swing(InteractionHand.MAIN_HAND);
             if (AdvancedVampireEntity.this.level() instanceof ServerLevel server) {
                 target.hurt(server.damageSources().mobAttack(AdvancedVampireEntity.this), 15.0F);

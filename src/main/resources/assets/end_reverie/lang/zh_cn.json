@@ -73,5 +73,11 @@
   "chat.end_reverie.vampire_bargain_cost": "交易需要 1 个复活图腾，或献出一半生命上限（生命上限须高于 2 点）。",
   "chat.end_reverie.vampire_bargain_drain": "你向契约吸血鬼输送了 %s 点生命。",
   "chat.end_reverie.vampire_bargain_potion": "治疗药水使契约吸血鬼回复了 %s 点生命。",
-  "chat.end_reverie.vampire_bargain_full": "契约吸血鬼生命值已满。"
+  "chat.end_reverie.vampire_bargain_full": "契约吸血鬼生命值已满。",
+  "chat.end_reverie.stop_usage": "用法：/stop @ <高级吸血鬼名称，未命名用 advanced vampire> <玩家名称>",
+  "chat.end_reverie.stop_no_player": "未找到在线玩家：%s",
+  "chat.end_reverie.stop_no_vampire": "你尚未契约任何高级吸血鬼。",
+  "chat.end_reverie.stop_no_match": "未找到你契约的名为「%s」的高级吸血鬼。",
+  "chat.end_reverie.stop_marked": "已将 %s 设为「%s」的友方单位。",
+  "chat.end_reverie.stop_notified": "你已被 %s 的契约吸血鬼视为友方单位。"
 }

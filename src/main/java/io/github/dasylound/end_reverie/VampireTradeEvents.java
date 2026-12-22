@@ -166,10 +166,10 @@ public final class VampireTradeEvents {
             if (ally.isBoundTo(player)) ally.markEnemy(victim);
         }
         for (LowerVampireEntity minion : player.level().getEntitiesOfClass(LowerVampireEntity.class, box)) {
-            if (minion.isBoundPlayer(player)) minion.setTarget(victim);
+            if (minion.isBoundPlayer(player) && !minion.isBoundPlayer(victim)) minion.setTarget(victim);
         }
         for (BloodthirstyBatEntity bat : player.level().getEntitiesOfClass(BloodthirstyBatEntity.class, box)) {
-            if (bat.isBoundPlayer(player)) bat.setTarget(victim);
+            if (bat.isBoundPlayer(player) && !bat.isBoundPlayer(victim)) bat.setTarget(victim);
         }
     }
 

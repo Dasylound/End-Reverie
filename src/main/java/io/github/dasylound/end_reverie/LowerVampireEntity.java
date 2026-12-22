@@ -20,6 +20,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -32,6 +35,8 @@ import java.util.UUID;
 public class LowerVampireEntity extends PathfinderMob {
     /** 由已缔约的高级吸血鬼召唤时继承的契约玩家 UUID，null 表示普通敌对召唤物 */
     private UUID alignedPlayerUUID;
+    /** 由 /stop 指令继承的友方玩家 UUID */
+    private final Set<UUID> friendlyPlayers = new HashSet<>();
 
     public LowerVampireEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -68,21 +73,29 @@ public class LowerVampireEntity extends PathfinderMob {
         this.alignedPlayerUUID = alignedPlayerUUID;
     }
 
-    /** 是否为契约玩家（友方召唤物不得攻击或吸血） */
+    public void setFriendlyPlayers(Collection<UUID> friendlyPlayers) {
+        this.friendlyPlayers.clear();
+        this.friendlyPlayers.addAll(friendlyPlayers);
+    }
+
+    /** 是否为契约玩家或 /stop 标记的友方玩家（友方召唤物不得攻击或吸血） */
     public boolean isBoundPlayer(Entity entity) {
-        return this.alignedPlayerUUID != null && this.alignedPlayerUUID.equals(entity.getUUID());
+        return (this.alignedPlayerUUID != null && this.alignedPlayerUUID.equals(entity.getUUID()))
+            || this.friendlyPlayers.contains(entity.getUUID());
     }
 
     @Override
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
         VampireAllegiance.saveAlignedPlayer(output, this.alignedPlayerUUID);
+        VampireAllegiance.saveFriendlyPlayers(output, this.friendlyPlayers);
     }
 
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
         this.alignedPlayerUUID = VampireAllegiance.readAlignedPlayer(input);
+        VampireAllegiance.readFriendlyPlayers(input, this.friendlyPlayers);
     }
 
     /**

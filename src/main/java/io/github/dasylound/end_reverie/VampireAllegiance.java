@@ -1,11 +1,14 @@
 package io.github.dasylound.end_reverie;
 
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
+import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -39,6 +42,19 @@ public final class VampireAllegiance {
 
     public static boolean isAlignedTo(UUID alignedPlayer, Player player) {
         return alignedPlayer != null && alignedPlayer.equals(player.getUUID());
+    }
+
+    /** 保存 /stop 指令标记的友方玩家 UUID 列表 */
+    public static void saveFriendlyPlayers(ValueOutput output, Collection<UUID> friendlyPlayers) {
+        ValueOutput.TypedOutputList<UUID> list = output.list("FriendlyPlayers", UUIDUtil.STRING_CODEC);
+        for (UUID uuid : friendlyPlayers) list.add(uuid);
+    }
+
+    /** 读取 /stop 指令标记的友方玩家 UUID 列表 */
+    public static void readFriendlyPlayers(ValueInput input, Set<UUID> friendlyPlayers) {
+        friendlyPlayers.clear();
+        input.listOrEmpty("FriendlyPlayers", UUIDUtil.STRING_CODEC)
+            .forEach(friendlyPlayers::add);
     }
 
     private VampireAllegiance() {}
