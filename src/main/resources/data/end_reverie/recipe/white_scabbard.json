@@ -1,0 +1,19 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "misc",
+  "pattern": [
+    ".QWQ.",
+    ".Q.Q.",
+    ".Q.Q.",
+    ".Q.Q.",
+    ".Q.Q."
+  ],
+  "key": {
+    "W": "end_reverie:white_stone",
+    "Q": "end_reverie:shan_dai_qing"
+  },
+  "result": {
+    "id": "end_reverie:white_scabbard",
+    "count": 1
+  }
+}
