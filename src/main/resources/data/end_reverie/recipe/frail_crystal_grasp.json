@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "#c:gems/prismarine",
+    "B": "#c:gems/amethyst",
+    "C": "minecraft:rabbit_hide",
+    "D": "minecraft:small_amethyst_bud"
+  },
+  "pattern": [
+    "A  ",
+    "BC ",
+    "D  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "end_reverie:frail_crystal_grasp"
+  }
+}

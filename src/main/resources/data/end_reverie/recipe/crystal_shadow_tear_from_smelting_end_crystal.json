@@ -1,0 +1,10 @@
+{
+  "type": "end_reverie:infernal_chef_smelting",
+  "category": "misc",
+  "cookingtime": 400,
+  "experience": 1.0,
+  "ingredient": "minecraft:end_crystal",
+  "result": {
+    "id": "end_reverie:crystal_shadow_tear"
+  }
+}
