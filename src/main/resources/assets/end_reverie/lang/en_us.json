@@ -61,5 +61,7 @@
   "item.end_reverie.cain_leaves": "Cain Leaves",
   "block.end_reverie.cain_sapling": "Cain Sapling",
   "item.end_reverie.cain_sapling": "Cain Sapling",
-  "block.end_reverie.petrified_gargoyle": "Petrified Gargoyle"
+  "block.end_reverie.petrified_gargoyle": "Petrified Gargoyle",
+  "entity.end_reverie.werewolf": "Werewolf",
+  "item.end_reverie.werewolf_spawn_egg": "Werewolf Spawn Egg"
 }

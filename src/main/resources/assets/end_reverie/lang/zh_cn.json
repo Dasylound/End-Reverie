@@ -61,5 +61,7 @@
   "item.end_reverie.cain_leaves": "该隐树叶",
   "block.end_reverie.cain_sapling": "该隐树苗",
   "item.end_reverie.cain_sapling": "该隐树苗",
-  "block.end_reverie.petrified_gargoyle": "石化石像鬼"
+  "block.end_reverie.petrified_gargoyle": "石化石像鬼",
+  "entity.end_reverie.werewolf": "狼人",
+  "item.end_reverie.werewolf_spawn_egg": "狼人刷怪蛋"
 }
