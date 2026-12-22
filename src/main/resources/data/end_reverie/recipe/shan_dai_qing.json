@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": "end_reverie:unknown_alloy",
+  "result": {
+    "id": "end_reverie:shan_dai_qing",
+    "count": 1
+  },
+  "experience": 0.35,
+  "cookingtime": 600
+}

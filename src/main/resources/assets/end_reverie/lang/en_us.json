@@ -15,6 +15,10 @@
   "item.end_reverie.shadow_powder": "Shadow Powder",
   "item.end_reverie.obsidian_tear": "Obsidian Tear",
   "item.end_reverie.living_marrow_handle": "Living Marrow Handle",
+  "item.end_reverie.unknown_alloy": "Unknown Alloy",
+  "item.end_reverie.shan_dai_qing": "Shan Dai Qing",
+  "item.end_reverie.silver_bone": "Silver Bone",
+  "item.end_reverie.artifact_handle": "Artifact Handle",
   "item.end_reverie.silver_wire": "Silver Wire",
   "item.end_reverie.silver_powder": "Silver Powder",
   "block.end_reverie.silver_powder": "Silver Powder",
@@ -70,5 +74,9 @@
   "item.end_reverie.infernal_chef": "Infernal Chef",
   "container.end_reverie.infernal_chef": "Infernal Chef",
   "item.end_reverie.stone_crystal": "Stone Crystal",
-  "item.end_reverie.crystal_shadow_tear": "Crystal Shadow Tear"
+  "item.end_reverie.crystal_shadow_tear": "Crystal Shadow Tear",
+  "item.end_reverie.white_stone": "White Stone",
+  "item.end_reverie.white_scabbard": "White Scabbard",
+  "block.end_reverie.white_stone_ore": "White Stone Ore",
+  "item.end_reverie.white_stone_ore": "White Stone Ore"
 }

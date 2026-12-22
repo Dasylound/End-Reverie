@@ -219,9 +219,39 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("obsidian_tear")))
     );
 
-    // 活髓之柄：砂轮用 2 骨头 + 1 燧石研磨得到的材料（神匠）
+    // 活髓之柄：砂轮用 2 骨头 + 1 燧石研磨得到的材料（神匠），可当燃料（1600 tick）
     public static final RegistryObject<Item> LIVING_MARROW_HANDLE = ITEMS.register("living_marrow_handle",
-        () -> new Item(new Item.Properties().setId(ITEMS.key("living_marrow_handle")))
+        () -> new LivingMarrowHandleItem(new Item.Properties().setId(ITEMS.key("living_marrow_handle")))
+    );
+
+    // 未知合金：银粉、影化粉、青金石与钻石在新末终端合成的中间材料（神匠）
+    public static final RegistryObject<Item> UNKNOWN_ALLOY = ITEMS.register("unknown_alloy",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("unknown_alloy")))
+    );
+
+    // 山黛青：未知合金在熔炉中长时间煅烧所得的装备/工具材料（神匠）
+    public static final RegistryObject<Item> SHAN_DAI_QING = ITEMS.register("shan_dai_qing",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("shan_dai_qing")))
+    );
+
+    // 白石：天堂位面地下的中期矿物，破坏白石矿（下界合金镐）直接掉落
+    public static final RegistryObject<Item> WHITE_STONE = ITEMS.register("white_stone",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("white_stone")))
+    );
+
+    // 白鞘：墨均的剑鞘，10 山黛青 + 1 白石在新末终端合成（材料）
+    public static final RegistryObject<Item> WHITE_SCABBARD = ITEMS.register("white_scabbard",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("white_scabbard")))
+    );
+
+    // 银骨：银锭在炼狱厨子中以活髓之柄为燃料烧炼所得（神匠）
+    public static final RegistryObject<Item> SILVER_BONE = ITEMS.register("silver_bone",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("silver_bone")))
+    );
+
+    // 神器手柄：银骨与 8 山黛青在新末终端合成的神器材料（神匠）
+    public static final RegistryObject<Item> ARTIFACT_HANDLE = ITEMS.register("artifact_handle",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("artifact_handle")))
     );
 
     // ==================== 银材质定义 ====================
@@ -446,6 +476,19 @@ public final class EndReverie {
     public static final RegistryObject<Item> MOONSTONE_ORE_ITEM = ITEMS.register("moonstone_ore",
         () -> new BlockItem(MOONSTONE_ORE.get(), new Item.Properties().setId(ITEMS.key("moonstone_ore"))));
 
+    // 白石矿：照搬下界合金碎片（硬度5.0/抗爆6.0、石头声、需正确工具），0经验。
+    // 掉落由 loot table 控制：精准采集掉矿块、下界合金镐掉白石、其他镐掉圆石。
+    // 天堂位面尚未实装，暂不配置自然生成，仅注册方块与创造栏。
+    public static final RegistryObject<Block> WHITE_STONE_ORE = BLOCKS.register("white_stone_ore",
+        () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("white_stone_ore"))
+            .mapColor(MapColor.STONE)
+            .requiresCorrectToolForDrops()
+            .strength(5.0F, 6.0F)
+        ));
+    public static final RegistryObject<Item> WHITE_STONE_ORE_ITEM = ITEMS.register("white_stone_ore",
+        () -> new BlockItem(WHITE_STONE_ORE.get(), new Item.Properties().setId(ITEMS.key("white_stone_ore"))));
+
     // ==================== 银发电机（红石器）====================
     // 贴高炉放置，读燃料槽按时长输出递减红石信号。橙红面(FACING)贴高炉，扁形口输出。
     public static final RegistryObject<Block> SILVER_GENERATOR = BLOCKS.register("silver_generator",
@@ -600,6 +643,10 @@ public final class EndReverie {
                 output.accept(SAPPHIRE_ORE_ITEM.get());
                 output.accept(BLACK_TOURMALINE_ORE_ITEM.get());
                 output.accept(MOONSTONE_ORE_ITEM.get());
+                // 白石链：白石、白鞘、白石矿
+                output.accept(WHITE_STONE.get());
+                output.accept(WHITE_SCABBARD.get());
+                output.accept(WHITE_STONE_ORE_ITEM.get());
                 output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
                 output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
             }).build());
@@ -624,6 +671,10 @@ public final class EndReverie {
                 output.accept(SHADOW_POWDER.get());
                 output.accept(OBSIDIAN_TEAR.get());
                 output.accept(LIVING_MARROW_HANDLE.get());
+                output.accept(UNKNOWN_ALLOY.get());
+                output.accept(SHAN_DAI_QING.get());
+                output.accept(SILVER_BONE.get());
+                output.accept(ARTIFACT_HANDLE.get());
                 output.accept(SILVER_WIRE.get());
                 output.accept(SILVER_POWDER.get());
                 output.accept(MORTAR_ITEM.get());
