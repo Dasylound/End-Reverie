@@ -2,8 +2,8 @@
   "feature": "end_reverie:ink_stone",
   "placement": [
     {
-      "type": "minecraft:chance",
-      "chance": 0.000512
+      "type": "minecraft:rarity_filter",
+      "chance": 1953
     },
     {
       "type": "minecraft:in_square"

@@ -1,7 +1,8 @@
 {
   "parent": "minecraft:item/handheld",
   "textures": {
-    "atlas": "end_reverie:item/mojun_frame_12"
+    "atlas": "end_reverie:item/mojun_frame_12",
+    "particle": "end_reverie:item/mojun_frame_12"
   },
   "elements": [
     {
