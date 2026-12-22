@@ -42,5 +42,12 @@
   "container.end_reverie.reverie_terminal": "Reverie Terminal",
   "entity.end_reverie.lower_vampire": "Lesser Vampire",
   "item.end_reverie.lower_vampire_spawn_egg": "Lesser Vampire Spawn Egg",
-  "effect.end_reverie.suppress_lifesteal": "Lifesteal Suppression"
+  "effect.end_reverie.suppress_lifesteal": "Lifesteal Suppression",
+  "entity.end_reverie.advanced_vampire": "Advanced Vampire",
+  "item.end_reverie.advanced_vampire_spawn_egg": "Advanced Vampire Spawn Egg",
+  "entity.end_reverie.bloodthirsty_bat": "Bloodthirsty Bat",
+  "entity.end_reverie.magic_orb_entity": "Magic Orb",
+  "entity.end_reverie.blood_spike": "Blood Spike",
+  "item.end_reverie.magic_orb": "Magic Orb",
+  "effect.end_reverie.bloodthirst": "Bloodthirst"
 }

@@ -389,6 +389,47 @@ public final class EndReverie {
                 TypedEntityData.of(LOWER_VAMPIRE.get(), new CompoundTag())))
     );
 
+    // ==================== 高级吸血鬼及其召唤物 ====================
+    public static final RegistryObject<EntityType<AdvancedVampireEntity>> ADVANCED_VAMPIRE =
+        ENTITY_TYPES.register("advanced_vampire",
+            () -> EntityType.Builder.<AdvancedVampireEntity>of(AdvancedVampireEntity::new, MobCategory.MONSTER)
+                .sized(0.6F, 1.95F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("advanced_vampire")))
+        );
+    public static final RegistryObject<Item> ADVANCED_VAMPIRE_SPAWN_EGG = ITEMS.register("advanced_vampire_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("advanced_vampire_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(ADVANCED_VAMPIRE.get(), new CompoundTag())))
+    );
+
+    /** 喋血蝙蝠：高级吸血鬼第二式召唤，带无限喋血效果 */
+    public static final RegistryObject<EntityType<BloodthirstyBatEntity>> BLOODTHIRSTY_BAT =
+        ENTITY_TYPES.register("bloodthirsty_bat",
+            () -> EntityType.Builder.<BloodthirstyBatEntity>of(BloodthirstyBatEntity::new, MobCategory.MONSTER)
+                .sized(0.5F, 0.9F)   // 与原版蝙蝠一致
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("bloodthirsty_bat")))
+        );
+
+    /** 魔法球：黑色雪球弹射物（第三式），外观用 MAGIC_ORB 物品 */
+    public static final RegistryObject<Item> MAGIC_ORB = ITEMS.register("magic_orb",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("magic_orb")))
+    );
+    public static final RegistryObject<EntityType<MagicOrbEntity>> MAGIC_ORB_ENTITY =
+        ENTITY_TYPES.register("magic_orb_entity",
+            () -> EntityType.Builder.<MagicOrbEntity>of(MagicOrbEntity::new, MobCategory.MISC)
+                .sized(0.25F, 0.25F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("magic_orb_entity")))
+        );
+
+    /** 血色地刺：高级吸血鬼第四式，复刻唤魔者尖牙，红色滴水石锥贴图 */
+    public static final RegistryObject<EntityType<BloodSpikeEntity>> BLOOD_SPIKE =
+        ENTITY_TYPES.register("blood_spike",
+            () -> EntityType.Builder.<BloodSpikeEntity>of(BloodSpikeEntity::new, MobCategory.MISC)
+                .sized(0.5F, 0.5F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("blood_spike")))
+        );
+
     /** 取本模组的命名空间 ID。 */
     public static net.minecraft.resources.Identifier id(String path) {
         return net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, path);
@@ -411,6 +452,7 @@ public final class EndReverie {
                 output.accept(REVERIE_TERMINAL_ITEM.get());
                 output.accept(MORTAR_ITEM.get());
                 output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
+                output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -489,9 +531,11 @@ public final class EndReverie {
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
 
-    /** 注册下级吸血鬼的属性（20 血 / 3 伤 / 0.8 移速） */
+    /** 注册吸血鬼系与召唤物属性 */
     private static void onEntityAttributes(EntityAttributeCreationEvent event) {
         event.put(LOWER_VAMPIRE.get(), LowerVampireEntity.createAttributes().build());
+        event.put(ADVANCED_VAMPIRE.get(), AdvancedVampireEntity.createAttributes().build());
+        event.put(BLOODTHIRSTY_BAT.get(), BloodthirstyBatEntity.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -501,16 +545,28 @@ public final class EndReverie {
             (type, level, reason, pos, random) ->
                 net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
             SpawnPlacementRegisterEvent.Operation.REPLACE);
+        event.register(ADVANCED_VAMPIRE.get(), SpawnPlacementTypes.ON_GROUND,
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            (type, level, reason, pos, random) ->
+                net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
+            SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 
     /** 注册模型层（客户端） */
     private static void onRegisterLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(LowerVampireRenderer.LAYER_LOCATION, LowerVampireRenderer::createBodyLayer);
+        event.registerLayerDefinition(AdvancedVampireRenderer.LAYER_LOCATION, AdvancedVampireRenderer::createBodyLayer);
     }
 
     /** 注册实体渲染器（客户端） */
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(LOWER_VAMPIRE.get(), LowerVampireRenderer::new);
+        event.registerEntityRenderer(ADVANCED_VAMPIRE.get(), AdvancedVampireRenderer::new);
+        event.registerEntityRenderer(BLOODTHIRSTY_BAT.get(),
+            net.minecraft.client.renderer.entity.BatRenderer::new);
+        event.registerEntityRenderer(MAGIC_ORB_ENTITY.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
+        event.registerEntityRenderer(BLOOD_SPIKE.get(), BloodSpikeRenderer::new);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {

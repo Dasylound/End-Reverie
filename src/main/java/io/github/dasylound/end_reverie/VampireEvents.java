@@ -13,13 +13,14 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * 下级吸血鬼相关的伤害事件处理：
- * 1. 银系工具 / 带银特质的原版工具对下级吸血鬼造成最终伤害 ×1.5
- * 2. 玩家受银保护（整套银甲 / 整套银特质盔甲）被攻击时，获得伤害吸收（8 点/0.2 秒）
- * 3. 银剑 / 带银特质的原版工具命中下级吸血鬼后施加「抑制吸血」效果（30 秒）
- * 4. 吸血鬼攻击受银保护的生物时，30% 概率触发荆棘 II 反伤（3 点，走原版荆棘伤害源）
+ * 吸血鬼系（下级 / 高级 / 喋血蝙蝠）相关的伤害事件处理。
+ * 银克制数值按 {@link VampireTier} 分流：下级吃全额克制，高级与喋血蝙蝠吃削弱版克制。
+ * 1. 银系工具 / 带银特质的原版工具对吸血鬼造成最终伤害 ×倍率（下级 1.5 / 高级 1.25）
+ * 2. 玩家受银保护被吸血鬼攻击时，获得伤害吸收（下级 8 点 / 高级 4 点，持续 0.2 秒）
+ * 3. 银剑 / 带银特质的原版工具命中吸血鬼后施加「抑制吸血」（下级 30 秒 / 高级 15 秒）
+ * 4. 吸血鬼攻击受银保护的生物时，按概率触发荆棘反伤（下级 30% / 高级 15%，3 点）
  *
- * 吸血回血本身在 {@link LowerVampireEntity#doHurtTarget} 中实现。
+ * 吸血回血本身在各自实体 {@code doHurtTarget} 中实现。
  */
 public final class VampireEvents {
 
@@ -29,15 +30,8 @@ public final class VampireEvents {
         EndReverie.SILVER_SHOVEL, EndReverie.SILVER_HOE, EndReverie.SILVER_SPEAR
     };
 
-    /** 银剑命中后「抑制吸血」持续 30 秒 = 600 tick */
-    private static final int SUPPRESS_DURATION = 600;
-    /** 伤害吸收效果：8 点（4 颗心）对应等级 I，持续 0.2 秒 = 4 tick */
+    /** 伤害吸收效果持续 0.2 秒 = 4 tick */
     private static final int ABSORPTION_DURATION = 4;
-    private static final int ABSORPTION_AMPLIFIER = 0;
-
-    /** 荆棘 II：30% 概率触发，反弹 3 点伤害（1.5 心） */
-    private static final float THORNS_CHANCE = 0.30F;
-    private static final float THORNS_DAMAGE = 3.0F;
 
     /**
      * 在最终伤害结算后调整数值（LivingDamageEvent 的 amount 已是护甲/吸收计算后的最终值）。
@@ -46,26 +40,26 @@ public final class VampireEvents {
         LivingEntity target = event.getEntity();
         Entity attacker = event.getSource().getEntity();
 
-        // 1) 银系工具 / 带银特质的原版工具 → 下级吸血鬼：最终伤害 ×1.5
-        if (target instanceof LowerVampireEntity && attacker instanceof Player player) {
+        // 1) 银系工具 / 带银特质的原版工具 → 吸血鬼：最终伤害 ×档位倍率
+        VampireTier targetTier = VampireTier.of(target);
+        if (targetTier != null && attacker instanceof Player player) {
             ItemStack held = player.getMainHandItem();
             if (isSilverTool(held) || SilverTrait.isActive(held, player.level())) {
-                event.setAmount(event.getAmount() * 1.5F);
+                event.setAmount(event.getAmount() * targetTier.silverDamageMultiplier);
             }
         }
 
-        // 4) 吸血鬼攻击穿齐银甲的生物 → 荆棘 II 反伤：30% 概率反弹 3 点伤害给吸血鬼。
+        // 4) 吸血鬼攻击穿齐银甲的生物 → 荆棘反伤，概率/伤害按档位。
         //    走原版 thorns 伤害源（受吸血鬼护甲减免、可被保护附魔抵消），仅服务端执行。
-        //    放在 LivingDamageEvent（伤害已结算）避免影响本次伤害数值；
         //    反伤自身也会触发本事件，但那时 target=吸血鬼、attacker=银甲穿戴者（非吸血鬼），不会递归。
-        if (attacker instanceof LowerVampireEntity && SilverArmorUtil.isSilverProtected(target)
+        VampireTier attackerTier = attacker instanceof LivingEntity living ? VampireTier.of(living) : null;
+        if (attackerTier != null && SilverArmorUtil.isSilverProtected(target)
             && target.level() instanceof ServerLevel serverLevel) {
-            if (target.getRandom().nextFloat() < THORNS_CHANCE) {
-                ((LowerVampireEntity) attacker).hurt(
-                    serverLevel.damageSources().thorns(target), THORNS_DAMAGE);
+            if (target.getRandom().nextFloat() < attackerTier.thornsChance) {
+                ((LivingEntity) attacker).hurt(
+                    serverLevel.damageSources().thorns(target), attackerTier.thornsDamage);
             }
         }
-
     }
 
     /**
@@ -77,19 +71,24 @@ public final class VampireEvents {
         LivingEntity target = event.getEntity();
         Entity attacker = event.getSource().getEntity();
 
-        // 2) 玩家受银保护（整套银甲 / 整套银特质盔甲）被下级吸血鬼攻击 → 获得伤害吸收（8 点/0.2 秒）
-        if (target instanceof Player player && attacker instanceof LowerVampireEntity) {
+        // 2) 玩家受银保护被吸血鬼攻击 → 获得伤害吸收（点数按档位：下级 8 点=等级 II / 高级 4 点=等级 I）
+        VampireTier attackerTier = attacker instanceof LivingEntity living ? VampireTier.of(living) : null;
+        if (target instanceof Player player && attackerTier != null) {
             if (SilverArmorUtil.isSilverProtected(player)) {
-                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, ABSORPTION_DURATION, ABSORPTION_AMPLIFIER));
+                int amplifier = Math.max(0, (int) (attackerTier.absorptionAmount / 4.0F) - 1);
+                player.addEffect(new MobEffectInstance(
+                    MobEffects.ABSORPTION, ABSORPTION_DURATION, amplifier));
             }
         }
 
-        // 3) 银剑 / 带银特质的原版工具命中下级吸血鬼 → 施加抑制吸血 30 秒
-        if (target instanceof LowerVampireEntity && attacker instanceof Player player) {
+        // 3) 银剑 / 带银特质的原版工具命中吸血鬼 → 施加「抑制吸血」（时长按档位）
+        VampireTier targetTier = VampireTier.of(target);
+        if (targetTier != null && attacker instanceof Player player) {
             ItemStack held = player.getMainHandItem();
             if (held.is(EndReverie.SILVER_SWORD.get()) || SilverTrait.isActive(held, player.level())) {
                 target.addEffect(new MobEffectInstance(
-                    VampireEffects.SUPPRESS_LIFESTEAL.getHolder().orElseThrow(), SUPPRESS_DURATION));
+                    VampireEffects.SUPPRESS_LIFESTEAL.getHolder().orElseThrow(),
+                    targetTier.suppressLifestealTicks));
             }
         }
     }

@@ -26,12 +26,15 @@ public class VampireAttackGoal extends MeleeAttackGoal {
     }
 
     /**
-     * 目标穿齐银甲时攻击冷却翻倍（攻速 1.0 → 0.5）。
+     * 目标穿齐银甲时攻击冷却按档位变慢（下级 ×2，高级/蝙蝠 ×1.5）。
      * 只在 silverCooldown 标志置位期间生效，避免影响寻路重算等其他 tick 调整。
      */
     @Override
     protected int adjustedTickDelay(int ticks) {
-        return super.adjustedTickDelay(ticks) * (silverCooldown ? 2 : 1);
+        if (!silverCooldown) return super.adjustedTickDelay(ticks);
+        VampireTier tier = VampireTier.of(this.mob);
+        double factor = tier == null ? 2.0D : tier.attackCooldownFactor;
+        return Math.max(1, (int) Math.round(super.adjustedTickDelay(ticks) * factor));
     }
 
     /**

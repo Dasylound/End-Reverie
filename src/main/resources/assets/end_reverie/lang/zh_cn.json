@@ -42,5 +42,12 @@
   "container.end_reverie.reverie_terminal": "新末终端",
   "entity.end_reverie.lower_vampire": "下级吸血鬼",
   "item.end_reverie.lower_vampire_spawn_egg": "下级吸血鬼刷怪蛋",
-  "effect.end_reverie.suppress_lifesteal": "抑制吸血"
+  "effect.end_reverie.suppress_lifesteal": "抑制吸血",
+  "entity.end_reverie.advanced_vampire": "高级吸血鬼",
+  "item.end_reverie.advanced_vampire_spawn_egg": "高级吸血鬼刷怪蛋",
+  "entity.end_reverie.bloodthirsty_bat": "喋血蝙蝠",
+  "entity.end_reverie.magic_orb_entity": "魔法球",
+  "entity.end_reverie.blood_spike": "血色地刺",
+  "item.end_reverie.magic_orb": "魔法球",
+  "effect.end_reverie.bloodthirst": "喋血"
 }

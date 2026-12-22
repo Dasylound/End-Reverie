@@ -20,5 +20,12 @@ public final class VampireEffects {
     public static final RegistryObject<MobEffect> SUPPRESS_LIFESTEAL =
         MOB_EFFECTS.register("suppress_lifesteal", SuppressLifestealEffect::new);
 
+    /**
+     * 喋血：高级吸血鬼召唤的蝙蝠被给予无限时长，使其变为敌对并拥有吸血能力。
+     * 有害效果，血红粒子（0xAA1122）。
+     */
+    public static final RegistryObject<MobEffect> BLOODTHIRST =
+        MOB_EFFECTS.register("bloodthirst", BloodthirstEffect::new);
+
     private VampireEffects() {}
 }
