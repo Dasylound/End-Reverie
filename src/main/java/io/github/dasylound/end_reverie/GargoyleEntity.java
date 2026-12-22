@@ -48,8 +48,8 @@ public class GargoyleEntity extends Phantom {
 
     /** 攻击间隔 1.2 秒 = 24 tick */
     private static final int ATTACK_INTERVAL = 24;
-    /** 白天石化时整体抬升 0.2 格：模型脚底已对齐实体原点，小幅悬空即可防止足部穿模且平视可见完整足部 */
-    private static final double PETRIFIED_LIFT = 0.2D;
+    /** 新版 bbmodel 已把足底对齐实体原点 y=0，白天石化贴地放置即可，无需额外抬升 */
+    private static final double PETRIFIED_LIFT = 0.0D;
     /** 螺旋升空最长持续 120 tick（约 6 秒），到达目标高度后提前结束 */
     private static final int MAX_ASCEND_TICKS = 120;
     /** 同步给客户端，用于升空阶段加快并加大翅膀扑扇 */
@@ -166,7 +166,7 @@ public class GargoyleEntity extends Phantom {
         if (this.isPetrified()) {
             if (!this.level().isClientSide()) {
                 if (this.ascending) this.cancelAscend();
-                // 首次石化时抬升，让 1.5 倍模型的下缘悬离地面，避免与地面穿模
+                // 首次石化时记录标记（新版模型足底已在 y=0，贴地放置；入夜据此触发螺旋升空）
                 if (!this.petrifiedLiftApplied) {
                     this.setPos(this.getX(), this.getY() + PETRIFIED_LIFT, this.getZ());
                     this.petrifiedLiftApplied = true;
