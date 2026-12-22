@@ -72,5 +72,9 @@
   "item.end_reverie.moonstone_ore": "月光石矿石",
   "block.end_reverie.infernal_chef": "炼狱厨子",
   "item.end_reverie.infernal_chef": "炼狱厨子",
-  "container.end_reverie.infernal_chef": "炼狱厨子"
+  "container.end_reverie.infernal_chef": "炼狱厨子",
+  "item.end_reverie.white_stone": "白石",
+  "item.end_reverie.white_scabbard": "白鞘",
+  "block.end_reverie.white_stone_ore": "白石矿",
+  "item.end_reverie.white_stone_ore": "白石矿"
 }
