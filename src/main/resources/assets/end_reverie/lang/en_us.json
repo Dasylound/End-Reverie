@@ -54,5 +54,11 @@
   "item.end_reverie.cain_soil": "Cain's Soil",
   "biome.end_reverie.cain_graveyard": "Cain's Graveyard",
   "entity.end_reverie.gargoyle": "Gargoyle",
-  "item.end_reverie.gargoyle_spawn_egg": "Gargoyle Spawn Egg"
+  "item.end_reverie.gargoyle_spawn_egg": "Gargoyle Spawn Egg",
+  "block.end_reverie.cain_log": "Cain Log",
+  "item.end_reverie.cain_log": "Cain Log",
+  "block.end_reverie.cain_leaves": "Cain Leaves",
+  "item.end_reverie.cain_leaves": "Cain Leaves",
+  "block.end_reverie.cain_sapling": "Cain Sapling",
+  "item.end_reverie.cain_sapling": "Cain Sapling"
 }

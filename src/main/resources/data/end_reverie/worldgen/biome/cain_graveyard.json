@@ -71,7 +71,9 @@
       "minecraft:spring_lava"
     ],
     [],
-    []
+    [
+      "end_reverie:cain_tree"
+    ]
   ],
   "has_precipitation": false,
   "spawn_costs": {},

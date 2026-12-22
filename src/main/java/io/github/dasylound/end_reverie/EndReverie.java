@@ -4,6 +4,8 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -35,7 +37,11 @@ import net.minecraft.util.valueproviders.ConstantInt;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DropExperienceBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.UntintedParticleLeavesBlock;
+import net.minecraft.world.level.block.grower.TreeGrower;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraftforge.api.distmarker.Dist;
@@ -220,6 +226,59 @@ public final class EndReverie {
     );
     public static final RegistryObject<Item> CAIN_SOIL_ITEM = ITEMS.register("cain_soil",
         () -> new BlockItem(CAIN_SOIL.get(), new Item.Properties().setId(ITEMS.key("cain_soil")))
+    );
+
+    // ==================== 该隐木特殊树种 ====================
+    // 该隐原木：桌面 model 该隐木.bbmodel 的 64×64 贴图（4 侧深红树皮 + 顶底年轮），
+    // 照搬原版原木可旋转柱体，作为融合树（樱花式弯曲分叉主干 + 金合欢式平顶伞冠）的树干。
+    public static final RegistryObject<Block> CAIN_LOG = BLOCKS.register("cain_log",
+        () -> new RotatedPillarBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("cain_log"))
+            .mapColor(MapColor.COLOR_RED)
+            .strength(2.0F)
+            .sound(SoundType.WOOD)
+        )
+    );
+    public static final RegistryObject<Item> CAIN_LOG_ITEM = ITEMS.register("cain_log",
+        () -> new BlockItem(CAIN_LOG.get(), new Item.Properties().setId(ITEMS.key("cain_log")))
+    );
+
+    // 该隐树叶：原版深色橡木树叶改暗红与灰相间；Untinted 不随群系染色，保留自绘配色，
+    // 掉落暗红落叶粒子。可剪切、可自然衰减（LeavesBlock 机制）。
+    public static final RegistryObject<Block> CAIN_LEAVES = BLOCKS.register("cain_leaves",
+        () -> new UntintedParticleLeavesBlock(0.05F,
+            ColorParticleOption.create(ParticleTypes.TINTED_LEAVES, 0x8A2A28),
+            BlockBehaviour.Properties.of()
+                .setId(BLOCKS.key("cain_leaves"))
+                .mapColor(MapColor.COLOR_RED)
+                .strength(0.2F)
+                .sound(SoundType.GRASS)
+                .noOcclusion()
+                .randomTicks()
+        )
+    );
+    public static final RegistryObject<Item> CAIN_LEAVES_ITEM = ITEMS.register("cain_leaves",
+        () -> new BlockItem(CAIN_LEAVES.get(), new Item.Properties().setId(ITEMS.key("cain_leaves")))
+    );
+
+    // 该隐树苗：指向 cain_tree 配置特征（融合樱花主干 + 金合欢树冠）
+    public static final TreeGrower CAIN_TREE_GROWER = new TreeGrower(
+        "cain", Optional.empty(),
+        Optional.of(ResourceKey.create(Registries.CONFIGURED_FEATURE, id("cain_tree"))),
+        Optional.empty()
+    );
+    public static final RegistryObject<Block> CAIN_SAPLING = BLOCKS.register("cain_sapling",
+        () -> new SaplingBlock(CAIN_TREE_GROWER, BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("cain_sapling"))
+            .mapColor(MapColor.COLOR_RED)
+            .noCollision()
+            .strength(0.0F)
+            .sound(SoundType.GRASS)
+            .randomTicks()
+        )
+    );
+    public static final RegistryObject<Item> CAIN_SAPLING_ITEM = ITEMS.register("cain_sapling",
+        () -> new BlockItem(CAIN_SAPLING.get(), new Item.Properties().setId(ITEMS.key("cain_sapling")))
     );
 
     // 研钵：工具定位。主手持银丝右键，消耗 1 银丝掉落 3 银粉（参考堆肥桶）。
@@ -471,6 +530,9 @@ public final class EndReverie {
                 output.accept(DENSE_TIMBER_ITEM.get());
                 output.accept(RICH_SOIL_ITEM.get());
                 output.accept(CAIN_SOIL_ITEM.get());
+                output.accept(CAIN_LOG_ITEM.get());
+                output.accept(CAIN_LEAVES_ITEM.get());
+                output.accept(CAIN_SAPLING_ITEM.get());
                 output.accept(RAW_SILVER.get());
                 output.accept(SILVER_INGOT.get());
                 output.accept(SILVER_ORE_ITEM.get());
