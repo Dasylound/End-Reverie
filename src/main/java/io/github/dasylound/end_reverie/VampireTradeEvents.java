@@ -2,6 +2,8 @@ package io.github.dasylound.end_reverie;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -15,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
@@ -170,6 +173,21 @@ public final class VampireTradeEvents {
         }
         for (BloodthirstyBatEntity bat : player.level().getEntitiesOfClass(BloodthirstyBatEntity.class, box)) {
             if (bat.isBoundPlayer(player) && !bat.isBoundPlayer(victim)) bat.setTarget(victim);
+        }
+    }
+
+    /** 契约者死亡：其契约的所有高级吸血鬼回归野生，友方召唤物一并解绑；复活后需重新交易 */
+    public static void onPlayerDeath(LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()) return;
+        VampireAllegiance.incrementContractGeneration(player);
+        UUID uuid = player.getUUID();
+        MinecraftServer server = player.level().getServer();
+        for (ServerLevel level : server.getAllLevels()) {
+            for (AdvancedVampireEntity vampire : level.getEntitiesOfClass(
+                AdvancedVampireEntity.class, VampireAllegiance.WORLD_BOX)) {
+                if (vampire.isBoundTo(player)) vampire.unbindPlayer();
+            }
+            VampireAllegiance.releaseMinions(level, uuid);
         }
     }
 

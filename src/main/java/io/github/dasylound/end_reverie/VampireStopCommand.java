@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
 public final class VampireStopCommand {
 
     private static final Pattern PREFIX = Pattern.compile("^/?stop\\s+@(.*)$", Pattern.CASE_INSENSITIVE);
-    private static final AABB WORLD_BOX = new AABB(-3.0E7D, -3.0E7D, -3.0E7D, 3.0E7D, 3.0E7D, 3.0E7D);
+    private static final AABB WORLD_BOX = VampireAllegiance.WORLD_BOX;
 
     /** 返回 true 表示取消原命令 */
     public static boolean onCommand(CommandEvent event) {

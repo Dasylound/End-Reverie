@@ -85,8 +85,10 @@ public class AdvancedVampireEntity extends PathfinderMob {
     private int chargeTicks = 0;
     /** 蓄力结束瞬间待发射的目标 */
     private LivingEntity chargeTarget;
-    /** 已缔结契约的玩家 UUID，null 表示仍为敌对 */
+    /** 已缔结契约的玩家 UUID，null 表示仍为敌对（回归野生） */
     private UUID boundPlayerUUID;
+    /** 契约缔结时契约玩家的死亡代次，用于玩家死亡后自动解绑 */
+    private int boundContractGeneration = -1;
     /** /stop 指令标记为友方的其他玩家 UUID（由契约玩家指定） */
     private final Set<UUID> friendlyPlayers = new HashSet<>();
     /** 契约玩家攻击过的敌人（友方单位当前追击目标） */
@@ -257,6 +259,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
     /** 缔结契约：停止敌对、清空当前目标，转为契约玩家的友方单位 */
     public void bindToPlayer(Player player) {
         this.boundPlayerUUID = player.getUUID();
+        this.boundContractGeneration = VampireAllegiance.getContractGeneration(player);
         this.friendlyPlayers.clear();
         this.setTarget(null);
         this.markedEnemy = null;
@@ -264,6 +267,24 @@ public class AdvancedVampireEntity extends PathfinderMob {
         this.chargeTicks = 0;
         this.chargeTarget = null;
         this.getNavigation().stop();
+    }
+
+    /** 契约者死亡后回归野生：解除契约、清空 /stop 友方名单与追击目标，并解绑其友方召唤物 */
+    public void unbindPlayer() {
+        UUID owner = this.boundPlayerUUID;
+        if (owner == null) return;
+        this.boundPlayerUUID = null;
+        this.boundContractGeneration = -1;
+        this.friendlyPlayers.clear();
+        this.setTarget(null);
+        this.markedEnemy = null;
+        this.markTimer = 0;
+        this.chargeTicks = 0;
+        this.chargeTarget = null;
+        this.getNavigation().stop();
+        if (this.level() instanceof ServerLevel level) {
+            VampireAllegiance.releaseMinions(level, owner);
+        }
     }
 
     /** 契约玩家攻击了某敌人：标记该敌人并记 30 秒，友方吸血鬼随即追击 */
@@ -354,6 +375,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
         for (UUID uuid : this.lastBatSummon) bats.add(uuid);
         if (this.boundPlayerUUID != null) {
             output.putString("BoundPlayer", this.boundPlayerUUID.toString());
+            output.putInt("BoundContractGeneration", this.boundContractGeneration);
         }
         VampireAllegiance.saveFriendlyPlayers(output, this.friendlyPlayers);
     }
@@ -369,6 +391,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
             .forEach(this.lastBatSummon::add);
         this.boundPlayerUUID = input.getString("BoundPlayer")
             .map(UUID::fromString).orElse(null);
+        this.boundContractGeneration = input.getInt("BoundContractGeneration").orElse(-1);
         VampireAllegiance.readFriendlyPlayers(input, this.friendlyPlayers);
         this.markedEnemy = null;
         this.markTimer = 0;
@@ -383,6 +406,15 @@ public class AdvancedVampireEntity extends PathfinderMob {
         }
         if (this.markTimer > 0) this.markTimer--;
         if (this.drainCooldown > 0) this.drainCooldown--;
+        // 契约者死亡过（代次变化）：即使吸血鬼此前在未加载区块，加载后也自动回归野生
+        if (!this.level().isClientSide() && this.boundPlayerUUID != null
+            && this.boundContractGeneration >= 0) {
+            Player owner = this.getBoundPlayer();
+            if (owner != null
+                && VampireAllegiance.getContractGeneration(owner) != this.boundContractGeneration) {
+                this.unbindPlayer();
+            }
+        }
         if (!this.level().isClientSide() && this.isAllied()
             && this.drainCooldown <= 0 && this.getHealth() < this.getMaxHealth() * 0.5F) {
             Player owner = this.getBoundPlayer();

@@ -114,6 +114,18 @@ public class BloodthirstyBatEntity extends Bat {
         this.friendlyPlayers.addAll(friendlyPlayers);
     }
 
+    /** 是否归属该契约玩家 */
+    public boolean isAlignedTo(UUID playerUUID) {
+        return playerUUID != null && playerUUID.equals(this.alignedPlayerUUID);
+    }
+
+    /** 契约失效：回归野生，清除归属与 /stop 友方名单 */
+    public void clearAllegiance() {
+        this.alignedPlayerUUID = null;
+        this.friendlyPlayers.clear();
+        this.setTarget(null);
+    }
+
     /** 是否为契约玩家或 /stop 标记的友方玩家（友方召唤物不得攻击或吸血） */
     public boolean isBoundPlayer(Entity entity) {
         return (this.alignedPlayerUUID != null && this.alignedPlayerUUID.equals(entity.getUUID()))

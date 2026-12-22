@@ -52,6 +52,7 @@ import net.minecraftforge.event.GrindstoneEvent;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
@@ -655,6 +656,7 @@ public final class EndReverie {
         LivingDamageEvent.BUS.addListener(VampireEvents::onLivingDamage);
         LivingHurtEvent.BUS.addListener(VampireEvents::onLivingHurt);
         LivingHurtEvent.BUS.addListener(VampireTradeEvents::onLivingHurt);
+        LivingDeathEvent.BUS.addListener(VampireTradeEvents::onPlayerDeath);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 银十字架与高级吸血鬼交易 / 友方输血与治疗
