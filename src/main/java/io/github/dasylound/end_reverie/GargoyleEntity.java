@@ -44,7 +44,7 @@ import net.minecraft.world.phys.Vec3;
  *
  * 白天石化（`level.isBrightOutside()`）：实体本身定住、关闭 AI、脚底精确吸附到地面顶面
  * （模型足底对齐实体脚底，不放任何隐形垫块，既不悬空也不埋地），并用 {@link GargoyleRenderer}
- * 正常渲染灰石贴图；玩家左键按原石（{@link Blocks#STONE}）的硬度与工具挖掘速度持续挖掘，
+ * 正常渲染灰石贴图；玩家左键按原石（{@link Blocks#STONE}）的工具挖掘速度与 4 倍硬度持续挖掘，
  * 带原版 destroy_stage 裂痕、石头粒子与敲击/破碎音效，挖穿后掉圆石并永久移除不复活，
  * 非玩家来源伤害全部免疫。入夜后本体恢复幻翼飞行与攻击。
  * 目标选择改为基于 FOLLOW_RANGE(26) 的最近玩家追踪。
@@ -53,8 +53,8 @@ public class GargoyleEntity extends Phantom {
 
     /** 攻击间隔 1.2 秒 = 24 tick */
     private static final int ATTACK_INTERVAL = 24;
-    /** 参照原石（stone）的硬度，挖掘进度与原版方块一致 */
-    private static final float STONE_HARDNESS = 1.5F;
+    /** 石像鬼硬度：原石（1.5）的 4 倍，挖掘进度按原版公式但耗时 4 倍 */
+    private static final float STONE_HARDNESS = 6.0F;
     /** 释放左键后仍按连续挖掘计数的宽限 tick（覆盖玩家攻击冷却） */
     private static final long MINE_HOLD_TICKS = 12L;
     /** 螺旋升空最长持续 120 tick（约 6 秒），到达目标高度后提前结束 */
