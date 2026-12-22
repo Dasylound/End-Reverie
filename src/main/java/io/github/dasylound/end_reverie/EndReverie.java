@@ -517,7 +517,7 @@ public final class EndReverie {
                 TypedEntityData.of(GARGOYLE.get(), new CompoundTag())))
     );
 
-    /** 石化石像鬼方块：石像鬼白天石化后变成的可挖掘石雕，破坏掉圆石且不复活，入夜未破坏则还原为实体 */
+    /** 石化石像鬼方块：仅保留注册以兼容早期存档残留方块，新生成的石像鬼白天不再放置（脚底直接贴地） */
     public static final RegistryObject<Block> PETRIFIED_GARGOYLE = BLOCKS.register("petrified_gargoyle",
         () -> new PetrifiedGargoyleBlock(BlockBehaviour.Properties.of()
             .strength(2.0F)

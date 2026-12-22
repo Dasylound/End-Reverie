@@ -13,11 +13,9 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 /**
- * 石化石像鬼的方块实体：保存石化时石像鬼的朝向 yRot，
- * 入夜（`!level.isBrightOutside()`）时只移除本方块，让同位常驻的 {@link GargoyleEntity}
- * 恢复 AI 与夜间贴图（石像灰石外观由实体渲染器绘制，本方块 RenderShape.INVISIBLE）。
- *
- * 若白天被玩家挖掉，本方块实体随之消失，GargoyleEntity 下一次 tick 检测到方块不在会自行 discard，不复活。
+ * 石化石像鬼的方块实体：仅用于兼容早期存档中残留的隐形方块。
+ * 入夜（`!level.isBrightOutside()`）时自动移除本方块，让同位常驻的 {@link GargoyleEntity}
+ * 恢复幻翼飞行与攻击；新生成的石像鬼白天不再放置本方块，脚底直接贴地。
  */
 public class PetrifiedGargoyleBlockEntity extends BlockEntity {
     private static final String NBT_Y_ROT = "yRot";

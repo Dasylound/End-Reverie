@@ -23,8 +23,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -38,18 +38,18 @@ import net.minecraft.world.phys.Vec3;
  *
  * 数值：80 血 / 13 攻 / 6 护甲 / 0.31 移速 / 0.7 击退抗性 / 追踪 26 / 攻击间隔 1.2 秒（24 tick）。
  *
- * 白天石化（`level.isBrightOutside()`）：服务端在脚底格放置可挖掘的 {@link PetrifiedGargoyleBlock}
- * 隐形石雕方块，实体本身保留并用 {@link GargoyleRenderer} 正常渲染灰石贴图（不可拾取、免疫所有伤害、定住）；
- * 玩家左键实际挖的是方块（掉落圆石，挖掉后石像鬼实体随之永久移除，不复活）；
- * 若一直未被破坏则入夜由方块实体移除方块，本实体恢复幻翼飞行与攻击。
+ * 白天石化（`level.isBrightOutside()`）：实体本身定住、关闭 AI、脚底精确吸附到地面顶面
+ * （模型足底在 y=0，不放任何隐形垫块，既不悬空也不埋地），并用 {@link GargoyleRenderer}
+ * 正常渲染灰石贴图；玩家左键直接破坏石像鬼本体（3 次命中，掉圆石，永久移除不复活），
+ * 非玩家来源伤害全部免疫。入夜后本体恢复幻翼飞行与攻击。
  * 目标选择改为基于 FOLLOW_RANGE(26) 的最近玩家追踪。
  */
 public class GargoyleEntity extends Phantom {
 
     /** 攻击间隔 1.2 秒 = 24 tick */
     private static final int ATTACK_INTERVAL = 24;
-    /** 新版 bbmodel 已把足底对齐实体原点 y=0，白天石化贴地放置即可，无需额外抬升 */
-    private static final double PETRIFIED_LIFT = 0.0D;
+    /** 白天石雕被玩家敲碎所需命中次数 */
+    private static final int PETRIFIED_HITS = 3;
     /** 螺旋升空最长持续 120 tick（约 6 秒），到达目标高度后提前结束 */
     private static final int MAX_ASCEND_TICKS = 120;
     /** 同步给客户端，用于升空阶段加快并加大翅膀扑扇 */
@@ -57,18 +57,17 @@ public class GargoyleEntity extends Phantom {
         SynchedEntityData.defineId(GargoyleEntity.class, EntityDataSerializers.BOOLEAN);
 
     private int attackCooldown = 0;
-    private static final String NBT_PETRIFIED_BLOCK = "PetrifiedBlockPlaced";
-    private static final String NBT_PETRIFIED_LIFT = "PetrifiedLiftApplied";
+    private static final String NBT_PETRIFIED_GROUND = "PetrifiedLiftApplied";
     private static final String NBT_ASCENDING = "Ascending";
     private static final String NBT_ASCEND_TARGET_Y = "AscendTargetY";
     private static final String NBT_ASCEND_CENTER_X = "AscendCenterX";
     private static final String NBT_ASCEND_CENTER_Z = "AscendCenterZ";
     private static final String NBT_ASCEND_ANGLE = "AscendAngle";
     private static final String NBT_ASCEND_TICKS = "AscendTicks";
-    /** 白天是否已在脚底格放下可挖掘的石化方块 */
-    private boolean petrifiedBlockPlaced = false;
-    /** 本次石化是否已施加悬空抬升 */
-    private boolean petrifiedLiftApplied = false;
+    /** 本次石化是否已做过贴地吸附（入夜据此触发螺旋升空） */
+    private boolean petrifiedGrounded = false;
+    /** 白天玩家挖掘石雕的累计命中次数 */
+    private int petrifiedHits = 0;
     /** 入夜后是否正处于螺旋升空阶段 */
     private boolean ascending = false;
     private double ascendTargetY;
@@ -140,6 +139,8 @@ public class GargoyleEntity extends Phantom {
         SpawnGroupData data = super.finalizeSpawn(level, difficulty, reason, groupData);
         if (!this.level().isClientSide()) {
             if (this.isPetrified()) {
+                this.snapToGround();
+                this.petrifiedGrounded = true;
                 this.setXRot(0.0F);
                 this.setYBodyRot(this.getYRot());
                 this.setYHeadRot(this.getYRot());
@@ -166,19 +167,10 @@ public class GargoyleEntity extends Phantom {
         if (this.isPetrified()) {
             if (!this.level().isClientSide()) {
                 if (this.ascending) this.cancelAscend();
-                // 首次石化时记录标记（新版模型足底已在 y=0，贴地放置；入夜据此触发螺旋升空）
-                if (!this.petrifiedLiftApplied) {
-                    this.setPos(this.getX(), this.getY() + PETRIFIED_LIFT, this.getZ());
-                    this.petrifiedLiftApplied = true;
-                }
-                if (this.petrifiedBlockPlaced) {
-                    // 石化方块被挖掉 => 永久消灭这只石像鬼，不复活
-                    if (!(this.level().getBlockState(this.blockPosition()).getBlock() instanceof PetrifiedGargoyleBlock)) {
-                        this.discard();
-                        return;
-                    }
-                } else {
-                    this.placePetrifiedBlock();
+                // 首次石化时把脚底精确吸附到地面顶面：不放任何隐形垫块，脚碰地且不埋地
+                if (!this.petrifiedGrounded) {
+                    this.snapToGround();
+                    this.petrifiedGrounded = true;
                 }
             }
             // 白天石化：关闭 AI、取消重力、清零速度与姿态，原地定住；渲染由 GargoyleRenderer 切灰石贴图
@@ -190,9 +182,10 @@ public class GargoyleEntity extends Phantom {
             this.setYHeadRot(this.getYRot());
             this.attackCooldown = 0;
         } else {
-            if (!this.level().isClientSide() && this.petrifiedLiftApplied) {
+            if (!this.level().isClientSide() && this.petrifiedGrounded) {
                 // 入夜还原为飞行实体：开始螺旋盘旋升空动画，而非瞬间传送
-                this.petrifiedLiftApplied = false;
+                this.petrifiedGrounded = false;
+                this.petrifiedHits = 0;
                 this.beginAscend();
             }
             if (this.ascending) {
@@ -201,7 +194,6 @@ public class GargoyleEntity extends Phantom {
                 if (this.isNoAi()) this.setNoAi(false);
                 this.setNoGravity(false);
             }
-            this.petrifiedBlockPlaced = false;
             if (this.attackCooldown > 0) this.attackCooldown--;
         }
         super.tick();
@@ -262,32 +254,26 @@ public class GargoyleEntity extends Phantom {
     }
 
     /**
-     * 白天在脚底格放下可挖掘的 {@link PetrifiedGargoyleBlock} 隐形方块，使玩家左键能挖到石像。
-     * 不移除实体：灰石外观继续由常规实体渲染管线绘制，避免方块实体负缩放带来的全黑/透视问题。
-     * 若脚底格不可替换（例如正卡在实心方块里），本 tick 不放，下 tick 再试。
+     * 白天石化时把脚底精确吸附到地面顶面：模型足底在实体原点 y=0（1.5 倍缩放后仍为 0），
+     * 因此实体 y 必须等于脚下地面的上表面高度。若脚陷在实心方块里就抬到该方块顶面，
+     * 若脚底悬空带小数就压回整数格；不放任何隐形垫块，避免顶高或埋地。
      */
-    private void placePetrifiedBlock() {
+    private void snapToGround() {
         Level level = this.level();
         BlockPos pos = this.blockPosition();
-        BlockState current = level.getBlockState(pos);
-        if (!current.canBeReplaced()) return;
-
-        BlockState state = EndReverie.PETRIFIED_GARGOYLE.get().defaultBlockState();
-        if (!level.setBlock(pos, state, 3)) return;
-        BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof PetrifiedGargoyleBlockEntity petrified) {
-            petrified.setYRot(this.getYRot());
-            level.sendBlockUpdated(pos, state, state, 3);
+        BlockState feet = level.getBlockState(pos);
+        if (feet.isSolid()) {
+            this.setPos(this.getX(), pos.getY() + 1.0D, this.getZ());
+        } else if (level.getBlockState(pos.below()).isSolid()) {
+            this.setPos(this.getX(), pos.getY(), this.getZ());
         }
-        this.petrifiedBlockPlaced = true;
     }
 
-    /** 保存石化状态，避免白天存档重载后重复抬升或丢失「方块被挖即消灭」的追踪 */
+    /** 保存石化状态，避免白天存档重载后重复贴地或丢失入夜升空状态 */
     @Override
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
-        output.putBoolean(NBT_PETRIFIED_BLOCK, this.petrifiedBlockPlaced);
-        output.putBoolean(NBT_PETRIFIED_LIFT, this.petrifiedLiftApplied);
+        output.putBoolean(NBT_PETRIFIED_GROUND, this.petrifiedGrounded);
         output.putBoolean(NBT_ASCENDING, this.ascending);
         if (this.ascending) {
             output.putDouble(NBT_ASCEND_TARGET_Y, this.ascendTargetY);
@@ -301,8 +287,7 @@ public class GargoyleEntity extends Phantom {
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
-        this.petrifiedBlockPlaced = input.getBooleanOr(NBT_PETRIFIED_BLOCK, false);
-        this.petrifiedLiftApplied = input.getBooleanOr(NBT_PETRIFIED_LIFT, false);
+        this.petrifiedGrounded = input.getBooleanOr(NBT_PETRIFIED_GROUND, false);
         this.ascending = input.getBooleanOr(NBT_ASCENDING, false);
         if (this.ascending) {
             this.ascendTargetY = input.getDoubleOr(NBT_ASCEND_TARGET_Y, this.getY());
@@ -316,16 +301,22 @@ public class GargoyleEntity extends Phantom {
         }
     }
 
-    /** 白天石化时不可被鼠标拾取，让左键射线直接命中脚底的可挖掘石像方块 */
-    @Override
-    public boolean isPickable() {
-        return !this.isPetrified();
-    }
-
-    /** 白天免疫所有来源的伤害（玩家、生物、摔落、火焰、药水等）；入夜正常受伤 */
+    /** 白天免疫非玩家来源伤害；玩家左键可直接敲击石像本体（无隐形方块） */
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
-        if (this.isPetrified()) return false;
+        if (this.isPetrified()) {
+            if (!(source.getEntity() instanceof Player)) return false;
+            if (++this.petrifiedHits < PETRIFIED_HITS) {
+                level.playSound(null, this.blockPosition(), SoundEvents.STONE_HIT,
+                    this.getSoundSource(), 1.0F, 1.0F);
+                return false;
+            }
+            level.playSound(null, this.blockPosition(), SoundEvents.STONE_BREAK,
+                this.getSoundSource(), 1.0F, 1.0F);
+            this.spawnAtLocation(level, Items.COBBLESTONE);
+            this.discard();
+            return true;
+        }
         return super.hurtServer(level, source, amount);
     }
 
