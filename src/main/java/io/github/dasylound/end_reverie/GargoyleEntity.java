@@ -1,6 +1,10 @@
 package io.github.dasylound.end_reverie;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -44,8 +48,8 @@ public class GargoyleEntity extends Phantom {
 
     /** 攻击间隔 1.2 秒 = 24 tick */
     private static final int ATTACK_INTERVAL = 24;
-    /** 白天石化时整体抬升 1.4 格：1.5 倍模型最低点约在实体原点下方 0.85 格，抬升后石像悬离地面约 0.55 格 */
-    private static final double PETRIFIED_LIFT = 1.4D;
+    /** 白天石化时整体抬升 0.2 格：模型脚底已对齐实体原点，小幅悬空即可防止足部穿模且平视可见完整足部 */
+    private static final double PETRIFIED_LIFT = 0.2D;
     /** 螺旋升空最长持续 120 tick（约 6 秒），到达目标高度后提前结束 */
     private static final int MAX_ASCEND_TICKS = 120;
     /** 同步给客户端，用于升空阶段加快并加大翅膀扑扇 */
@@ -127,6 +131,26 @@ public class GargoyleEntity extends Phantom {
     }
 
     /**
+     * 刷怪蛋放置时不要用原版幻翼的「锚点仅在头顶 5 格」贴地盘旋逻辑：
+     * 非石化状态直接走螺旋升空动画，避免刚放出时贴着方块边缘盘旋、旋转抽搐。
+     */
+    @Override
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
+                                        EntitySpawnReason reason, SpawnGroupData groupData) {
+        SpawnGroupData data = super.finalizeSpawn(level, difficulty, reason, groupData);
+        if (!this.level().isClientSide()) {
+            if (this.isPetrified()) {
+                this.setXRot(0.0F);
+                this.setYBodyRot(this.getYRot());
+                this.setYHeadRot(this.getYRot());
+            } else {
+                this.beginAscend();
+            }
+        }
+        return data;
+    }
+
+    /**
      * 保留幻翼全套飞行/盘旋/俯冲 Goal（goalSelector 由 super 注册），
      * 仅把目标选择替换为基于 FOLLOW_RANGE(26) 的最近玩家追踪（原版幻翼目标硬编码 64 格）。
      */
@@ -157,10 +181,13 @@ public class GargoyleEntity extends Phantom {
                     this.placePetrifiedBlock();
                 }
             }
-            // 白天石化：关闭 AI、取消重力、清零速度，原地定住；渲染由 GargoyleRenderer 切灰石贴图
+            // 白天石化：关闭 AI、取消重力、清零速度与姿态，原地定住；渲染由 GargoyleRenderer 切灰石贴图
             this.setNoAi(true);
             this.setNoGravity(true);
             this.setDeltaMovement(Vec3.ZERO);
+            this.setXRot(0.0F);
+            this.setYBodyRot(this.getYRot());
+            this.setYHeadRot(this.getYRot());
             this.attackCooldown = 0;
         } else {
             if (!this.level().isClientSide() && this.petrifiedLiftApplied) {
