@@ -105,7 +105,6 @@ public final class MojunClientAnimation {
         float bob = (float) Math.sin(t * Math.PI * 6.0F) * 0.022F * lift;
 
         PoseStack ps = event.getPoseStack();
-        ps.pushPose();
         // 抬升到视野中央偏右，随后回位
         ps.translate(-0.26F * lift, 0.14F * lift + bob, 0.10F * lift);
         // 抚过时轻微横向游走，剑身灵动不僵硬
@@ -115,7 +114,6 @@ public final class MojunClientAnimation {
         ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(tilt)));
         ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(18.0F * Math.sin(stroke * Math.PI))));
         ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-10.0F * lift)));
-        ps.popPose();
     }
 
     /** 右手在抚剑阶段额外前探，配合剑身的擦除节奏。 */
