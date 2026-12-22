@@ -19,6 +19,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -81,9 +82,11 @@ public class AdvancedVampireEntity extends PathfinderMob {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new AdvancedVampireAttackGoal());
         this.goalSelector.addGoal(2, new RandomStrollGoal(this, 0.8D));
-        this.targetSelector.addGoal(1, new SilverAwareTargetGoal<>(this, Player.class, true));
-        this.targetSelector.addGoal(2, new SilverAwareTargetGoal<>(this, Villager.class, true));
-        this.targetSelector.addGoal(3, new SilverAwareTargetGoal<>(this, IronGolem.class, true));
+        // 最高仇恨：狼人（优先级 0，范围内有狼人时其他目标选择器全部让位）
+        this.targetSelector.addGoal(0, new NearestAttackableTargetGoal<>(this, WerewolfEntity.class, 10, false, false, null));
+        this.targetSelector.addGoal(1, new SilverAwareTargetGoal<>(this, Player.class, true, true));
+        this.targetSelector.addGoal(2, new SilverAwareTargetGoal<>(this, Villager.class, true, true));
+        this.targetSelector.addGoal(3, new SilverAwareTargetGoal<>(this, IronGolem.class, true, true));
     }
 
     /** 是否正在蓄力魔法球（渲染器据此显示抬手与粒子） */

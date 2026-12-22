@@ -21,12 +21,14 @@ import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 
 /**
  * 狼人：成群出没的狂暴人形怪物。
  * 数值：60 血 / 8 爪击伤害 / 0.37 移速 / 0.7 攻速 / 追踪 32 / 护甲 2 / 击退抗性 1.0。
  * 仅自然刷新在「该隐墓地」群系（end_reverie:cain_graveyard），每次 4~6 只成群出现（见 add_werewolf_spawn.json）。
- * 目标：追踪范围内所有非狼人生物（包括玩家、怪物、村民与动物），同类互不攻击。
+ * 目标：吸血鬼（下级/高级）拥有最高仇恨，追踪范围内出现吸血鬼时优先锁定；
+ * 否则攻击范围内所有非狼人生物（包括玩家、怪物、村民与动物），同类互不攻击。
  * 两种近战攻击：
  * 1. 抬起爪子爪击：左右手交替挥击（参考下级吸血鬼），8 点伤害（ATTACK_DAMAGE）。
  * 2. 张嘴撕咬：同步客户端张嘴动画，造成 11 点伤害。
@@ -82,9 +84,27 @@ public class WerewolfEntity extends PathfinderMob {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new WerewolfAttackGoal(this, 1.0D, false));
         this.goalSelector.addGoal(2, new RandomStrollGoal(this, 0.8D));
-        // 追踪范围内所有非狼人生物：LivingEntity 覆盖玩家、怪物、村民、动物等
+        // 最高仇恨：吸血鬼（下级/高级）。范围内存活吸血鬼时只锁定吸血鬼，其余目标全部让位；
+        // 无吸血鬼时攻击范围内所有非狼人生物（玩家、怪物、村民、动物等），同类互不攻击。
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, LivingEntity.class,
-            10, true, false, (candidate, level) -> !(candidate instanceof WerewolfEntity)));
+            10, true, false, (candidate, level) -> {
+                if (candidate instanceof WerewolfEntity) return false;
+                if (isVampire(candidate)) return true;
+                return !hasNearbyVampire(this, level);
+            }));
+    }
+
+    /** 是否为吸血鬼（下级或高级） */
+    private static boolean isVampire(LivingEntity entity) {
+        return entity instanceof LowerVampireEntity || entity instanceof AdvancedVampireEntity;
+    }
+
+    /** 追踪范围内是否存在吸血鬼（对狼人拥有最高仇恨） */
+    private static boolean hasNearbyVampire(LivingEntity mob, ServerLevel level) {
+        double range = mob.getAttributeValue(Attributes.FOLLOW_RANGE);
+        AABB box = new AABB(mob.getX() - range, mob.getY() - range, mob.getZ() - range,
+            mob.getX() + range, mob.getY() + range, mob.getZ() + range);
+        return !level.getEntitiesOfClass(LivingEntity.class, box, WerewolfEntity::isVampire).isEmpty();
     }
 
     @Override

@@ -17,7 +17,8 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 /**
  * 狼人模型：烘焙自桌面 Blockbench「model 狼人.bbmodel」（25 cube、128×128 UV）。
  * Blockbench -> Minecraft 坐标：(x,y,z)->(-x,-y,z)，旋转 (rx,ry,rz)->(-rx,-ry,rz)，
- * 根节点 bb_main 偏移 (0,24,0) 使模型足底贴齐实体脚底。
+ * 1.21.11 LivingEntityRenderer 提交模型前执行 scale(-1,-1,1) 与 translate(0,-1.501,0)，
+ * 即模型局部 y=+24（1.5 格）才对应实体脚底 y=0；bb_main 偏移 (0,48,0) 使足底落在实体脚底（不悬空、不埋地）。
  *
  * 联动分组（严格按用户要求）：
  * - upper_body：胸 + 腰 + 头组 + 双臂，撕咬时整体前倾，前倾轴在腰胸交界；
@@ -58,7 +59,7 @@ public class WerewolfModel extends EntityModel<WerewolfRenderer.WerewolfRenderSt
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
         PartDefinition bbMain = partdefinition.addOrReplaceChild("bb_main",
-            CubeListBuilder.create(), PartPose.offset(0.0F, 24.0F, 0.0F));
+            CubeListBuilder.create(), PartPose.offset(0.0F, 48.0F, 0.0F));
 
         // 上半身前倾组（胸 + 腰 + 头组 + 双臂）
         PartDefinition upperBody = bbMain.addOrReplaceChild("upper_body",

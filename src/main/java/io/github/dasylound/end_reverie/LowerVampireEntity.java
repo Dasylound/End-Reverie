@@ -12,6 +12,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -47,11 +48,13 @@ public class LowerVampireEntity extends PathfinderMob {
         this.goalSelector.addGoal(1, new VampireAttackGoal(this, 1.0D, false));
         // 平时缓慢游荡
         this.goalSelector.addGoal(2, new RandomStrollGoal(this, 0.8D));
+        // 最高仇恨：狼人（优先级 0，范围内有狼人时其他目标选择器全部让位）
+        this.targetSelector.addGoal(0, new NearestAttackableTargetGoal<>(this, WerewolfEntity.class, 10, false, false, null));
         // 目标：玩家、村民、铁傀儡（会反击的村民守卫）
         // 用 SilverAwareTargetGoal：穿齐银甲的目标追踪范围从 45 削减到 10
-        this.targetSelector.addGoal(1, new SilverAwareTargetGoal<>(this, Player.class, true));
-        this.targetSelector.addGoal(2, new SilverAwareTargetGoal<>(this, Villager.class, true));
-        this.targetSelector.addGoal(3, new SilverAwareTargetGoal<>(this, IronGolem.class, true));
+        this.targetSelector.addGoal(1, new SilverAwareTargetGoal<>(this, Player.class, true, true));
+        this.targetSelector.addGoal(2, new SilverAwareTargetGoal<>(this, Villager.class, true, true));
+        this.targetSelector.addGoal(3, new SilverAwareTargetGoal<>(this, IronGolem.class, true, true));
     }
 
     /**

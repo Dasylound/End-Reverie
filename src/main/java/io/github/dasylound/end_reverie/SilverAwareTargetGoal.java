@@ -3,8 +3,10 @@ package io.github.dasylound.end_reverie;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
+import net.minecraft.world.phys.AABB;
 
 /**
  * 银甲感知目标：受银保护（整套银甲 / 整套银特质盔甲）的目标对吸血鬼的「追踪范围」会被削减。
@@ -19,7 +21,12 @@ public class SilverAwareTargetGoal<T extends LivingEntity> extends NearestAttack
     private final double silverFollowRangeSq;
 
     public SilverAwareTargetGoal(Mob mob, Class<T> targetClass, boolean mustSee) {
-        super(mob, targetClass, mustSee, silverRangeSelector(mob));
+        this(mob, targetClass, mustSee, false);
+    }
+
+    /** werewolfPriority=true 时：追踪范围内出现狼人，则放弃其他目标，让狼人成为最高仇恨 */
+    public SilverAwareTargetGoal(Mob mob, Class<T> targetClass, boolean mustSee, boolean werewolfPriority) {
+        super(mob, targetClass, mustSee, silverRangeSelector(mob, werewolfPriority));
         this.mob = mob;
         VampireTier tier = VampireTier.of(mob);
         this.silverFollowRange = tier == null ? 10.0D : tier.silverFollowRange;
@@ -27,15 +34,26 @@ public class SilverAwareTargetGoal<T extends LivingEntity> extends NearestAttack
     }
 
     /** 构造一个绑定到指定 mob 的 selector（静态工厂，避免 super() 前引用 this） */
-    private static TargetingConditions.Selector silverRangeSelector(Mob mob) {
+    private static TargetingConditions.Selector silverRangeSelector(Mob mob, boolean werewolfPriority) {
         VampireTier tier = VampireTier.of(mob);
         double rangeSq = Math.pow(tier == null ? 10.0D : tier.silverFollowRange, 2);
         return (LivingEntity candidate, ServerLevel level) -> {
+            if (werewolfPriority && hasNearbyWerewolf(mob, level)) {
+                return false;
+            }
             if (SilverArmorUtil.isSilverProtected(candidate)) {
                 return candidate.distanceToSqr(mob) <= rangeSq;
             }
             return true;
         };
+    }
+
+    /** 追踪范围内是否存在狼人（狼人对吸血鬼拥有最高仇恨优先级） */
+    public static boolean hasNearbyWerewolf(Mob mob, ServerLevel level) {
+        double range = mob.getAttributeValue(Attributes.FOLLOW_RANGE);
+        AABB box = new AABB(mob.getX() - range, mob.getY() - range, mob.getZ() - range,
+            mob.getX() + range, mob.getY() + range, mob.getZ() + range);
+        return !level.getEntitiesOfClass(WerewolfEntity.class, box).isEmpty();
     }
 
     /** 目标已锁定后：若穿银甲且跑出削减半径则放弃追踪 */
