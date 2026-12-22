@@ -2,6 +2,8 @@ package io.github.dasylound.end_reverie;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -23,6 +25,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -41,15 +44,34 @@ public class GargoyleEntity extends Phantom {
 
     /** 攻击间隔 1.2 秒 = 24 tick */
     private static final int ATTACK_INTERVAL = 24;
-    /** 白天石化时整体抬升 1.6 格：1.5 倍模型最低点约在实体原点下方 0.85 格，抬升后石像悬离地面约 0.75 格，平视可见完整足部 */
-    private static final double PETRIFIED_LIFT = 1.6D;
+    /** 白天石化时整体抬升 1.4 格：1.5 倍模型最低点约在实体原点下方 0.85 格，抬升后石像悬离地面约 0.55 格 */
+    private static final double PETRIFIED_LIFT = 1.4D;
+    /** 螺旋升空最长持续 120 tick（约 6 秒），到达目标高度后提前结束 */
+    private static final int MAX_ASCEND_TICKS = 120;
+    /** 同步给客户端，用于升空阶段加快并加大翅膀扑扇 */
+    private static final EntityDataAccessor<Boolean> DATA_ASCENDING =
+        SynchedEntityData.defineId(GargoyleEntity.class, EntityDataSerializers.BOOLEAN);
+
     private int attackCooldown = 0;
     private static final String NBT_PETRIFIED_BLOCK = "PetrifiedBlockPlaced";
     private static final String NBT_PETRIFIED_LIFT = "PetrifiedLiftApplied";
+    private static final String NBT_ASCENDING = "Ascending";
+    private static final String NBT_ASCEND_TARGET_Y = "AscendTargetY";
+    private static final String NBT_ASCEND_CENTER_X = "AscendCenterX";
+    private static final String NBT_ASCEND_CENTER_Z = "AscendCenterZ";
+    private static final String NBT_ASCEND_ANGLE = "AscendAngle";
+    private static final String NBT_ASCEND_TICKS = "AscendTicks";
     /** 白天是否已在脚底格放下可挖掘的石化方块 */
     private boolean petrifiedBlockPlaced = false;
     /** 本次石化是否已施加悬空抬升 */
     private boolean petrifiedLiftApplied = false;
+    /** 入夜后是否正处于螺旋升空阶段 */
+    private boolean ascending = false;
+    private double ascendTargetY;
+    private double ascendCenterX;
+    private double ascendCenterZ;
+    private float ascendAngle;
+    private int ascendTicks;
 
     public GargoyleEntity(EntityType<? extends Phantom> entityType, Level level) {
         super(entityType, level);
@@ -76,9 +98,20 @@ public class GargoyleEntity extends Phantom {
         return this.getType().getDimensions();
     }
 
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_ASCENDING, false);
+    }
+
     /** 是否处于白天石化状态（客户端渲染与服务端逻辑共用同一判定） */
     public boolean isPetrified() {
         return this.level().isBrightOutside();
+    }
+
+    /** 是否正在盘旋升空（客户端渲染器读取以强化扑扇动画） */
+    public boolean isAscending() {
+        return this.entityData.get(DATA_ASCENDING);
     }
 
     /**
@@ -108,6 +141,7 @@ public class GargoyleEntity extends Phantom {
     public void tick() {
         if (this.isPetrified()) {
             if (!this.level().isClientSide()) {
+                if (this.ascending) this.cancelAscend();
                 // 首次石化时抬升，让 1.5 倍模型的下缘悬离地面，避免与地面穿模
                 if (!this.petrifiedLiftApplied) {
                     this.setPos(this.getX(), this.getY() + PETRIFIED_LIFT, this.getZ());
@@ -130,12 +164,16 @@ public class GargoyleEntity extends Phantom {
             this.attackCooldown = 0;
         } else {
             if (!this.level().isClientSide() && this.petrifiedLiftApplied) {
-                // 入夜还原为飞行实体：立刻升空到幻翼常用的盘旋高度（地面/海平面以上 20~31 格）
-                this.launchToPhantomAltitude();
+                // 入夜还原为飞行实体：开始螺旋盘旋升空动画，而非瞬间传送
                 this.petrifiedLiftApplied = false;
+                this.beginAscend();
             }
-            if (this.isNoAi()) this.setNoAi(false);
-            this.setNoGravity(false);
+            if (this.ascending) {
+                if (!this.level().isClientSide()) this.tickAscend();
+            } else {
+                if (this.isNoAi()) this.setNoAi(false);
+                this.setNoGravity(false);
+            }
             this.petrifiedBlockPlaced = false;
             if (this.attackCooldown > 0) this.attackCooldown--;
         }
@@ -146,19 +184,54 @@ public class GargoyleEntity extends Phantom {
         }
     }
 
-    /**
-     * 石化石像入夜还原为实体时立刻升空到幻翼常用巡航高度。
-     * 原版幻翼的目标锚点位于目标上方 20~39 格，这里取地面/海平面以上 20~31 格，
-     * 并给一个向上的初速度，让石像鬼直接在高空继续盘旋与俯冲，而不是贴地爬升。
-     */
-    private void launchToPhantomAltitude() {
+    /** 入夜苏醒：进入螺旋升空状态，目标高度为地面/海平面以上 20~31 格（原版幻翼巡航高度） */
+    private void beginAscend() {
         Level level = this.level();
         BlockPos pos = this.blockPosition();
         int groundY = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, pos).getY();
-        int baseY = Math.max(groundY, level.getSeaLevel());
-        double targetY = baseY + 20.0D + this.random.nextInt(12);
-        this.setPos(this.getX(), targetY, this.getZ());
-        this.setDeltaMovement(0.0D, 1.0D, 0.0D);
+        this.ascendTargetY = Math.max(groundY, level.getSeaLevel()) + 20.0D + this.random.nextInt(12);
+        this.ascendCenterX = this.getX();
+        this.ascendCenterZ = this.getZ();
+        this.ascendAngle = this.getYRot() * Mth.DEG_TO_RAD;
+        this.ascendTicks = 0;
+        this.ascending = true;
+        this.setNoAi(true);
+        this.setNoGravity(true);
+        this.entityData.set(DATA_ASCENDING, true);
+    }
+
+    /** 每 tick 沿缓慢扩张的螺旋轨迹平滑爬升，并转向飞行切线方向；到达高度后交回幻翼 AI 盘旋 */
+    private void tickAscend() {
+        this.ascendTicks++;
+        float t = Math.min(1.0F, this.ascendTicks / (float) MAX_ASCEND_TICKS);
+        float radius = 0.6F + 3.4F * t;
+        this.ascendAngle += 0.10F;
+        double targetX = this.ascendCenterX + Math.cos(this.ascendAngle) * radius;
+        double targetZ = this.ascendCenterZ + Math.sin(this.ascendAngle) * radius;
+        double vx = (targetX - this.getX()) * 0.18D;
+        double vz = (targetZ - this.getZ()) * 0.18D;
+        double dy = this.ascendTargetY - this.getY();
+        double vy = Mth.clamp(dy * 0.075D, 0.08D, 0.45D);
+        this.setDeltaMovement(vx, vy, vz);
+        this.setYRot(Mth.wrapDegrees(this.ascendAngle * Mth.RAD_TO_DEG));
+        this.setXRot(Mth.clamp((float) (-vy * 18.0F), -18.0F, 8.0F));
+        if (dy <= 0.35D || this.ascendTicks >= MAX_ASCEND_TICKS) {
+            this.finishAscend();
+        }
+    }
+
+    private void finishAscend() {
+        this.ascending = false;
+        this.entityData.set(DATA_ASCENDING, false);
+        this.setNoAi(false);
+        this.setNoGravity(false);
+        Vec3 vel = this.getDeltaMovement();
+        this.setDeltaMovement(vel.x, 0.0D, vel.z);
+    }
+
+    private void cancelAscend() {
+        this.ascending = false;
+        this.entityData.set(DATA_ASCENDING, false);
     }
 
     /**
@@ -188,6 +261,14 @@ public class GargoyleEntity extends Phantom {
         super.addAdditionalSaveData(output);
         output.putBoolean(NBT_PETRIFIED_BLOCK, this.petrifiedBlockPlaced);
         output.putBoolean(NBT_PETRIFIED_LIFT, this.petrifiedLiftApplied);
+        output.putBoolean(NBT_ASCENDING, this.ascending);
+        if (this.ascending) {
+            output.putDouble(NBT_ASCEND_TARGET_Y, this.ascendTargetY);
+            output.putDouble(NBT_ASCEND_CENTER_X, this.ascendCenterX);
+            output.putDouble(NBT_ASCEND_CENTER_Z, this.ascendCenterZ);
+            output.putFloat(NBT_ASCEND_ANGLE, this.ascendAngle);
+            output.putInt(NBT_ASCEND_TICKS, this.ascendTicks);
+        }
     }
 
     @Override
@@ -195,6 +276,17 @@ public class GargoyleEntity extends Phantom {
         super.readAdditionalSaveData(input);
         this.petrifiedBlockPlaced = input.getBooleanOr(NBT_PETRIFIED_BLOCK, false);
         this.petrifiedLiftApplied = input.getBooleanOr(NBT_PETRIFIED_LIFT, false);
+        this.ascending = input.getBooleanOr(NBT_ASCENDING, false);
+        if (this.ascending) {
+            this.ascendTargetY = input.getDoubleOr(NBT_ASCEND_TARGET_Y, this.getY());
+            this.ascendCenterX = input.getDoubleOr(NBT_ASCEND_CENTER_X, this.getX());
+            this.ascendCenterZ = input.getDoubleOr(NBT_ASCEND_CENTER_Z, this.getZ());
+            this.ascendAngle = input.getFloatOr(NBT_ASCEND_ANGLE, this.getYRot() * Mth.DEG_TO_RAD);
+            this.ascendTicks = input.getIntOr(NBT_ASCEND_TICKS, 0);
+            this.setNoAi(true);
+            this.setNoGravity(true);
+            this.entityData.set(DATA_ASCENDING, true);
+        }
     }
 
     /** 白天石化时不可被鼠标拾取，让左键射线直接命中脚底的可挖掘石像方块 */

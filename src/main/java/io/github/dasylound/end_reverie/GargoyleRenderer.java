@@ -22,6 +22,8 @@ public class GargoyleRenderer extends MobRenderer<GargoyleEntity, GargoyleRender
 
     public static class GargoyleRenderState extends LivingEntityRenderState {
         public boolean petrified;
+        /** 入夜螺旋升空阶段：加快并加大翅膀扑扇 */
+        public boolean ascending;
         /** 翅膀扑扇相位（参考幻翼：实体 ID 唯一偏移 + tickCount + partialTick） */
         public float flapPhase;
     }
@@ -39,6 +41,7 @@ public class GargoyleRenderer extends MobRenderer<GargoyleEntity, GargoyleRender
     public void extractRenderState(GargoyleEntity entity, GargoyleRenderState state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
         state.petrified = entity.isPetrified();
+        state.ascending = entity.isAscending();
         state.flapPhase = entity.getId() * 3 + entity.tickCount + partialTick;
     }
 

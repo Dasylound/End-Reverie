@@ -70,8 +70,6 @@ public class GargoyleModel extends EntityModel<GargoyleRenderer.GargoyleRenderSt
             .texOffs(0, 59).addBox(3.0F, 3.0F, 11.0F, 4.0F, 2.0F, 3.0F, CubeDeformation.NONE)
             .texOffs(48, 20).addBox(-18.0F, 5.0F, 10.0F, 4.0F, 1.0F, 3.0F, CubeDeformation.NONE)
             .texOffs(48, 20).addBox(-18.0F, 5.0F, -3.0F, 4.0F, 1.0F, 3.0F, CubeDeformation.NONE)
-            .texOffs(0, 53).addBox(-12.0F, -16.0F, 11.0F, 8.0F, 4.0F, 2.0F, CubeDeformation.NONE)
-            .texOffs(0, 53).addBox(-12.0F, -16.0F, -3.0F, 8.0F, 4.0F, 2.0F, CubeDeformation.NONE)
             .texOffs(14, 59).addBox(-1.0F, -2.0F, -1.0F, 2.0F, 2.0F, 2.0F, CubeDeformation.NONE),
             PartPose.offset(0.0F, 24.0F, 0.0F));
 
@@ -95,6 +93,10 @@ public class GargoyleModel extends EntityModel<GargoyleRenderer.GargoyleRenderSt
             PartPose.offset(PIVOT_X, PIVOT_Y, PIVOT_Z));
 
         // ---------- +Z 侧（左翼）----------
+        // 肩膀上方连接躯干与翅膀的翼根组件（原 bb_main 中 texOffs(0,53) 的 +Z 侧 cube）
+        wingL.addOrReplaceChild("wing_l_shoulder", CubeListBuilder.create()
+            .texOffs(0, 53).addBox(-12.0F, -16.0F, 11.0F, 8.0F, 4.0F, 2.0F, CubeDeformation.NONE),
+            PartPose.offset(-PIVOT_X, 24.0F - PIVOT_Y, -PIVOT_Z));
         // 肩胛骨 cube_r5 的 +Z 半片
         addWingPart(wingL, "wing_l_r5", CubeListBuilder.create()
             .texOffs(24, 44).addBox(-3.0F, -5.0F, -1.0F, 4.0F, 5.0F, 3.0F, CubeDeformation.NONE),
@@ -125,6 +127,10 @@ public class GargoyleModel extends EntityModel<GargoyleRenderer.GargoyleRenderSt
             -24.0F, -16.0F, 15.0F, 0.0F, 0.0F, 0.5236F);
 
         // ---------- -Z 侧（右翼）----------
+        // 肩膀上方连接躯干与翅膀的翼根组件（原 bb_main 中 texOffs(0,53) 的 -Z 侧 cube）
+        wingR.addOrReplaceChild("wing_r_shoulder", CubeListBuilder.create()
+            .texOffs(0, 53).addBox(-12.0F, -16.0F, -3.0F, 8.0F, 4.0F, 2.0F, CubeDeformation.NONE),
+            PartPose.offset(-PIVOT_X, 24.0F - PIVOT_Y, -PIVOT_Z));
         // 肩胛骨 cube_r5 的 -Z 半片
         addWingPart(wingR, "wing_r_r5", CubeListBuilder.create()
             .texOffs(24, 44).addBox(-3.0F, -5.0F, -16.0F, 4.0F, 5.0F, 3.0F, CubeDeformation.NONE),
@@ -161,8 +167,16 @@ public class GargoyleModel extends EntityModel<GargoyleRenderer.GargoyleRenderSt
     public void setupAnim(GargoyleRenderer.GargoyleRenderState state) {
         super.setupAnim(state);
         // 参照幻翼：cos 相位（约 0.13 rad/tick，周期约 48 tick）、±20° 幅度，
-        // 左右肩胛翼组绕 X 轴反相上下扑扇；白天石化时定格
-        float flap = state.petrified ? 0.0F : Mth.cos(state.flapPhase * 0.13F) * 0.35F;
+        // 左右肩胛翼组（含翼根组件）绕 X 轴反相上下扑扇；
+        // 入夜螺旋升空时加快周期并加大幅度，白天石化时定格
+        float flap;
+        if (state.petrified) {
+            flap = 0.0F;
+        } else if (state.ascending) {
+            flap = Mth.cos(state.flapPhase * 0.22F) * 0.58F;
+        } else {
+            flap = Mth.cos(state.flapPhase * 0.13F) * 0.35F;
+        }
         this.wingLeft.xRot = -flap;
         this.wingRight.xRot = flap;
     }
