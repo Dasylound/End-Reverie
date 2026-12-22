@@ -8,15 +8,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
-import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -24,13 +21,11 @@ import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * 狼人：成群出没的狂暴人形怪物。
  * 数值：60 血 / 8 爪击伤害 / 0.37 移速 / 0.7 攻速 / 追踪 32 / 护甲 2 / 击退抗性 1.0。
- * 自然生成时 4~6 只成群出现（刷怪蛋仍为单只）。
+ * 仅自然刷新在「该隐墓地」群系（end_reverie:cain_graveyard），每次 4~6 只成群出现（见 add_werewolf_spawn.json）。
  * 目标：追踪范围内所有非狼人生物（包括玩家、怪物、村民与动物），同类互不攻击。
  * 两种近战攻击：
  * 1. 抬起爪子爪击：左右手交替挥击（参考下级吸血鬼），8 点伤害（ATTACK_DAMAGE）。
@@ -49,9 +44,6 @@ public class WerewolfEntity extends PathfinderMob {
     /** 同步给客户端的张嘴动画剩余 tick */
     private static final EntityDataAccessor<Integer> DATA_BITE_TICKS =
         SynchedEntityData.defineId(WerewolfEntity.class, EntityDataSerializers.INT);
-
-    /** 防止自然成群生成时递归扩群 */
-    private boolean packSpawned = false;
 
     public WerewolfEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -83,32 +75,6 @@ public class WerewolfEntity extends PathfinderMob {
         // 追踪范围内所有非狼人生物：LivingEntity 覆盖玩家、怪物、村民、动物等
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, LivingEntity.class,
             10, true, false, (candidate, level) -> !(candidate instanceof WerewolfEntity)));
-    }
-
-    /** 自然生成时扩展成 4~6 只一群；刷怪蛋/命令等其他来源保持单只 */
-    @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
-                                        EntitySpawnReason reason, SpawnGroupData groupData) {
-        SpawnGroupData data = super.finalizeSpawn(level, difficulty, reason, groupData);
-        if (reason == EntitySpawnReason.NATURAL && !this.packSpawned && level instanceof ServerLevel server) {
-            this.packSpawned = true;
-            int extra = 3 + this.random.nextInt(3); // 额外 3~5 只，总计 4~6 只
-            for (int i = 0; i < extra; i++) {
-                double angle = this.random.nextDouble() * Math.PI * 2.0D;
-                double dist = 2.0D + this.random.nextDouble() * 3.0D;
-                int x = Mth.floor(this.getX() + Math.cos(angle) * dist);
-                int z = Mth.floor(this.getZ() + Math.sin(angle) * dist);
-                int y = server.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                BlockPos foot = new BlockPos(x, y - 1, z);
-                if (!server.getBlockState(foot).isSolid()) continue;
-                WerewolfEntity member = new WerewolfEntity(EndReverie.WEREWOLF.get(), server);
-                member.setPos(x + 0.5D, y, z + 0.5D);
-                member.setYRot(this.getYRot());
-                member.packSpawned = true;
-                server.addFreshEntity(member);
-            }
-        }
-        return data;
     }
 
     @Override
