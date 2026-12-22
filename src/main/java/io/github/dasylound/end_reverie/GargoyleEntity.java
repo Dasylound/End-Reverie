@@ -1,6 +1,8 @@
 package io.github.dasylound.end_reverie;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.SpawnGroupData;
@@ -23,8 +25,10 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -39,8 +43,9 @@ import net.minecraft.world.phys.Vec3;
  * 数值：80 血 / 13 攻 / 6 护甲 / 0.31 移速 / 0.7 击退抗性 / 追踪 26 / 攻击间隔 1.2 秒（24 tick）。
  *
  * 白天石化（`level.isBrightOutside()`）：实体本身定住、关闭 AI、脚底精确吸附到地面顶面
- * （模型足底在 y=0，不放任何隐形垫块，既不悬空也不埋地），并用 {@link GargoyleRenderer}
- * 正常渲染灰石贴图；玩家左键直接破坏石像鬼本体（3 次命中，掉圆石，永久移除不复活），
+ * （模型足底对齐实体脚底，不放任何隐形垫块，既不悬空也不埋地），并用 {@link GargoyleRenderer}
+ * 正常渲染灰石贴图；玩家左键按原石（{@link Blocks#STONE}）的硬度与工具挖掘速度持续挖掘，
+ * 带原版 destroy_stage 裂痕、石头粒子与敲击/破碎音效，挖穿后掉圆石并永久移除不复活，
  * 非玩家来源伤害全部免疫。入夜后本体恢复幻翼飞行与攻击。
  * 目标选择改为基于 FOLLOW_RANGE(26) 的最近玩家追踪。
  */
@@ -48,16 +53,22 @@ public class GargoyleEntity extends Phantom {
 
     /** 攻击间隔 1.2 秒 = 24 tick */
     private static final int ATTACK_INTERVAL = 24;
-    /** 白天石雕被玩家敲碎所需命中次数 */
-    private static final int PETRIFIED_HITS = 3;
+    /** 参照原石（stone）的硬度，挖掘进度与原版方块一致 */
+    private static final float STONE_HARDNESS = 1.5F;
+    /** 释放左键后仍按连续挖掘计数的宽限 tick（覆盖玩家攻击冷却） */
+    private static final long MINE_HOLD_TICKS = 12L;
     /** 螺旋升空最长持续 120 tick（约 6 秒），到达目标高度后提前结束 */
     private static final int MAX_ASCEND_TICKS = 120;
     /** 同步给客户端，用于升空阶段加快并加大翅膀扑扇 */
     private static final EntityDataAccessor<Boolean> DATA_ASCENDING =
         SynchedEntityData.defineId(GargoyleEntity.class, EntityDataSerializers.BOOLEAN);
+    /** 同步给客户端的裂痕阶段：0=无裂痕，1..10 对应原版 destroy_stage_0..9 */
+    private static final EntityDataAccessor<Byte> DATA_CRACK_STAGE =
+        SynchedEntityData.defineId(GargoyleEntity.class, EntityDataSerializers.BYTE);
 
     private int attackCooldown = 0;
     private static final String NBT_PETRIFIED_GROUND = "PetrifiedLiftApplied";
+    private static final String NBT_MINING_PROGRESS = "MiningProgress";
     private static final String NBT_ASCENDING = "Ascending";
     private static final String NBT_ASCEND_TARGET_Y = "AscendTargetY";
     private static final String NBT_ASCEND_CENTER_X = "AscendCenterX";
@@ -66,8 +77,12 @@ public class GargoyleEntity extends Phantom {
     private static final String NBT_ASCEND_TICKS = "AscendTicks";
     /** 本次石化是否已做过贴地吸附（入夜据此触发螺旋升空） */
     private boolean petrifiedGrounded = false;
-    /** 白天玩家挖掘石雕的累计命中次数 */
-    private int petrifiedHits = 0;
+    /** 白天玩家挖掘石雕的累计进度（0~1，按原石公式累加） */
+    private double miningProgress = 0.0D;
+    /** 最近一次收到玩家挖掘攻击的游戏 tick */
+    private long lastMineGameTime = -1000L;
+    /** 玩家挖掘时手持的工具（用于计算与原石一致的挖掘速度） */
+    private ItemStack miningTool = ItemStack.EMPTY;
     /** 入夜后是否正处于螺旋升空阶段 */
     private boolean ascending = false;
     private double ascendTargetY;
@@ -105,6 +120,7 @@ public class GargoyleEntity extends Phantom {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_ASCENDING, false);
+        builder.define(DATA_CRACK_STAGE, (byte) 0);
     }
 
     /** 是否处于白天石化状态（客户端渲染与服务端逻辑共用同一判定） */
@@ -115,6 +131,11 @@ public class GargoyleEntity extends Phantom {
     /** 是否正在盘旋升空（客户端渲染器读取以强化扑扇动画） */
     public boolean isAscending() {
         return this.entityData.get(DATA_ASCENDING);
+    }
+
+    /** 当前裂痕阶段：0=无，1..10 对应原版 destroy_stage_0..9（由 GargoyleCrackLayer 叠加） */
+    public byte getCrackStage() {
+        return this.entityData.get(DATA_CRACK_STAGE);
     }
 
     /**
@@ -172,6 +193,12 @@ public class GargoyleEntity extends Phantom {
                     this.snapToGround();
                     this.petrifiedGrounded = true;
                 }
+                // 按住左键挖掘期间按原石速度逐 tick 推进，裂痕连续变化
+                if (this.miningProgress > 0.0D && this.miningProgress < 1.0D
+                    && this.level().getGameTime() - this.lastMineGameTime <= MINE_HOLD_TICKS) {
+                    this.advanceMining((ServerLevel) this.level(), 1);
+                    if (this.isRemoved()) return;
+                }
             }
             // 白天石化：关闭 AI、取消重力、清零速度与姿态，原地定住；渲染由 GargoyleRenderer 切灰石贴图
             this.setNoAi(true);
@@ -185,7 +212,7 @@ public class GargoyleEntity extends Phantom {
             if (!this.level().isClientSide() && this.petrifiedGrounded) {
                 // 入夜还原为飞行实体：开始螺旋盘旋升空动画，而非瞬间传送
                 this.petrifiedGrounded = false;
-                this.petrifiedHits = 0;
+                this.resetMining();
                 this.beginAscend();
             }
             if (this.ascending) {
@@ -269,11 +296,12 @@ public class GargoyleEntity extends Phantom {
         }
     }
 
-    /** 保存石化状态，避免白天存档重载后重复贴地或丢失入夜升空状态 */
+    /** 保存石化状态，避免白天存档重载后重复贴地、丢失挖取进度或入夜升空状态 */
     @Override
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
         output.putBoolean(NBT_PETRIFIED_GROUND, this.petrifiedGrounded);
+        output.putDouble(NBT_MINING_PROGRESS, this.miningProgress);
         output.putBoolean(NBT_ASCENDING, this.ascending);
         if (this.ascending) {
             output.putDouble(NBT_ASCEND_TARGET_Y, this.ascendTargetY);
@@ -288,6 +316,9 @@ public class GargoyleEntity extends Phantom {
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
         this.petrifiedGrounded = input.getBooleanOr(NBT_PETRIFIED_GROUND, false);
+        this.miningProgress = Mth.clamp(input.getDoubleOr(NBT_MINING_PROGRESS, 0.0D), 0.0D, 1.0D);
+        this.entityData.set(DATA_CRACK_STAGE,
+            (byte) (int) Math.min(10, Math.floor(this.miningProgress * 10.0D)));
         this.ascending = input.getBooleanOr(NBT_ASCENDING, false);
         if (this.ascending) {
             this.ascendTargetY = input.getDoubleOr(NBT_ASCEND_TARGET_Y, this.getY());
@@ -301,23 +332,55 @@ public class GargoyleEntity extends Phantom {
         }
     }
 
-    /** 白天免疫非玩家来源伤害；玩家左键可直接敲击石像本体（无隐形方块） */
+    /** 白天免疫非玩家来源伤害；玩家左键按原石规则挖掘石像本体（无隐形方块） */
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
         if (this.isPetrified()) {
-            if (!(source.getEntity() instanceof Player)) return false;
-            if (++this.petrifiedHits < PETRIFIED_HITS) {
-                level.playSound(null, this.blockPosition(), SoundEvents.STONE_HIT,
-                    this.getSoundSource(), 1.0F, 1.0F);
-                return false;
-            }
-            level.playSound(null, this.blockPosition(), SoundEvents.STONE_BREAK,
+            if (!(source.getEntity() instanceof Player player)) return false;
+            this.miningTool = player.getMainHandItem().copy();
+            this.lastMineGameTime = level.getGameTime();
+            level.playSound(null, this.blockPosition(), SoundEvents.STONE_HIT,
                 this.getSoundSource(), 1.0F, 1.0F);
-            this.spawnAtLocation(level, Items.COBBLESTONE);
-            this.discard();
-            return true;
+            this.spawnMineParticles(level, 3);
+            // 一次挥击等价于约 4 tick 的持续挖掘，其余 tick 由 tick() 按住期间补齐
+            this.advanceMining(level, 4);
+            return false;
         }
         return super.hurtServer(level, source, amount);
+    }
+
+    /** 按原版方块破坏公式推进挖掘进度，并同步 0~9 级裂痕给客户端 */
+    private void advanceMining(ServerLevel level, int ticks) {
+        if (this.miningProgress >= 1.0D) return;
+        float speed = this.miningTool.getDestroySpeed(Blocks.STONE.defaultBlockState());
+        this.miningProgress += (double) speed / (STONE_HARDNESS * 30.0F) * ticks;
+        int stage = (int) Math.min(10, Math.floor(this.miningProgress * 10.0D));
+        this.entityData.set(DATA_CRACK_STAGE, (byte) stage);
+        if (this.miningProgress >= 1.0D) {
+            level.playSound(null, this.blockPosition(), SoundEvents.STONE_BREAK,
+                this.getSoundSource(), 1.0F, 1.0F);
+            this.spawnMineParticles(level, 16);
+            this.spawnAtLocation(level, Items.COBBLESTONE);
+            this.discard();
+        }
+    }
+
+    /** 挖掘时喷出与原石一致的石头方块粒子 */
+    private void spawnMineParticles(ServerLevel level, int count) {
+        level.sendParticles(
+            new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE.defaultBlockState()),
+            this.getX() + (this.random.nextDouble() - 0.5D) * 1.2D,
+            this.getY() + 0.4D + this.random.nextDouble() * 1.6D,
+            this.getZ() + (this.random.nextDouble() - 0.5D) * 1.2D,
+            count, 0.25D, 0.25D, 0.25D, 0.08D);
+    }
+
+    /** 入夜苏醒时清空白天残留的挖掘进度与裂痕 */
+    private void resetMining() {
+        this.miningProgress = 0.0D;
+        this.lastMineGameTime = -1000L;
+        this.miningTool = ItemStack.EMPTY;
+        this.entityData.set(DATA_CRACK_STAGE, (byte) 0);
     }
 
     /** 俯冲撞击命中时按 1.2 秒间隔节流，伤害走 ATTACK_DAMAGE(13) */

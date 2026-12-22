@@ -27,10 +27,13 @@ public class GargoyleRenderer extends MobRenderer<GargoyleEntity, GargoyleRender
         public boolean ascending;
         /** 翅膀扑扇相位（参考幻翼：实体 ID 唯一偏移 + tickCount + partialTick） */
         public float flapPhase;
+        /** 白天挖掘裂痕阶段：0=无，1..10 对应原版 destroy_stage_0..9 */
+        public int crackStage;
     }
 
     public GargoyleRenderer(EntityRendererProvider.Context context) {
         super(context, new GargoyleModel(context.bakeLayer(GargoyleModel.LAYER_LOCATION)), 0.75F);
+        this.addLayer(new GargoyleCrackLayer(this));
     }
 
     @Override
@@ -44,6 +47,7 @@ public class GargoyleRenderer extends MobRenderer<GargoyleEntity, GargoyleRender
         state.petrified = entity.isPetrified();
         state.ascending = entity.isAscending();
         state.flapPhase = entity.getId() * 3 + entity.tickCount + partialTick;
+        state.crackStage = entity.getCrackStage();
     }
 
     @Override
