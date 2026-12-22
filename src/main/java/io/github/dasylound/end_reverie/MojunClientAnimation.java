@@ -77,7 +77,7 @@ public final class MojunClientAnimation {
             int frame = Math.round(wipe * 16.0F);
             CustomModelData prev = held.get(DataComponents.CUSTOM_MODEL_DATA);
             if (prev == null || prev.floats().isEmpty() || Math.abs(prev.floats().getFirst() - frame) > 0.01F) {
-                CustomModelData base = prev != null ? prev : (originalData != null ? originalData : CustomModelData.DEFAULT);
+                CustomModelData base = prev != null ? prev : (originalData != null ? originalData : CustomModelData.EMPTY);
                 held.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(
                     java.util.List.of((float) frame), base.flags(), base.strings(), base.colors()));
             }
@@ -110,7 +110,7 @@ public final class MojunClientAnimation {
         // 抚过时轻微横向游走，剑身灵动不僵硬
         ps.translate(-0.10F * Math.sin(stroke * Math.PI), 0.015F * Math.sin(stroke * Math.PI * 2.0F), 0.0F);
         // 剑横置 -> 随抚过缓慢转正 -> 回握
-        float tilt = -36.0F * lift + 14.0F * Math.sin(stroke * Math.PI);
+        float tilt = -36.0F * lift + 14.0F * (float) Math.sin(stroke * Math.PI);
         ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(tilt)));
         ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(18.0F * Math.sin(stroke * Math.PI))));
         ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-10.0F * lift)));
@@ -120,7 +120,7 @@ public final class MojunClientAnimation {
     public static void onRenderArm(RenderArmEvent event) {
         if (!isActive() || event.getArm() != HumanoidArm.RIGHT) return;
         float t = progress();
-        float stroke = Math.sin(Math.PI * smoothstep(0.22F, 0.82F, t));
+        float stroke = (float) Math.sin(Math.PI * smoothstep(0.22F, 0.82F, t));
         if (stroke <= 0.001F) return;
         event.getPoseStack().translate(-0.09F * stroke, 0.025F * stroke, 0.05F * stroke);
     }

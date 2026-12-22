@@ -44,7 +44,7 @@ public class MojunItem extends Item {
     }
 
     public static void onLivingHurt(LivingHurtEvent event) {
-        if (event.getEntity().level().isClientSide) return;
+        if (event.getEntity().level().isClientSide()) return;
         if (!(event.getSource().getEntity() instanceof Player player)) return;
         if (!(player.getMainHandItem().getItem() instanceof MojunItem)) return;
 
@@ -82,7 +82,7 @@ public class MojunItem extends Item {
 
     public static void onPlayerTick(TickEvent.PlayerTickEvent.Post event) {
         Player player = event.player();
-        if (player.level().isClientSide) return;
+        if (player.level().isClientSide()) return;
         ComboState state = COMBOS.get(player.getUUID());
         if (state != null && player.level().getGameTime() - state.lastHitTime > COMBO_TIMEOUT_TICKS) {
             resetCombo(player);

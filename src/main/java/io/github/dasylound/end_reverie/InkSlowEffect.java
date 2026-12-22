@@ -14,12 +14,12 @@ public class InkSlowEffect extends MobEffect {
         super(MobEffectCategory.HARMFUL, 0x1A1A22);
         this.addAttributeModifier(Attributes.MOVEMENT_SPEED,
             Identifier.fromNamespaceAndPath(EndReverie.MODID, "ink_slow_movement"),
-            -0.5, AttributeModifier.Operation.MULTIPLY_TOTAL);
+            -0.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         this.addAttributeModifier(Attributes.ATTACK_SPEED,
             Identifier.fromNamespaceAndPath(EndReverie.MODID, "ink_slow_attack_speed"),
-            -0.5, AttributeModifier.Operation.MULTIPLY_TOTAL);
+            -0.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         this.addAttributeModifier(Attributes.BLOCK_BREAK_SPEED,
             Identifier.fromNamespaceAndPath(EndReverie.MODID, "ink_slow_mining"),
-            -0.5, AttributeModifier.Operation.MULTIPLY_TOTAL);
+            -0.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     }
 }
