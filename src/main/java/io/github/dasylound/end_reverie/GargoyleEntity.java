@@ -1,5 +1,6 @@
 package io.github.dasylound.end_reverie;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -15,6 +16,8 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -23,9 +26,10 @@ import net.minecraft.world.phys.Vec3;
  *
  * 数值：80 血 / 13 攻 / 6 护甲 / 0.31 移速 / 0.7 击退抗性 / 追踪 26 / 攻击间隔 1.2 秒（24 tick）。
  *
- * 白天石化（`level.isDay()`）：完全石化定住——关闭 AI（setNoAi，停掉 goalSelector 与 moveControl）、
- * 关闭重力并清零速度使其悬停原地、免疫所有来源伤害（hurtServer 返回 false）、渲染切灰石版贴图；
- * 入夜恢复幻翼飞行与攻击。目标选择改为基于 FOLLOW_RANGE(26) 的最近玩家追踪。
+ * 白天石化（`level.isBrightOutside()`）：服务端把实体替换为可挖掘的 {@link PetrifiedGargoyleBlock}
+ * 石雕方块（保存朝向、渲染复用灰石版模型与贴图）；玩家可破坏该方块（掉落圆石，不复活），
+ * 若一直未被破坏则入夜由方块实体还原为石像鬼实体恢复幻翼飞行与攻击。
+ * 目标选择改为基于 FOLLOW_RANGE(26) 的最近玩家追踪。
  */
 public class GargoyleEntity extends Phantom {
 
@@ -80,7 +84,11 @@ public class GargoyleEntity extends Phantom {
     @Override
     public void tick() {
         if (this.isPetrified()) {
-            // 白天石化：关闭 AI（停掉 goalSelector 与 moveControl），取消重力并清零速度，原地悬停定住
+            // 白天石化：服务端把实体替换为可挖掘的石化石像鬼方块，随后自身移除
+            if (!this.level().isClientSide()) {
+                if (this.petrifyIntoBlock()) return;
+            }
+            // 客户端或放置失败时兜底：关闭 AI、取消重力、清零速度，原地悬停定住
             this.setNoAi(true);
             this.setNoGravity(true);
             this.setDeltaMovement(Vec3.ZERO);
@@ -95,6 +103,28 @@ public class GargoyleEntity extends Phantom {
         if (this.isPetrified()) {
             this.setDeltaMovement(Vec3.ZERO);
         }
+    }
+
+    /**
+     * 白天把石像鬼实体转成 {@link PetrifiedGargoyleBlock} 方块。
+     * 放置位置取脚底所在格；若该格不可替换（例如正卡在实心方块里）则放弃转换，返回 false 由调用方走兜底定住。
+     * 转换成功后把朝向写入方块实体并同步到客户端，然后移除本实体。
+     */
+    private boolean petrifyIntoBlock() {
+        Level level = this.level();
+        BlockPos pos = this.blockPosition();
+        BlockState current = level.getBlockState(pos);
+        if (!current.canBeReplaced()) return false;
+
+        BlockState state = EndReverie.PETRIFIED_GARGOYLE.get().defaultBlockState();
+        if (!level.setBlock(pos, state, 3)) return false;
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof PetrifiedGargoyleBlockEntity petrified) {
+            petrified.setYRot(this.getYRot());
+            level.sendBlockUpdated(pos, state, state, 3);
+        }
+        this.discard();
+        return true;
     }
 
     /** 白天免疫所有来源的伤害（玩家、生物、摔落、火焰、药水等）；入夜正常受伤 */

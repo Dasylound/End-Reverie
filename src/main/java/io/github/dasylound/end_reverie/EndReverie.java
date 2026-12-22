@@ -517,6 +517,19 @@ public final class EndReverie {
                 TypedEntityData.of(GARGOYLE.get(), new CompoundTag())))
     );
 
+    /** 石化石像鬼方块：石像鬼白天石化后变成的可挖掘石雕，破坏掉圆石且不复活，入夜未破坏则还原为实体 */
+    public static final RegistryObject<Block> PETRIFIED_GARGOYLE = BLOCKS.register("petrified_gargoyle",
+        () -> new PetrifiedGargoyleBlock(BlockBehaviour.Properties.of()
+            .strength(2.0F)
+            .sound(SoundType.STONE)
+            .mapColor(MapColor.STONE)
+            .setId(BLOCKS.key("petrified_gargoyle")))
+    );
+    public static final RegistryObject<BlockEntityType<PetrifiedGargoyleBlockEntity>> PETRIFIED_GARGOYLE_BE =
+        BLOCK_ENTITY_TYPES.register("petrified_gargoyle",
+            () -> new BlockEntityType<>(PetrifiedGargoyleBlockEntity::new, Set.of(PETRIFIED_GARGOYLE.get()))
+        );
+
     /** 取本模组的命名空间 ID。 */
     public static net.minecraft.resources.Identifier id(String path) {
         return net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, path);
@@ -669,6 +682,7 @@ public final class EndReverie {
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         event.registerEntityRenderer(BLOOD_SPIKE.get(), BloodSpikeRenderer::new);
         event.registerEntityRenderer(GARGOYLE.get(), GargoyleRenderer::new);
+        event.registerBlockEntityRenderer(PETRIFIED_GARGOYLE_BE.get(), PetrifiedGargoyleBlockEntityRenderer::new);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
