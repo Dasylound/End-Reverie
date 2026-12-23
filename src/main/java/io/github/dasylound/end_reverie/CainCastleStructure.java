@@ -42,6 +42,23 @@ public class CainCastleStructure extends Structure {
 
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
+        Optional<BlockPos> summit = findSummit(context);
+        if (summit.isEmpty()) return Optional.empty();
+
+        BlockPos top = summit.get();
+        // Stub 位置用山顶中心，确保 isValidBiome 命中该隐墓地群系；
+        // 模板原点让城堡水平中心与山顶对齐，台基顶面 (y=3) 与山顶齐平。
+        BlockPos origin = new BlockPos(top.getX() - SIZE_X / 2, top.getY() - 3, top.getZ() - SIZE_Z / 2);
+        return Optional.of(new GenerationStub(top, builder ->
+            builder.addPiece(new CainCastlePiece(context.structureTemplateManager(), origin))
+        ));
+    }
+
+    /**
+     * 纯噪声/高度图确定性计算候选 chunk 附近的最佳城堡山顶中心。
+     * 供本结构与狼人巢穴选址共用：不依赖区块生成顺序，也不依赖 SavedData。
+     */
+    public static Optional<BlockPos> findSummit(GenerationContext context) {
         int centerX = context.chunkPos().getMiddleBlockX();
         int centerZ = context.chunkPos().getMiddleBlockZ();
         int minY = context.heightAccessor().getMinY() + 1;
@@ -113,17 +130,7 @@ public class CainCastleStructure extends Structure {
             }
         }
 
-        if (!found) {
-            return Optional.empty();
-        }
-
-        // Stub 位置用山顶中心，确保 isValidBiome 命中该隐墓地群系；
-        // 模板原点让城堡水平中心与山顶对齐，台基顶面 (y=3) 与山顶齐平。
-        BlockPos summit = new BlockPos(bestX, bestY, bestZ);
-        BlockPos origin = new BlockPos(bestX - SIZE_X / 2, bestY - 3, bestZ - SIZE_Z / 2);
-        return Optional.of(new GenerationStub(summit, builder ->
-            builder.addPiece(new CainCastlePiece(context.structureTemplateManager(), origin))
-        ));
+        return found ? Optional.of(new BlockPos(bestX, bestY, bestZ)) : Optional.empty();
     }
 
     @Override

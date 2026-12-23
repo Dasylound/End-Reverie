@@ -4,12 +4,20 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType;
 
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 「狼人巢穴」自定义结构：仅生成于该隐墓地群系的半坡地带，
@@ -33,6 +41,11 @@ public class WerewolfDenStructure extends Structure {
     private static final int MIN_SLOPE = 2;
     private static final int MAX_SLOPE = 14;
     private static final int IDEAL_SLOPE = 6;
+
+    /** 巢穴占地与城堡占地之间至少留出的水平空隙 */
+    private static final int CASTLE_EDGE_BUFFER = 40;
+    /** 城堡选址 region 缓存：key = seed + ":" + regionX + ":" + regionZ */
+    private static final Map<String, Optional<BlockPos>> CASTLE_SUMMIT_CACHE = new ConcurrentHashMap<>();
 
     public static final MapCodec<WerewolfDenStructure> CODEC = Structure.simpleCodec(WerewolfDenStructure::new);
     public static final StructureType<WerewolfDenStructure> TYPE = () -> CODEC;
@@ -61,6 +74,8 @@ public class WerewolfDenStructure extends Structure {
                 int cy = context.chunkGenerator().getBaseHeight(
                     cx, cz, Heightmap.Types.WORLD_SURFACE_WG, heightAccessor, randomState);
                 if (!isGraveyard(context, cx, cy, cz)) continue;
+                // 选址阶段就用纯噪声确定性排除城堡区域，不依赖区块生成顺序或 SavedData
+                if (isNearCastle(context, cx, cz)) continue;
 
                 int frontZ = cz - SIZE_Z / 2;
                 int backZ = cz + SIZE_Z / 2;
@@ -101,6 +116,80 @@ public class WerewolfDenStructure extends Structure {
             QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z),
             context.randomState().sampler());
         return context.validBiome().test(biome);
+    }
+
+    /**
+     * 不依赖生成顺序地判断 (x, z) 是否离某座该隐族城堡太近。
+     * 复现 cain_castle 的 random_spread 候选 chunk，用纯噪声算出城堡山顶中心，
+     * 再同时检查「中心距 ≥ 112」与「占地边缘间隔 ≥ 40」。
+     */
+    public static boolean isNearCastle(GenerationContext context, int x, int z) {
+        RandomSpreadStructurePlacement placement = castlePlacement(context.registryAccess());
+        int spacing = placement.spacing();
+        int reach = WerewolfPopulation.CASTLE_MIN_DISTANCE
+            + Math.max(CainCastleStructure.SIZE_X, CainCastleStructure.SIZE_Z) / 2;
+        int minRx = Math.floorDiv((x - reach) >> 4, spacing);
+        int maxRx = Math.floorDiv((x + reach) >> 4, spacing);
+        int minRz = Math.floorDiv((z - reach) >> 4, spacing);
+        int maxRz = Math.floorDiv((z + reach) >> 4, spacing);
+
+        for (int rx = minRx; rx <= maxRx; rx++) {
+            for (int rz = minRz; rz <= maxRz; rz++) {
+                ChunkPos potential = placement.getPotentialStructureChunk(context.seed(), rx, rz);
+                Optional<BlockPos> summit = summitForChunk(context, potential);
+                if (summit.isPresent() && tooCloseToCastle(summit.get(), x, z)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 供模板放置阶段做兜底：即使城堡 SavedData 尚未登记也能拦住 */
+    public static boolean isNearCastle(ServerLevel level, int x, int z) {
+        var cache = level.getChunkSource();
+        var gen = cache.getGenerator();
+        GenerationContext ctx = new GenerationContext(
+            level.registryAccess(), gen, gen.getBiomeSource(), cache.randomState(), null,
+            level.getSeed(), new ChunkPos(x >> 4, z >> 4), level,
+            biome -> biome.is(CainGraveyard.BIOME_KEY));
+        return isNearCastle(ctx, x, z);
+    }
+
+    private static Optional<BlockPos> summitForChunk(GenerationContext context, ChunkPos chunkPos) {
+        String key = context.seed() + ":" + chunkPos.x + ":" + chunkPos.z;
+        return CASTLE_SUMMIT_CACHE.computeIfAbsent(key, k -> {
+            GenerationContext castleCtx = new GenerationContext(
+                context.registryAccess(), context.chunkGenerator(), context.biomeSource(),
+                context.randomState(), null, context.seed(), chunkPos,
+                context.heightAccessor(), context.validBiome());
+            return CainCastleStructure.findSummit(castleCtx);
+        });
+    }
+
+    private static RandomSpreadStructurePlacement castlePlacement(RegistryAccess access) {
+        var set = access.lookupOrThrow(Registries.STRUCTURE_SET).getOptional(EndReverie.id("cain_castle"));
+        if (set.isPresent() && set.get().placement() instanceof RandomSpreadStructurePlacement p) {
+            return p;
+        }
+        return new RandomSpreadStructurePlacement(32, 24, RandomSpreadType.LINEAR, 20261223);
+    }
+
+    private static boolean tooCloseToCastle(BlockPos summit, int x, int z) {
+        double centerDist = Math.hypot(x - summit.getX(), z - summit.getZ());
+        if (centerDist < WerewolfPopulation.CASTLE_MIN_DISTANCE) return true;
+
+        int cMinX = summit.getX() - CainCastleStructure.SIZE_X / 2;
+        int cMaxX = cMinX + CainCastleStructure.SIZE_X - 1;
+        int cMinZ = summit.getZ() - CainCastleStructure.SIZE_Z / 2;
+        int cMaxZ = cMinZ + CainCastleStructure.SIZE_Z - 1;
+        int dMinX = x - SIZE_X / 2;
+        int dMaxX = dMinX + SIZE_X - 1;
+        int dMinZ = z - SIZE_Z / 2;
+        int dMaxZ = dMinZ + SIZE_Z - 1;
+        int gapX = Math.max(0, Math.max(cMinX - dMaxX, dMinX - cMaxX));
+        int gapZ = Math.max(0, Math.max(cMinZ - dMaxZ, dMinZ - cMaxZ));
+        return Math.hypot(gapX, gapZ) < CASTLE_EDGE_BUFFER;
     }
 
     @Override
