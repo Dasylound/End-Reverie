@@ -223,8 +223,7 @@ public final class CainGraveyardRegions {
         int spacing = placement.spacing();
         int baseCX = Math.floorDiv(corner.getX() >> 4, spacing) * spacing;
         int baseCZ = Math.floorDiv(corner.getZ() >> 4, spacing) * spacing;
-        ChunkPos best = null;
-        double bestDist = Double.MAX_VALUE;
+        List<ChunkPos> candidates = new ArrayList<>();
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 ChunkPos c = placement.getPotentialStructureChunk(
@@ -248,13 +247,22 @@ public final class CainGraveyardRegions {
                     }
                 }
                 if (!inComp) continue;
-                if (fromCorner < bestDist) {
-                    bestDist = fromCorner;
-                    best = c;
-                }
+                candidates.add(c);
             }
         }
-        return best;
+        if (candidates.isEmpty()) return null;
+        candidates.sort((a, b) -> Double.compare(
+            Math.hypot(a.getMiddleBlockX() - corner.getX(), a.getMiddleBlockZ() - corner.getZ()),
+            Math.hypot(b.getMiddleBlockX() - corner.getX(), b.getMiddleBlockZ() - corner.getZ())));
+        // 优先挑真正能放下半坡洞口的候选，避免选中合法但找不到落点的 start 导致整片无巢穴
+        BlockPos summit = CainCastleStructure.findSummit(context, comp, castle).orElse(null);
+        if (summit != null) {
+            for (int i = 0; i < Math.min(6, candidates.size()); i++) {
+                ChunkPos c = candidates.get(i);
+                if (WerewolfDenStructure.hasValidDenSite(context, comp, summit, c)) return c;
+            }
+        }
+        return candidates.get(0);
     }
 
     /** 候选是否已被任意墓地片用作城堡 start（缓存，保证巢穴绝不与城堡共用 start） */
