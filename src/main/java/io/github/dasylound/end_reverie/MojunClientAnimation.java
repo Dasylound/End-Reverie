@@ -31,6 +31,8 @@ public final class MojunClientAnimation {
         new DustParticleOptions(0x0F0F16, 1.15F);
     private static final DustParticleOptions SLASH_PARTICLE =
         new DustParticleOptions(0x161620, 0.85F);
+    private static final DustParticleOptions SLASH_GLINT =
+        new DustParticleOptions(0x4A4E60, 0.55F);
 
     private static boolean wasHolding = false;
     private static long startNanos = -1L;
@@ -38,7 +40,7 @@ public final class MojunClientAnimation {
     private static int attackType = -1;
     private static long attackStartNanos = -1L;
     private static int attackSequence = 0;
-    private static boolean wasAttackDown = false;
+    private static int lastSwingTime = 0;
     private static int lastSlashStep = -1;
 
     private MojunClientAnimation() {}
@@ -87,7 +89,7 @@ public final class MojunClientAnimation {
         LocalPlayer player = mc.player;
         if (player == null) {
             wasHolding = false;
-            wasAttackDown = false;
+            lastSwingTime = 0;
             startNanos = -1L;
             attackType = -1;
             attackStartNanos = -1L;
@@ -107,10 +109,10 @@ public final class MojunClientAnimation {
             attackStartNanos = -1L;
             originalData = null;
         }
-        // 左键按下沿轮换触发攻击三式（纯客户端，无需网络包）
-        boolean attackDown = mc.options.keyAttack.isDown();
-        if (holding && attackDown && !wasAttackDown) triggerAttack();
-        wasAttackDown = attackDown;
+        // 跟随原版挥剑节奏：swingTime 上升沿触发，按住左键连击也能逐次轮换
+        int swing = player.swingTime;
+        if (holding && swing > 0 && swing > lastSwingTime) triggerAttack();
+        lastSwingTime = swing;
         wasHolding = holding;
 
         if (holding) {
@@ -177,8 +179,8 @@ public final class MojunClientAnimation {
     public static void onRenderArm(RenderArmEvent event) {
         if (event.getArm() != HumanoidArm.RIGHT) return;
         if (isAttackActive()) {
-            float swing = (float) Math.sin(attackProgress() * Math.PI);
-            event.getPoseStack().translate(-0.05F * swing, 0.015F * swing, 0.12F * swing);
+            float k = attackCurve(attackProgress(), attackType);
+            event.getPoseStack().translate(-0.18F * k, 0.12F * Math.abs(k), 0.32F * k);
             return;
         }
         if (!isActive()) return;
@@ -203,48 +205,61 @@ public final class MojunClientAnimation {
         }
     }
 
+    /** 蓄力(0..0.18) → 爆发(0.18..0.55) → 收势回弹(0.55..1)；下劈落点带顿挫。 */
+    private static float attackCurve(float t, int type) {
+        if (t < 0.18F) return -0.18F * smoothstep(0.0F, 0.18F, t);
+        if (t < 0.55F) {
+            if (type == 1 && t > 0.50F) return 1.0F;   // 力劈命中瞬间的顿帧
+            float u = (t - 0.18F) / 0.37F;
+            return -0.18F + 1.18F * u * u;             // easeIn 爆发
+        }
+        float u = (t - 0.55F) / 0.45F;
+        return (1.0F - u) + 0.14F * (float) Math.sin(u * Math.PI * 2.0F) * (1.0F - u);  // 回弹
+    }
+
     /** 三式姿态：横斩（平弧）、下劈（过顶力劈）、突刺（直送回抽）。 */
     private static void applyAttackPose(PoseStack ps) {
-        float t = attackProgress();
-        float s = smoothstep(0.0F, 1.0F, t);
-        float swing = (float) Math.sin(t * Math.PI);
+        float k = attackCurve(attackProgress(), attackType);
+        float a = Math.abs(k);
         switch (attackType) {
-            case 0 -> {  // 横斩
-                ps.translate(-0.30F * (1.0F - s), 0.02F * swing, 0.06F * swing);
-                ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(60.0F - 120.0F * s)));
-                ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(18.0F * swing)));
+            case 0 -> {  // 横斩：大幅平弧 + 腕部翻转
+                ps.translate(-0.62F * (1.0F - k), 0.06F * a, 0.20F * a);
+                ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(85.0F - 170.0F * (k + 0.18F) / 1.18F)));
+                ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(28.0F * a)));
             }
-            case 1 -> {  // 下劈
-                ps.translate(0.0F, 0.26F * (1.0F - s) - 0.10F * s, 0.08F * swing);
-                ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-70.0F + 115.0F * s)));
-                ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(8.0F * swing)));
+            case 1 -> {  // 下劈：抬过顶 -> 竖直力劈
+                ps.translate(0.0F, 0.60F * (1.0F - k) - 0.22F * k, 0.18F * a);
+                ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-85.0F + 165.0F * (k + 0.18F) / 1.18F)));
+                ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(14.0F * a)));
             }
-            default -> {  // 突刺
-                ps.translate(0.0F, 0.0F, -0.45F * swing);
-                ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-12.0F * swing)));
+            default -> {  // 突刺：剑尖直送、回抽
+                ps.translate(0.0F, 0.0F, -0.88F * k);
+                ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-20.0F * k)));
             }
         }
     }
 
-    /** 沿各自动作轨迹撒墨痕粒子，制造挥剑飞白。 */
+    /** 沿挥砍弧线撒 24 个渐变墨痕，形成拖尾刀光。 */
     private static void spawnSlashParticles(ClientLevel level, LocalPlayer player, int type, float p) {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
         Vec3 right = look.cross(new Vec3(0.0, 1.0, 0.0)).normalize();
         Vec3 base = eye.add(look.scale(0.80)).add(new Vec3(0.0, -0.30, 0.0));
-        Vec3 pos;
-        if (type == 0) {
-            pos = base.add(right.scale(0.45 - 0.90 * p));           // 横向扫过
-        } else if (type == 1) {
-            pos = base.add(new Vec3(0.0, 0.50 - 1.00 * p, 0.0));    // 自上而下
-        } else {
-            pos = base.add(look.scale(0.35 * Math.sin(p * Math.PI))); // 向前直送
-        }
-        for (int i = 0; i < 6; i++) {
-            double dx = (Math.random() - 0.5) * 0.20;
-            double dy = (Math.random() - 0.5) * 0.20;
-            double dz = (Math.random() - 0.5) * 0.20;
-            level.addParticle(SLASH_PARTICLE, pos.x + dx, pos.y + dy, pos.z + dz,
+        for (int i = 0; i < 24; i++) {
+            float u = i / 23.0F * Math.min(1.0F, p * 1.4F);
+            Vec3 pos;
+            if (type == 0) {
+                pos = base.add(right.scale(0.65 - 1.30 * u)).add(new Vec3(0.0, 0.12 * Math.sin(u * Math.PI), 0.0));
+            } else if (type == 1) {
+                pos = base.add(new Vec3(0.0, 0.70 - 1.40 * u, 0.0)).add(right.scale(0.10 * Math.sin(u * Math.PI)));
+            } else {
+                pos = base.add(look.scale(0.55 * u)).add(right.scale(0.06 * Math.sin(u * Math.PI)));
+            }
+            double dx = (Math.random() - 0.5) * 0.12;
+            double dy = (Math.random() - 0.5) * 0.12;
+            double dz = (Math.random() - 0.5) * 0.12;
+            DustParticleOptions particle = (i % 4 == 0) ? SLASH_GLINT : SLASH_PARTICLE;
+            level.addParticle(particle, pos.x + dx, pos.y + dy, pos.z + dz,
                 (Math.random() - 0.5) * 0.03, 0.02 + Math.random() * 0.03, (Math.random() - 0.5) * 0.03);
         }
     }
