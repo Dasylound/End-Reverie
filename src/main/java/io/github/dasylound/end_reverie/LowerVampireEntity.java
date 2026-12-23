@@ -12,10 +12,18 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * 下级吸血鬼：被银套装克制的人形怪物。
@@ -25,6 +33,11 @@ import net.minecraft.world.level.Level;
  * 伤害加成、银甲吸收、抑制吸血施加、荆棘反伤等逻辑见 {@link VampireEvents}。
  */
 public class LowerVampireEntity extends PathfinderMob {
+    /** 由已缔约的高级吸血鬼召唤时继承的契约玩家 UUID，null 表示普通敌对召唤物 */
+    private UUID alignedPlayerUUID;
+    /** 由 /stop 指令继承的友方玩家 UUID */
+    private final Set<UUID> friendlyPlayers = new HashSet<>();
+
     public LowerVampireEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
     }
@@ -47,11 +60,54 @@ public class LowerVampireEntity extends PathfinderMob {
         this.goalSelector.addGoal(1, new VampireAttackGoal(this, 1.0D, false));
         // 平时缓慢游荡
         this.goalSelector.addGoal(2, new RandomStrollGoal(this, 0.8D));
+        // 最高仇恨：狼人（优先级 0，范围内有狼人时其他目标选择器全部让位）
+        this.targetSelector.addGoal(0, new NearestAttackableTargetGoal<>(this, WerewolfEntity.class, 10, false, false, null));
         // 目标：玩家、村民、铁傀儡（会反击的村民守卫）
         // 用 SilverAwareTargetGoal：穿齐银甲的目标追踪范围从 45 削减到 10
-        this.targetSelector.addGoal(1, new SilverAwareTargetGoal<>(this, Player.class, true));
-        this.targetSelector.addGoal(2, new SilverAwareTargetGoal<>(this, Villager.class, true));
-        this.targetSelector.addGoal(3, new SilverAwareTargetGoal<>(this, IronGolem.class, true));
+        this.targetSelector.addGoal(1, new SilverAwareTargetGoal<>(this, Player.class, true, true));
+        this.targetSelector.addGoal(2, new SilverAwareTargetGoal<>(this, Villager.class, true, true));
+        this.targetSelector.addGoal(3, new SilverAwareTargetGoal<>(this, IronGolem.class, true, true));
+    }
+
+    public void setAlignedPlayer(UUID alignedPlayerUUID) {
+        this.alignedPlayerUUID = alignedPlayerUUID;
+    }
+
+    public void setFriendlyPlayers(Collection<UUID> friendlyPlayers) {
+        this.friendlyPlayers.clear();
+        this.friendlyPlayers.addAll(friendlyPlayers);
+    }
+
+    /** 是否归属该契约玩家 */
+    public boolean isAlignedTo(UUID playerUUID) {
+        return playerUUID != null && playerUUID.equals(this.alignedPlayerUUID);
+    }
+
+    /** 契约失效：回归野生，清除归属与 /stop 友方名单 */
+    public void clearAllegiance() {
+        this.alignedPlayerUUID = null;
+        this.friendlyPlayers.clear();
+        this.setTarget(null);
+    }
+
+    /** 是否为契约玩家或 /stop 标记的友方玩家（友方召唤物不得攻击或吸血） */
+    public boolean isBoundPlayer(Entity entity) {
+        return (this.alignedPlayerUUID != null && this.alignedPlayerUUID.equals(entity.getUUID()))
+            || this.friendlyPlayers.contains(entity.getUUID());
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        VampireAllegiance.saveAlignedPlayer(output, this.alignedPlayerUUID);
+        VampireAllegiance.saveFriendlyPlayers(output, this.friendlyPlayers);
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.alignedPlayerUUID = VampireAllegiance.readAlignedPlayer(input);
+        VampireAllegiance.readFriendlyPlayers(input, this.friendlyPlayers);
     }
 
     /**
@@ -60,6 +116,7 @@ public class LowerVampireEntity extends PathfinderMob {
      */
     @Override
     public boolean doHurtTarget(net.minecraft.server.level.ServerLevel level, Entity target) {
+        if (this.isBoundPlayer(target)) return false;
         boolean dealt = super.doHurtTarget(level, target);
         if (dealt && (target instanceof Player || target instanceof Villager)) {
             if (!this.hasEffect(VampireEffects.SUPPRESS_LIFESTEAL.getHolder().orElseThrow())) {

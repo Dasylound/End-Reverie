@@ -17,7 +17,14 @@ import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * 喋血蝙蝠：高级吸血鬼第二式召唤的蝙蝠。
@@ -30,6 +37,10 @@ public class BloodthirstyBatEntity extends Bat {
 
     /** 攻击冷却（tick），按 ATTACK_SPEED=0.8 约 25 tick 一击 */
     private int attackCooldown = 0;
+    /** 由已缔约的高级吸血鬼召唤时继承的契约玩家 UUID */
+    private UUID alignedPlayerUUID;
+    /** 由 /stop 指令继承的友方玩家 UUID */
+    private final Set<UUID> friendlyPlayers = new HashSet<>();
 
     public BloodthirstyBatEntity(EntityType<? extends Bat> entityType, Level level) {
         super(entityType, level);
@@ -94,9 +105,51 @@ public class BloodthirstyBatEntity extends Bat {
         }
     }
 
+    public void setAlignedPlayer(UUID alignedPlayerUUID) {
+        this.alignedPlayerUUID = alignedPlayerUUID;
+    }
+
+    public void setFriendlyPlayers(Collection<UUID> friendlyPlayers) {
+        this.friendlyPlayers.clear();
+        this.friendlyPlayers.addAll(friendlyPlayers);
+    }
+
+    /** 是否归属该契约玩家 */
+    public boolean isAlignedTo(UUID playerUUID) {
+        return playerUUID != null && playerUUID.equals(this.alignedPlayerUUID);
+    }
+
+    /** 契约失效：回归野生，清除归属与 /stop 友方名单 */
+    public void clearAllegiance() {
+        this.alignedPlayerUUID = null;
+        this.friendlyPlayers.clear();
+        this.setTarget(null);
+    }
+
+    /** 是否为契约玩家或 /stop 标记的友方玩家（友方召唤物不得攻击或吸血） */
+    public boolean isBoundPlayer(Entity entity) {
+        return (this.alignedPlayerUUID != null && this.alignedPlayerUUID.equals(entity.getUUID()))
+            || this.friendlyPlayers.contains(entity.getUUID());
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        VampireAllegiance.saveAlignedPlayer(output, this.alignedPlayerUUID);
+        VampireAllegiance.saveFriendlyPlayers(output, this.friendlyPlayers);
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.alignedPlayerUUID = VampireAllegiance.readAlignedPlayer(input);
+        VampireAllegiance.readFriendlyPlayers(input, this.friendlyPlayers);
+    }
+
     /** 命中玩家/村民时吸血 0.25；受「抑制吸血」效果时停止 */
     @Override
     public boolean doHurtTarget(ServerLevel level, Entity target) {
+        if (this.isBoundPlayer(target)) return false;
         boolean dealt = super.doHurtTarget(level, target);
         if (dealt && (target instanceof Player || target instanceof Villager)) {
             if (!this.hasEffect(VampireEffects.SUPPRESS_LIFESTEAL.getHolder().orElseThrow())) {

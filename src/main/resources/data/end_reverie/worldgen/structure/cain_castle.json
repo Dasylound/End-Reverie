@@ -1,0 +1,7 @@
+{
+  "type": "end_reverie:cain_castle",
+  "biomes": ["end_reverie:cain_graveyard"],
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}
