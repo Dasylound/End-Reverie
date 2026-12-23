@@ -1,5 +1,7 @@
 package io.github.dasylound.end_reverie;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -41,6 +43,13 @@ public class MojunItem extends Item {
 
     public MojunItem(Properties properties) {
         super(properties);
+    }
+
+    /** 仅用默认字体 + 分色：墨(墨黑加粗) · 均(纯白加粗) */
+    @Override
+    public Component getName(ItemStack stack) {
+        return Component.literal("墨").withColor(0x1A1A22).withStyle(ChatFormatting.BOLD)
+            .append(Component.literal("均").withColor(0xFFFFFF).withStyle(ChatFormatting.BOLD));
     }
 
     public static void onLivingHurt(LivingHurtEvent event) {

@@ -859,6 +859,11 @@ public final class EndReverie {
         LivingEquipmentChangeEvent.BUS.addListener(MojunItem::onEquipmentChange);
         LivingDeathEvent.BUS.addListener(MojunItem::onDeath);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MojunItem::onPlayerTick);
+        // 墨均：长按攻击状态同步 + 服务端 15 格朝向锥伤害与减速
+        MojunNetwork.register();
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MojunCombat::onPlayerTick);
+        LivingHurtEvent.BUS.addListener(MojunCombat::onHurt);
+        LivingDeathEvent.BUS.addListener(MojunCombat::onDeath);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 客户端：模型层与渲染器
@@ -1006,6 +1011,11 @@ public final class EndReverie {
                 MojunClientAnimation::onRenderHand);
             net.minecraftforge.client.event.RenderArmEvent.BUS.addListener(
                 MojunClientAnimation::onRenderArm);
+            // 所有视角可见的浮空墨均（含其他玩家）
+            net.minecraftforge.client.event.RenderLivingEvent.Post.BUS.addListener(
+                MojunFloatingSwordRenderer::onRenderLiving);
+            // 开场「抚剑入墨」走 RenderHandEvent / RenderArmEvent 的 3D 路径，
+            // 剑水平横在身前、右手自剑尖抚到剑柄；不再使用 GUI 覆盖层。
         }
     }
 }
