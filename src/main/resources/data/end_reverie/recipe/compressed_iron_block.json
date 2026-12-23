@@ -1,0 +1,21 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "misc",
+  "pattern": [
+    ".....",
+    ".....",
+    "..I..",
+    ".....",
+    "....."
+  ],
+  "key": {
+    "I": "minecraft:iron_block"
+  },
+  "counts": {
+    "I": 64
+  },
+  "result": {
+    "id": "end_reverie:compressed_iron_block",
+    "count": 1
+  }
+}

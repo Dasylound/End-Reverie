@@ -27,5 +27,9 @@ public final class VampireEffects {
     public static final RegistryObject<MobEffect> BLOODTHIRST =
         MOB_EFFECTS.register("bloodthirst", BloodthirstEffect::new);
 
+    /** 墨缚：墨均命中施加，移动/攻击/挖掘统一降 50%，持续 5 秒。 */
+    public static final RegistryObject<MobEffect> INK_SLOW =
+        MOB_EFFECTS.register("ink_slow", InkSlowEffect::new);
+
     private VampireEffects() {}
 }

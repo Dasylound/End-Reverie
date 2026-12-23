@@ -93,6 +93,48 @@ public class ReverieTerminalMenu extends AbstractCraftingMenu {
             containerId, getStateId(), 0, result));
     }
 
+    /** 输出槽：按配方 counts 先多扣 (count-1)，再由原版 ResultSlot 扣最后 1 个并处理容器/成就。 */
+    @Override
+    protected Slot addResultSlot(Player player, int x, int y) {
+        return this.addSlot(new ResultSlot(player, this.craftSlots, this.resultSlots, 0, x, y) {
+            @Override
+            public void onTake(Player player, ItemStack stack) {
+                CraftingContainer grid = (CraftingContainer) this.container;
+                if (player.level() instanceof ServerLevel serverLevel) {
+                    CraftingInput input = grid.asCraftInput();
+                    Optional<RecipeHolder<ReverieTerminalRecipe>> found = serverLevel.getServer()
+                        .getRecipeManager().getRecipeFor(
+                            EndReverieTerminalRegisters.REVERIE_TERMINAL_RECIPE_TYPE.get(), input, serverLevel);
+                    if (found.isPresent()) {
+                        ReverieTerminalRecipe recipe = found.get().value();
+                        int minX = ReverieTerminalBlockEntity.GRID, maxX = -1;
+                        int minY = ReverieTerminalBlockEntity.GRID, maxY = -1;
+                        for (int i = 0; i < grid.getContainerSize(); i++) {
+                            if (!grid.getItem(i).isEmpty()) {
+                                int gx = i % ReverieTerminalBlockEntity.GRID;
+                                int gy = i / ReverieTerminalBlockEntity.GRID;
+                                minX = Math.min(minX, gx);
+                                maxX = Math.max(maxX, gx);
+                                minY = Math.min(minY, gy);
+                                maxY = Math.max(maxY, gy);
+                            }
+                        }
+                        if (maxX >= 0) {
+                            for (int i = 0; i < grid.getContainerSize(); i++) {
+                                if (grid.getItem(i).isEmpty()) continue;
+                                int gx = i % ReverieTerminalBlockEntity.GRID - minX;
+                                int gy = i / ReverieTerminalBlockEntity.GRID - minY;
+                                int extra = recipe.requiredCount(gx, gy) - 1;
+                                if (extra > 0) grid.removeItem(i, extra);
+                            }
+                        }
+                    }
+                }
+                super.onTake(player, stack);
+            }
+        });
+    }
+
     @Override
     public void slotsChanged(Container container) {
         if (!suppressRecheck) access.execute((level, pos) -> {

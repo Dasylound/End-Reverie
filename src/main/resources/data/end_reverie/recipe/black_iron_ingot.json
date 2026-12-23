@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": "end_reverie:compressed_iron_block",
+  "result": {
+    "id": "end_reverie:black_iron_ingot",
+    "count": 1
+  },
+  "experience": 1.0,
+  "cookingtime": 600
+}
