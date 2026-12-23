@@ -13,23 +13,25 @@ import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStruct
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntConsumer;
 
 /**
- * 把「该隐墓地」群系按确定性网格划分为连通片，保证每一片都恰好对应
+ * 把「该隐墓地」群系按确定性网格划分为连通片，保证每一连通片恰好对应
  * 一座该隐族城堡与至少一个狼人巢穴，且完全不依赖区块生成顺序或 SavedData。
  *
  * <p>做法：
  * <ol>
- *   <li>世界按 64 格 cell 采样地表群系，4 邻域连通的墓地 cell 组成一片（Component）。</li>
- *   <li>为避免大陆级连片墓地只生成一座城堡，再按 1024 格 shard（= 16 cell，
- *       与两个结构集的 512 格 region 对齐）分片；每个 shard 内的连通片独立计算。</li>
- *   <li>每片以「片内字典序最小的 cell」为规范 ID，映射到它所属 512 格 region 的
- *       random_spread 候选 chunk；只有该候选 chunk 负责生成本片的城堡与巢穴。
- *       由于 random_spread 每个 region 恰有一个候选，每片被且仅被处理一次。</li>
+ *   <li>世界按 64 格 cell 采样地表群系，4 邻域连通的墓地 cell 组成一片；
+ *       连通搜索窗口为 ±2048 格（总宽 4160 格），覆盖存档中常见的整片墓地。</li>
+ *   <li>每片以「片内字典序最小的 cell（锚点）」为规范 ID，映射到它所属
+ *       512 格 region 的 random_spread 候选 chunk；只有该候选 chunk 负责生成本片，
+ *       因此同一连通片无论从哪个候选出发，都会算出同一锚点、只放一座城堡。</li>
  * </ol>
  * 两处结构集 cain_castle / werewolf_den 必须使用相同的 placement。
  */
@@ -37,50 +39,42 @@ public final class CainGraveyardRegions {
 
     /** 群系采样网格边长（格） */
     public static final int CELL = 64;
-    /** 单个分片包含的 cell 数；1024 = 2 × 512，保证负责候选落在本分片内 */
-    public static final int SHARD_CELLS = 16;
-    public static final int SHARD_BLOCKS = CELL * SHARD_CELLS;
+    /** 连通搜索半径（cell）；±32 cell = ±2048 格，总宽 4160 格 */
+    public static final int WINDOW_RADIUS = 32;
+    /** 候选 chunk 周围扫描其负责锚点的半径（cell）；512 格 = 8 cell */
+    private static final int CANDIDATE_SCAN_RADIUS = 8;
+    private static final int WINDOW_DIAMETER = WINDOW_RADIUS * 2 + 1;
 
     private record CellKey(long seed, int cx, int cz) {}
 
     /** 群系采样缓存，避免同一 cell 在 /locate 与结构生成间被重复采样 */
     private static final Map<CellKey, Boolean> CELL_CACHE = new ConcurrentHashMap<>();
+    /** cell -> 所属连通片锚点（打包 int），仅缓存未触及窗口边界的完整结果 */
+    private static final Map<CellKey, Integer> ANCHOR_CACHE = new ConcurrentHashMap<>();
 
     private CainGraveyardRegions() {}
 
-    /** 一个连通的该隐墓地片（限于单个 shard 内） */
+    /** 一个连通的该隐墓地片 */
     public static final class Component {
-        private final int shardBaseCellX;
-        private final int shardBaseCellZ;
-        private final boolean[][] mask;
         public final int minCellX;
         public final int minCellZ;
         public final int cellCount;
+        private final Set<Integer> cells;
 
-        Component(int shardBaseCellX, int shardBaseCellZ, boolean[][] mask,
-                  int minCellX, int minCellZ, int cellCount) {
-            this.shardBaseCellX = shardBaseCellX;
-            this.shardBaseCellZ = shardBaseCellZ;
-            this.mask = mask;
+        Component(Set<Integer> cells, int minCellX, int minCellZ) {
+            this.cells = cells;
             this.minCellX = minCellX;
             this.minCellZ = minCellZ;
-            this.cellCount = cellCount;
+            this.cellCount = cells.size();
         }
 
         public boolean containsCell(int gcx, int gcz) {
-            int i = gcx - shardBaseCellX;
-            int j = gcz - shardBaseCellZ;
-            return i >= 0 && i < SHARD_CELLS && j >= 0 && j < SHARD_CELLS && mask[i][j];
+            return cells.contains(pack(gcx, gcz));
         }
 
-        /** 遍历片内所有 cell 中心 */
-        public void forEachCell(java.util.function.IntConsumer consumer) {
-            for (int i = 0; i < SHARD_CELLS; i++) {
-                for (int j = 0; j < SHARD_CELLS; j++) {
-                    if (mask[i][j]) {
-                        consumer.accept(pack(shardBaseCellX + i, shardBaseCellZ + j));
-                    }
-                }
+        public void forEachCell(IntConsumer consumer) {
+            for (int p : cells) {
+                consumer.accept(p);
             }
         }
 
@@ -94,8 +88,9 @@ public final class CainGraveyardRegions {
 
     /** 判断某个 64 格 cell 的中心地表是否属于该隐墓地群系 */
     public static boolean isGraveyardCell(Structure.GenerationContext context, int gcx, int gcz) {
-        if (CELL_CACHE.size() > 300_000) {
+        if (CELL_CACHE.size() > 400_000) {
             CELL_CACHE.clear();
+            ANCHOR_CACHE.clear();
         }
         return CELL_CACHE.computeIfAbsent(new CellKey(context.seed(), gcx, gcz), key -> {
             int x = gcx * CELL + CELL / 2;
@@ -110,27 +105,127 @@ public final class CainGraveyardRegions {
         });
     }
 
-    /** 计算本 cell 所属墓地片，经规范 ID 映射到对应候选 chunk */
-    public static Optional<Component> componentForCell(Structure.GenerationContext context, int gcx, int gcz) {
-        if (!isGraveyardCell(context, gcx, gcz)) return Optional.empty();
-        int shardX = Math.floorDiv(gcx, SHARD_CELLS);
-        int shardZ = Math.floorDiv(gcz, SHARD_CELLS);
-        return allComponentsInShard(context, shardX, shardZ).stream()
-            .filter(comp -> comp.containsCell(gcx, gcz))
-            .findFirst();
-    }
-
-    /** 返回由指定候选 chunk 负责的全部墓地片（该候选必须来自 cain_castle / werewolf_den 结构集） */
+    /** 返回由指定候选 chunk 负责的全部连通墓地片 */
     public static List<Component> componentsForCandidate(Structure.GenerationContext context, ChunkPos candidate) {
-        int shardX = Math.floorDiv(candidate.getMiddleBlockX(), SHARD_BLOCKS);
-        int shardZ = Math.floorDiv(candidate.getMiddleBlockZ(), SHARD_BLOCKS);
-        List<Component> result = new ArrayList<>();
-        for (Component comp : allComponentsInShard(context, shardX, shardZ)) {
-            if (responsibleCandidate(context, comp.minCellX, comp.minCellZ).equals(candidate)) {
-                result.add(comp);
+        int ccx = Math.floorDiv(candidate.getMiddleBlockX(), CELL);
+        int ccz = Math.floorDiv(candidate.getMiddleBlockZ(), CELL);
+        Set<Integer> anchors = new HashSet<>();
+        for (int dx = -CANDIDATE_SCAN_RADIUS; dx <= CANDIDATE_SCAN_RADIUS; dx++) {
+            for (int dz = -CANDIDATE_SCAN_RADIUS; dz <= CANDIDATE_SCAN_RADIUS; dz++) {
+                int gcx = ccx + dx;
+                int gcz = ccz + dz;
+                if (!isGraveyardCell(context, gcx, gcz)) continue;
+                int anchor = anchorForCell(context, gcx, gcz);
+                if (responsibleCandidate(context, Component.unpackX(anchor), Component.unpackZ(anchor))
+                    .equals(candidate)) {
+                    anchors.add(anchor);
+                }
             }
         }
+        List<Component> result = new ArrayList<>();
+        for (int anchor : anchors) {
+            result.add(componentForAnchor(context, Component.unpackX(anchor), Component.unpackZ(anchor)));
+        }
         return result;
+    }
+
+    /** 计算任意墓地 cell 所属连通片的规范锚点（最小 cell） */
+    public static int anchorForCell(Structure.GenerationContext context, int gcx, int gcz) {
+        CellKey key = new CellKey(context.seed(), gcx, gcz);
+        Integer cached = ANCHOR_CACHE.get(key);
+        if (cached != null) return cached;
+
+        boolean[][] window = new boolean[WINDOW_DIAMETER][WINDOW_DIAMETER];
+        boolean[][] visited = new boolean[WINDOW_DIAMETER][WINDOW_DIAMETER];
+        int[] cells = new int[WINDOW_DIAMETER * WINDOW_DIAMETER];
+        int count = 0;
+        for (int i = 0; i < WINDOW_DIAMETER; i++) {
+            for (int j = 0; j < WINDOW_DIAMETER; j++) {
+                window[i][j] = isGraveyardCell(context, gcx - WINDOW_RADIUS + i, gcz - WINDOW_RADIUS + j);
+            }
+        }
+        int startI = WINDOW_RADIUS, startJ = WINDOW_RADIUS;
+        if (!window[startI][startJ]) return pack(gcx, gcz);
+
+        int[] queueI = new int[cells.length];
+        int[] queueJ = new int[cells.length];
+        int head = 0, tail = 0;
+        queueI[tail] = startI; queueJ[tail] = startJ; tail++;
+        visited[startI][startJ] = true;
+        int minI = startI, minJ = startJ;
+        boolean touchedEdge = false;
+
+        while (head < tail) {
+            int ci = queueI[head], cj = queueJ[head]; head++;
+            cells[count++] = pack(gcx - WINDOW_RADIUS + ci, gcz - WINDOW_RADIUS + cj);
+            if (ci < minI || (ci == minI && cj < minJ)) { minI = ci; minJ = cj; }
+            if (ci == 0 || ci == WINDOW_DIAMETER - 1 || cj == 0 || cj == WINDOW_DIAMETER - 1) {
+                touchedEdge = true;
+            }
+            if (ci > 0 && window[ci - 1][cj] && !visited[ci - 1][cj]) {
+                visited[ci - 1][cj] = true; queueI[tail] = ci - 1; queueJ[tail] = cj; tail++;
+            }
+            if (ci + 1 < WINDOW_DIAMETER && window[ci + 1][cj] && !visited[ci + 1][cj]) {
+                visited[ci + 1][cj] = true; queueI[tail] = ci + 1; queueJ[tail] = cj; tail++;
+            }
+            if (cj > 0 && window[ci][cj - 1] && !visited[ci][cj - 1]) {
+                visited[ci][cj - 1] = true; queueI[tail] = ci; queueJ[tail] = cj - 1; tail++;
+            }
+            if (cj + 1 < WINDOW_DIAMETER && window[ci][cj + 1] && !visited[ci][cj + 1]) {
+                visited[ci][cj + 1] = true; queueI[tail] = ci; queueJ[tail] = cj + 1; tail++;
+            }
+        }
+
+        int anchor = pack(gcx - WINDOW_RADIUS + minI, gcz - WINDOW_RADIUS + minJ);
+        // 仅当连通片完全落在窗口内（未触及边缘）时缓存，避免截断结果污染
+        if (!touchedEdge) {
+            for (int k = 0; k < count; k++) {
+                ANCHOR_CACHE.put(new CellKey(context.seed(),
+                    Component.unpackX(cells[k]), Component.unpackZ(cells[k])), anchor);
+            }
+        }
+        return anchor;
+    }
+
+    /** 从规范锚点重建完整连通片 */
+    public static Component componentForAnchor(Structure.GenerationContext context, int anchorX, int anchorZ) {
+        boolean[][] window = new boolean[WINDOW_DIAMETER][WINDOW_DIAMETER];
+        boolean[][] visited = new boolean[WINDOW_DIAMETER][WINDOW_DIAMETER];
+        for (int i = 0; i < WINDOW_DIAMETER; i++) {
+            for (int j = 0; j < WINDOW_DIAMETER; j++) {
+                window[i][j] = isGraveyardCell(context, anchorX - WINDOW_RADIUS + i, anchorZ - WINDOW_RADIUS + j);
+            }
+        }
+        int startI = WINDOW_RADIUS, startJ = WINDOW_RADIUS;
+        Set<Integer> cells = new HashSet<>();
+        if (!window[startI][startJ]) {
+            cells.add(pack(anchorX, anchorZ));
+            return new Component(cells, anchorX, anchorZ);
+        }
+        int[] queueI = new int[WINDOW_DIAMETER * WINDOW_DIAMETER];
+        int[] queueJ = new int[WINDOW_DIAMETER * WINDOW_DIAMETER];
+        int head = 0, tail = 0;
+        queueI[tail] = startI; queueJ[tail] = startJ; tail++;
+        visited[startI][startJ] = true;
+        int minI = WINDOW_RADIUS, minJ = WINDOW_RADIUS;
+        while (head < tail) {
+            int ci = queueI[head], cj = queueJ[head]; head++;
+            cells.add(pack(anchorX - WINDOW_RADIUS + ci, anchorZ - WINDOW_RADIUS + cj));
+            if (ci < minI || (ci == minI && cj < minJ)) { minI = ci; minJ = cj; }
+            if (ci > 0 && window[ci - 1][cj] && !visited[ci - 1][cj]) {
+                visited[ci - 1][cj] = true; queueI[tail] = ci - 1; queueJ[tail] = cj; tail++;
+            }
+            if (ci + 1 < WINDOW_DIAMETER && window[ci + 1][cj] && !visited[ci + 1][cj]) {
+                visited[ci + 1][cj] = true; queueI[tail] = ci + 1; queueJ[tail] = cj; tail++;
+            }
+            if (cj > 0 && window[ci][cj - 1] && !visited[ci][cj - 1]) {
+                visited[ci][cj - 1] = true; queueI[tail] = ci; queueJ[tail] = cj - 1; tail++;
+            }
+            if (cj + 1 < WINDOW_DIAMETER && window[ci][cj + 1] && !visited[ci][cj + 1]) {
+                visited[ci][cj + 1] = true; queueI[tail] = ci; queueJ[tail] = cj + 1; tail++;
+            }
+        }
+        return new Component(cells, anchorX - WINDOW_RADIUS + minI, anchorZ - WINDOW_RADIUS + minJ);
     }
 
     /** 规范最小 cell 所属 512 格 region 的 random_spread 候选 chunk */
@@ -151,15 +246,6 @@ public final class CainGraveyardRegions {
         return new RandomSpreadStructurePlacement(32, 24, RandomSpreadType.LINEAR, 20261223);
     }
 
-    /** 取 cell 中心的地表高度 */
-    public static int cellSurfaceY(Structure.GenerationContext context, int gcx, int gcz) {
-        int x = gcx * CELL + CELL / 2;
-        int z = gcz * CELL + CELL / 2;
-        return context.chunkGenerator().getBaseHeight(
-            x, z, Heightmap.Types.WORLD_SURFACE_WG,
-            context.heightAccessor(), context.randomState());
-    }
-
     /** 取任意世界坐标的地表高度 */
     public static int surfaceY(Structure.GenerationContext context, int x, int z) {
         return context.chunkGenerator().getBaseHeight(
@@ -167,57 +253,13 @@ public final class CainGraveyardRegions {
             context.heightAccessor(), context.randomState());
     }
 
-    /** 取 cell 中心坐标 */
-    public static BlockPos cellCenter(int gcx, int gcz) {
-        return new BlockPos(gcx * CELL + CELL / 2, 0, gcz * CELL + CELL / 2);
-    }
-
-    /** 供外部判断某个世界坐标是否在某个墓地片的范围内 */
+    /** 取某个世界坐标所属的连通墓地片 */
     public static Optional<Component> componentAt(Structure.GenerationContext context, int x, int z) {
-        return componentForCell(context, Math.floorDiv(x, CELL), Math.floorDiv(z, CELL));
-    }
-
-    /** 诊断用：列出某分片内所有连通片（按最小 cell 排序） */
-    public static List<Component> allComponentsInShard(Structure.GenerationContext context, int shardX, int shardZ) {
-        int baseX = shardX * SHARD_CELLS;
-        int baseZ = shardZ * SHARD_CELLS;
-        List<Component> result = new ArrayList<>();
-        boolean[][] visited = new boolean[SHARD_CELLS][SHARD_CELLS];
-        int[] queueI = new int[SHARD_CELLS * SHARD_CELLS];
-        int[] queueJ = new int[SHARD_CELLS * SHARD_CELLS];
-        for (int i = 0; i < SHARD_CELLS; i++) {
-            for (int j = 0; j < SHARD_CELLS; j++) {
-                if (!isGraveyardCell(context, baseX + i, baseZ + j) || visited[i][j]) continue;
-                int head = 0, tail = 0;
-                queueI[tail] = i; queueJ[tail] = j; tail++;
-                visited[i][j] = true;
-                boolean[][] mask = new boolean[SHARD_CELLS][SHARD_CELLS];
-                int minI = i, minJ = j, count = 0;
-                while (head < tail) {
-                    int ci = queueI[head], cj = queueJ[head]; head++;
-                    mask[ci][cj] = true;
-                    count++;
-                    if (ci < minI || (ci == minI && cj < minJ)) { minI = ci; minJ = cj; }
-                    if (ci > 0 && isGraveyardCell(context, baseX + ci - 1, baseZ + cj) && !visited[ci - 1][cj]) {
-                        visited[ci - 1][cj] = true; queueI[tail] = ci - 1; queueJ[tail] = cj; tail++;
-                    }
-                    if (ci + 1 < SHARD_CELLS && isGraveyardCell(context, baseX + ci + 1, baseZ + cj) && !visited[ci + 1][cj]) {
-                        visited[ci + 1][cj] = true; queueI[tail] = ci + 1; queueJ[tail] = cj; tail++;
-                    }
-                    if (cj > 0 && isGraveyardCell(context, baseX + ci, baseZ + cj - 1) && !visited[ci][cj - 1]) {
-                        visited[ci][cj - 1] = true; queueI[tail] = ci; queueJ[tail] = cj - 1; tail++;
-                    }
-                    if (cj + 1 < SHARD_CELLS && isGraveyardCell(context, baseX + ci, baseZ + cj + 1) && !visited[ci][cj + 1]) {
-                        visited[ci][cj + 1] = true; queueI[tail] = ci; queueJ[tail] = cj + 1; tail++;
-                    }
-                }
-                result.add(new Component(baseX, baseZ, mask, baseX + minI, baseZ + minJ, count));
-            }
-        }
-        result.sort((a, b) -> {
-            int c = Integer.compare(a.minCellX, b.minCellX);
-            return c != 0 ? c : Integer.compare(a.minCellZ, b.minCellZ);
-        });
-        return result;
+        int gcx = Math.floorDiv(x, CELL);
+        int gcz = Math.floorDiv(z, CELL);
+        if (!isGraveyardCell(context, gcx, gcz)) return Optional.empty();
+        int anchor = anchorForCell(context, gcx, gcz);
+        return Optional.of(componentForAnchor(context,
+            Component.unpackX(anchor), Component.unpackZ(anchor)));
     }
 }
