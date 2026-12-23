@@ -10,7 +10,9 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.SwingAnimationType;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
@@ -21,10 +23,12 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.EitherHolder;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.item.component.TypedEntityData;
@@ -386,6 +390,35 @@ public final class EndReverie {
             ))
     );
 
+    /** 电系伤害类型（参数照抄原版 lightning_bolt，死亡播报走电系通用文案）。 */
+    public static final ResourceKey<DamageType> ELECTRIC_DAMAGE =
+        ResourceKey.create(Registries.DAMAGE_TYPE, id("electric"));
+
+    // 紫电绀澜：银矛的下界合金升级，攻速 2.23、耐久 1162、电系伤害
+    public static final ToolMaterial VIOLET_SURGE_MATERIAL = new ToolMaterial(
+        BlockTags.INCORRECT_FOR_STONE_TOOL, 320, 5.0F, 2.5F, 18, SILVER_TOOL_MATERIALS
+    );
+    public static final RegistryObject<Item> VIOLET_SURGE = ITEMS.register("violet_surge",
+        () -> new VioletSurgeItem(new Item.Properties().setId(ITEMS.key("violet_surge"))
+            .spear(
+                VIOLET_SURGE_MATERIAL,
+                1.0F / 2.23F,
+                0.95F, 0.6F, 2.5F, 8.0F, 6.75F, 5.1F, 11.25F, 4.6F
+            )
+            .durability(1162)
+            .component(DataComponents.DAMAGE_TYPE, new EitherHolder<>(ELECTRIC_DAMAGE))
+            .fireResistant()
+        )
+    );
+
+    // 钢铁意志：铁镐的下界合金升级（下界合金级挖掘、耐久 2031，攻速沿用铁镐）
+    public static final RegistryObject<Item> IRON_WILL = ITEMS.register("iron_will",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("iron_will"))
+            .pickaxe(ToolMaterial.NETHERITE, 0.0F, -2.8F)
+            .fireResistant()
+        )
+    );
+
     // ==================== 银盔甲四件套 ====================
     // humanoidArmor 会按 material.durability×部位系数算耐久，随后用 durability() 覆写为指定值
     public static final RegistryObject<Item> SILVER_HELMET = ITEMS.register("silver_helmet",
@@ -666,6 +699,44 @@ public final class EndReverie {
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("blood_spike")))
         );
 
+    /** 界限之光·执剑之柄：武器前体，右键地面倒立插地（半格高）。 */
+    public static final RegistryObject<Block> BOUNDARY_LIGHT_HILT_BLOCK = BLOCKS.register("boundary_light_hilt",
+        () -> new BoundaryLightHiltBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("boundary_light_hilt")))
+    );
+    public static final RegistryObject<BlockEntityType<BoundaryLightHiltBlockEntity>> BOUNDARY_LIGHT_HILT_BE =
+        BLOCK_ENTITY_TYPES.register("boundary_light_hilt",
+            () -> new BlockEntityType<>(BoundaryLightHiltBlockEntity::new, Set.of(BOUNDARY_LIGHT_HILT_BLOCK.get()))
+        );
+    public static final RegistryObject<Item> BOUNDARY_LIGHT_HILT = ITEMS.register("boundary_light_hilt",
+        () -> new BoundaryLightHiltItem(BOUNDARY_LIGHT_HILT_BLOCK.get(), new Item.Properties()
+            .setId(ITEMS.key("boundary_light_hilt"))
+            .stacksTo(1)
+            .fireResistant())
+    );
+
+    /** 界限之光：短刃剑，攻击 +10（总 11）、攻速中、耐久 753、近战距离短，右键蓄力发射横扫火焰。 */
+    public static final RegistryObject<Item> BOUNDARY_LIGHT = ITEMS.register("boundary_light",
+        () -> new BoundaryLightItem(new Item.Properties()
+            .setId(ITEMS.key("boundary_light"))
+            .fireResistant()
+            .component(DataComponents.SWING_ANIMATION, new SwingAnimation(SwingAnimationType.STAB, 6))
+            .sword(ToolMaterial.DIAMOND, 10.0F, -2.4F)
+            .durability(753)
+            .attributes(ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE,
+                    new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, 10.0, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ATTACK_SPEED,
+                    new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, -2.4, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ENTITY_INTERACTION_RANGE,
+                    new AttributeModifier(id("boundary_light_range"), -1.0, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .build())
+        )
+    );
+
     /** 取本模组的命名空间 ID。 */
     public static net.minecraft.resources.Identifier id(String path) {
         return net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, path);
@@ -680,27 +751,18 @@ public final class EndReverie {
                 output.accept(RICH_SOIL_ITEM.get());
                 output.accept(RAW_SILVER.get());
                 output.accept(SILVER_INGOT.get());
-                output.accept(SILVER_ORE_ITEM.get());
-                output.accept(DEEPSLATE_SILVER_ORE_ITEM.get());
                 output.accept(SILVER_BLOCK_ITEM.get());
                 output.accept(SILVER_GENERATOR_ITEM.get());
                 output.accept(REDSTONE_BLOCKER_ITEM.get());
                 output.accept(REVERIE_TERMINAL_ITEM.get());
                 output.accept(INFERNAL_CHEF_ITEM.get());
                 output.accept(MORTAR_ITEM.get());
-                // 三种宝石矿石方块（从神匠栏移入新末主栏）
-                output.accept(SAPPHIRE_ORE_ITEM.get());
-                output.accept(BLACK_TOURMALINE_ORE_ITEM.get());
-                output.accept(MOONSTONE_ORE_ITEM.get());
-                // 白石链：白石、白鞘、白石矿
+                // 白石链：白石、白鞘
                 output.accept(WHITE_STONE.get());
                 output.accept(WHITE_SCABBARD.get());
-                output.accept(WHITE_STONE_ORE_ITEM.get());
-                // 墨均链方块与矿物
+                // 墨均链方块
                 output.accept(COMPRESSED_IRON_BLOCK_ITEM.get());
                 output.accept(INK_STONE_ITEM.get());
-                output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
-                output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -711,6 +773,10 @@ public final class EndReverie {
                 output.accept(SWORD_OF_APOSTLES.get());
                 output.accept(PUNISHING_AXE.get());
                 output.accept(FRAIL_CRYSTAL_GRASP.get());
+                output.accept(BOUNDARY_LIGHT_HILT.get());
+                output.accept(BOUNDARY_LIGHT.get());
+                output.accept(VIOLET_SURGE.get());
+                output.accept(IRON_WILL.get());
                 // 宝石与矿石（新材料默认进神匠栏）
                 output.accept(SAPPHIRE.get());
                 output.accept(TOPAZ.get());
@@ -744,6 +810,21 @@ public final class EndReverie {
                 output.accept(SILVER_CHESTPLATE.get());
                 output.accept(SILVER_LEGGINGS.get());
                 output.accept(SILVER_BOOTS.get());
+            }).build());
+
+    // 新末自然：各种矿石与怪物蛋
+    public static final RegistryObject<CreativeModeTab> END_REVERIE_NATURE_TAB = CREATIVE_MODE_TABS.register("end_reverie_nature_tab", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.end_reverie.nature_tab"))
+            .icon(() -> SAPPHIRE_ORE_ITEM.get().getDefaultInstance())
+            .displayItems((parameters, output) -> {
+                output.accept(SILVER_ORE_ITEM.get());
+                output.accept(DEEPSLATE_SILVER_ORE_ITEM.get());
+                output.accept(SAPPHIRE_ORE_ITEM.get());
+                output.accept(BLACK_TOURMALINE_ORE_ITEM.get());
+                output.accept(MOONSTONE_ORE_ITEM.get());
+                output.accept(WHITE_STONE_ORE_ITEM.get());
+                output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
+                output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
             }).build());
 
     public EndReverie(FMLJavaModLoadingContext context) {
@@ -818,6 +899,8 @@ public final class EndReverie {
         net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed.BUS.addListener(ModEvents::onGemOreBreakSpeed);
         net.minecraftforge.event.entity.player.PlayerEvent.ItemSmeltedEvent.BUS.addListener(ModEvents::onGemSmelted);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(ModEvents::onCrystalEquipTick);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(VioletSurgeItem::onPullTick);
+        BlockEvent.BreakEvent.BUS.addListener(ModEvents::onIronWillStoneBreak);
 
         // 石晶：末影水晶爆炸炸掉花岗岩/闪长岩/安山岩/凝灰岩/玄武岩时小概率掉落
         net.minecraftforge.event.level.ExplosionEvent.Detonate.BUS.addListener(ModEvents::onEndCrystalExplosion);
@@ -859,6 +942,7 @@ public final class EndReverie {
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(LOWER_VAMPIRE.get(), LowerVampireRenderer::new);
         event.registerEntityRenderer(ADVANCED_VAMPIRE.get(), AdvancedVampireRenderer::new);
+        event.registerBlockEntityRenderer(BOUNDARY_LIGHT_HILT_BE.get(), BoundaryLightHiltRenderer::new);
         event.registerEntityRenderer(BLOODTHIRSTY_BAT.get(),
             net.minecraft.client.renderer.entity.BatRenderer::new);
         event.registerEntityRenderer(MAGIC_ORB_ENTITY.get(),

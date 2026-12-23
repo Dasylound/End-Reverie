@@ -55,8 +55,8 @@
 
 ## 四、创造栏与命名规范（可复用的约定）
 
-- 两个创造栏已建好：`end_reverie_tab`「新末」（图标重实木）、`end_reverie_forge_tab`「新末神匠」（图标使徒之剑）。
-- **约定：新材料默认放进「新末神匠」栏**，注册时同步加进 `displayItems`。
+- 三个创造栏已建好：`end_reverie_tab`「新末」（图标重实木）、`end_reverie_forge_tab`「新末神匠」（图标使徒之剑）、`end_reverie_nature_tab`「新末自然」（图标蓝宝石矿石，放各种矿石与刷怪蛋）。
+- **约定：新材料默认放进「新末神匠」栏，矿物与刷怪蛋放「新末自然」栏**，注册时同步加进 `displayItems`；分栏细则见 `开发辅助手册.md`。
 - 中文名、英文名要同时写进 `lang/zh_cn.json` 和 `lang/en_us.json`，否则显示成注册名。
 
 ---

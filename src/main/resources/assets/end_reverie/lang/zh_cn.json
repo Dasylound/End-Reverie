@@ -1,6 +1,7 @@
 {
   "itemGroup.end_reverie.tab": "新末",
   "itemGroup.end_reverie.forge_tab": "新末神匠",
+  "itemGroup.end_reverie.nature_tab": "新末自然",
   "block.end_reverie.dense_timber": "重实木",
   "item.end_reverie.dense_timber": "重实木",
   "block.end_reverie.rich_soil": "良田",
@@ -87,5 +88,13 @@
   "item.end_reverie.mojun_blade": "剑身",
   "item.end_reverie.yin_yang_jade": "阴阳玉",
   "item.end_reverie.mojun": "墨均",
-  "effect.end_reverie.ink_slow": "墨缚"
+  "effect.end_reverie.ink_slow": "墨缚",
+  "item.end_reverie.boundary_light_hilt": "界限之光·执剑之柄",
+  "item.end_reverie.boundary_light": "界限之光",
+  "block.end_reverie.boundary_light_hilt": "界限之光·执剑之柄",
+  "item.end_reverie.violet_surge": "紫电绀澜",
+  "item.end_reverie.iron_will": "钢铁意志",
+  "death.attack.end_reverie.electric": "%1$s 被电得灵魂出窍",
+  "death.attack.end_reverie.electric.player": "%1$s 被 %2$s 电得灵魂出窍",
+  "death.attack.end_reverie.electric.player.item": "%1$s 被 %2$s 用 %3$s 电得灵魂出窍"
 }

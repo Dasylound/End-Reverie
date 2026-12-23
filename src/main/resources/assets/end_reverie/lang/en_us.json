@@ -1,6 +1,7 @@
 {
   "itemGroup.end_reverie.tab": "End Reverie",
   "itemGroup.end_reverie.forge_tab": "End Reverie Forge",
+  "itemGroup.end_reverie.nature_tab": "End Reverie Nature",
   "block.end_reverie.dense_timber": "Dense Timber",
   "item.end_reverie.dense_timber": "Dense Timber",
   "block.end_reverie.rich_soil": "Rich Soil",
@@ -87,5 +88,13 @@
   "item.end_reverie.mojun_blade": "Mojun Blade",
   "item.end_reverie.yin_yang_jade": "Yin-Yang Jade",
   "item.end_reverie.mojun": "Mojun",
-  "effect.end_reverie.ink_slow": "Ink Bind"
+  "effect.end_reverie.ink_slow": "Ink Bind",
+  "item.end_reverie.boundary_light_hilt": "Boundary Light Hilt",
+  "item.end_reverie.boundary_light": "Boundary Light",
+  "block.end_reverie.boundary_light_hilt": "Boundary Light Hilt",
+  "item.end_reverie.violet_surge": "Violet Surge",
+  "item.end_reverie.iron_will": "Iron Will",
+  "death.attack.end_reverie.electric": "%1$s was electrocuted",
+  "death.attack.end_reverie.electric.player": "%1$s was electrocuted by %2$s",
+  "death.attack.end_reverie.electric.player.item": "%1$s was electrocuted by %2$s using %3$s"
 }

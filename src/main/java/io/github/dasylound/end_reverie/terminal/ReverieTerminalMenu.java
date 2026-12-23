@@ -13,7 +13,9 @@ import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -71,7 +73,19 @@ public class ReverieTerminalMenu extends AbstractCraftingMenu {
         }
     }
 
-    /** 重新计算输出槽（照抄原版 CraftingMenu.slotChangedCraftingGrid，换成自定义配方类型）。 */
+    /** 查配方：终端专用配方优先，其次原版工作台配方（终端是上位，2×2/3×3 都能做）。 */
+    private Optional<RecipeHolder<? extends CraftingRecipe>> findRecipe(CraftingInput input, ServerLevel level) {
+        RecipeManager manager = level.getServer().getRecipeManager();
+        Optional<RecipeHolder<ReverieTerminalRecipe>> terminal = manager.getRecipeFor(
+            EndReverieTerminalRegisters.REVERIE_TERMINAL_RECIPE_TYPE.get(), input, level);
+        if (terminal.isPresent()) {
+            return Optional.of((RecipeHolder<? extends CraftingRecipe>) terminal.get());
+        }
+        return manager.getRecipeFor(RecipeType.CRAFTING, input, level)
+            .map(holder -> (RecipeHolder<? extends CraftingRecipe>) holder);
+    }
+
+    /** 重新计算输出槽（照抄原版 CraftingMenu.slotChangedCraftingGrid，支持终端 + 原版工作台配方）。 */
     private void slotChangedCraftingGrid() {
         if (!(player instanceof ServerPlayer serverPlayer)) return;
         Level level = player.level();
@@ -79,11 +93,10 @@ public class ReverieTerminalMenu extends AbstractCraftingMenu {
 
         ItemStack result = ItemStack.EMPTY;
         CraftingInput input = craftSlots.asCraftInput();
-        Optional<RecipeHolder<ReverieTerminalRecipe>> found = serverLevel.getServer().getRecipeManager()
-            .getRecipeFor(EndReverieTerminalRegisters.REVERIE_TERMINAL_RECIPE_TYPE.get(), input, serverLevel);
+        Optional<RecipeHolder<? extends CraftingRecipe>> found = findRecipe(input, serverLevel);
 
         if (found.isPresent()) {
-            RecipeHolder<ReverieTerminalRecipe> holder = found.get();
+            RecipeHolder<? extends CraftingRecipe> holder = found.get();
             if (resultSlots.setRecipeUsed(serverPlayer, holder)) {
                 result = holder.value().assemble(input, serverLevel.registryAccess());
             }

@@ -1,0 +1,19 @@
+{
+  "textures": {
+    "particle": "end_reverie:block/boundary_light_hilt"
+  },
+  "elements": [
+    {
+      "from": [4, 0, 4],
+      "to": [12, 8, 12],
+      "faces": {
+        "down": {"texture": "#particle"},
+        "up": {"texture": "#particle"},
+        "north": {"texture": "#particle"},
+        "south": {"texture": "#particle"},
+        "east": {"texture": "#particle"},
+        "west": {"texture": "#particle"}
+      }
+    }
+  ]
+}
