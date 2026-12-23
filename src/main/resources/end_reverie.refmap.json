@@ -23,6 +23,12 @@
     "SilverGlintBufferMixin": {
       "method:glint": "glint",
       "method:glintTranslucent": "glintTranslucent"
+    },
+    "OverworldBiomeBuilderMixin": {
+      "method:addBiomes": "addBiomes"
+    },
+    "SurfaceRuleMixin": {
+      "method:surfaceRule": "surfaceRule"
     }
   }
 }

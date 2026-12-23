@@ -4,6 +4,8 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -31,6 +33,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.EitherHolder;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -43,12 +46,17 @@ import net.minecraft.util.valueproviders.ConstantInt;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DropExperienceBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.UntintedParticleLeavesBlock;
+import net.minecraft.world.level.block.grower.TreeGrower;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+import net.minecraftforge.event.CommandEvent;
 import net.minecraftforge.event.GrindstoneEvent;
 import net.minecraftforge.event.LootTableLoadEvent;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
@@ -343,6 +351,86 @@ public final class EndReverie {
             new Item.Properties().setId(ITEMS.key("silver_powder")).stacksTo(16))
     );
 
+    // 该隐墓土：灰黑色土壤，用原版草方块贴图把绿色改灰黑、去掉会被群系染绿的 tint。
+    // 该隐墓地群系地表顶层专用；硬度/声音照搬草方块，但不像草方块那样蔓延。
+    public static final RegistryObject<Block> CAIN_SOIL = BLOCKS.register("cain_soil",
+        () -> new Block(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("cain_soil"))
+            .mapColor(MapColor.COLOR_GRAY)
+            .strength(0.6F)
+            .sound(SoundType.GRAVEL)
+        )
+    );
+    public static final RegistryObject<Item> CAIN_SOIL_ITEM = ITEMS.register("cain_soil",
+        () -> new BlockItem(CAIN_SOIL.get(), new Item.Properties().setId(ITEMS.key("cain_soil")))
+    );
+
+    // ==================== 该隐木特殊树种 ====================
+    // 该隐原木：桌面 model 该隐木.bbmodel 的 64×64 贴图（4 侧深红树皮 + 顶底年轮），
+    // 照搬原版原木可旋转柱体，作为融合树（樱花式弯曲分叉主干 + 金合欢式平顶伞冠）的树干。
+    public static final RegistryObject<Block> CAIN_LOG = BLOCKS.register("cain_log",
+        () -> new RotatedPillarBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("cain_log"))
+            .mapColor(MapColor.COLOR_RED)
+            .strength(2.0F)
+            .sound(SoundType.WOOD)
+        )
+    );
+    public static final RegistryObject<Item> CAIN_LOG_ITEM = ITEMS.register("cain_log",
+        () -> new BlockItem(CAIN_LOG.get(), new Item.Properties().setId(ITEMS.key("cain_log")))
+    );
+
+    // 该隐木板：橡木板纹理改暗红与米白逐条相间，1 原木合成 4 木板，可作为建筑材料使用
+    public static final RegistryObject<Block> CAIN_PLANKS = BLOCKS.register("cain_planks",
+        () -> new Block(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("cain_planks"))
+            .mapColor(MapColor.COLOR_RED)
+            .strength(2.0F, 3.0F)
+            .sound(SoundType.WOOD)
+        )
+    );
+    public static final RegistryObject<Item> CAIN_PLANKS_ITEM = ITEMS.register("cain_planks",
+        () -> new BlockItem(CAIN_PLANKS.get(), new Item.Properties().setId(ITEMS.key("cain_planks")))
+    );
+
+    // 该隐树叶：原版深色橡木树叶改暗红与灰相间；Untinted 不随群系染色，保留自绘配色，
+    // 掉落暗红落叶粒子。可剪切、可自然衰减（LeavesBlock 机制）。
+    public static final RegistryObject<Block> CAIN_LEAVES = BLOCKS.register("cain_leaves",
+        () -> new UntintedParticleLeavesBlock(0.05F,
+            ColorParticleOption.create(ParticleTypes.TINTED_LEAVES, 0x8A2A28),
+            BlockBehaviour.Properties.of()
+                .setId(BLOCKS.key("cain_leaves"))
+                .mapColor(MapColor.COLOR_RED)
+                .strength(0.2F)
+                .sound(SoundType.GRASS)
+                .noOcclusion()
+                .randomTicks()
+        )
+    );
+    public static final RegistryObject<Item> CAIN_LEAVES_ITEM = ITEMS.register("cain_leaves",
+        () -> new BlockItem(CAIN_LEAVES.get(), new Item.Properties().setId(ITEMS.key("cain_leaves")))
+    );
+
+    // 该隐树苗：指向 cain_tree 配置特征（融合樱花主干 + 金合欢树冠）
+    public static final TreeGrower CAIN_TREE_GROWER = new TreeGrower(
+        "cain", Optional.empty(),
+        Optional.of(ResourceKey.create(Registries.CONFIGURED_FEATURE, id("cain_tree"))),
+        Optional.empty()
+    );
+    public static final RegistryObject<Block> CAIN_SAPLING = BLOCKS.register("cain_sapling",
+        () -> new SaplingBlock(CAIN_TREE_GROWER, BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("cain_sapling"))
+            .mapColor(MapColor.COLOR_RED)
+            .noCollision()
+            .strength(0.0F)
+            .sound(SoundType.GRASS)
+            .randomTicks()
+        )
+    );
+    public static final RegistryObject<Item> CAIN_SAPLING_ITEM = ITEMS.register("cain_sapling",
+        () -> new BlockItem(CAIN_SAPLING.get(), new Item.Properties().setId(ITEMS.key("cain_sapling")))
+    );
+
     // 研钵：工具定位。主手持银丝右键，消耗 1 银丝掉落 3 银粉（参考堆肥桶）。
     // 合成：上排居中 1 木棍，中排两端 + 下排整排紫水晶（原版工作台）。
     public static final RegistryObject<Block> MORTAR = BLOCKS.register("mortar",
@@ -445,6 +533,48 @@ public final class EndReverie {
     );
     public static final RegistryObject<Item> RAW_SILVER = ITEMS.register("raw_silver",
         () -> new Item(new Item.Properties().setId(ITEMS.key("raw_silver")))
+    );
+
+    // 银十字架：与高级吸血鬼缔结契约的信物（手持右键交易）。
+    // 配方为合成表十字摆 5 银锭；Tool 数据组件标记为工具，银锭耐久 160 / 附魔 18 / 可银锭修复。
+    // 模型仍在制作中，当前用 16×16 占位十字贴图，后续直接替换 textures/item/silver_cross.png 即可。
+    public static final RegistryObject<Item> SILVER_CROSS = ITEMS.register("silver_cross",
+        () -> new Item(new Item.Properties()
+            .setId(ITEMS.key("silver_cross"))
+            .component(DataComponents.TOOL, new Tool(List.of(), 1.0F, 0, true))
+            .durability(160)
+            .enchantable(18)
+            .repairable(SILVER_TOOL_MATERIALS))
+    );
+
+    // 吸血鬼掉落物：吸血鬼之心（下级/高级通用）、该隐族石板（仅高级吸血鬼 20%）、血封眼眸（仅高级吸血鬼 5%）
+    public static final RegistryObject<Item> VAMPIRE_HEART = ITEMS.register("vampire_heart",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("vampire_heart")))
+    );
+    public static final RegistryObject<Item> CAIN_TABLET = ITEMS.register("cain_tablet",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("cain_tablet")))
+    );
+    public static final RegistryObject<Item> BLOOD_SEALED_EYES = ITEMS.register("blood_sealed_eyes",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("blood_sealed_eyes")))
+    );
+
+    // 狼人掉落物：都蓝眼眸 10%、野性指爪 50%、狼人皮毛 100%
+    public static final RegistryObject<Item> AZURE_EYES = ITEMS.register("azure_eyes",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("azure_eyes")))
+    );
+    public static final RegistryObject<Item> WILD_CLAWS = ITEMS.register("wild_claws",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("wild_claws")))
+    );
+    public static final RegistryObject<Item> WEREWOLF_FUR = ITEMS.register("werewolf_fur",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("werewolf_fur")))
+    );
+
+    // 石像鬼掉落物：石像鬼之核 20%、石像鬼之角 80%
+    public static final RegistryObject<Item> GARGOYLE_CORE = ITEMS.register("gargoyle_core",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("gargoyle_core")))
+    );
+    public static final RegistryObject<Item> GARGOYLE_HORN = ITEMS.register("gargoyle_horn",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("gargoyle_horn")))
     );
 
     // 银矿石：照搬金矿（硬度3.0/3.0、石头声、需铁级工具、0经验），掉落由 loot table 控制
@@ -737,6 +867,47 @@ public final class EndReverie {
         )
     );
 
+    // ==================== 石像鬼（独立建模，幻翼式飞行，白天石化）====================
+    public static final RegistryObject<EntityType<GargoyleEntity>> GARGOYLE =
+        ENTITY_TYPES.register("gargoyle",
+            () -> EntityType.Builder.<GargoyleEntity>of(GargoyleEntity::new, MobCategory.MONSTER)
+                .sized(1.8F, 3.0F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("gargoyle")))
+        );
+    public static final RegistryObject<Item> GARGOYLE_SPAWN_EGG = ITEMS.register("gargoyle_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("gargoyle_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(GARGOYLE.get(), new CompoundTag())))
+    );
+
+    // ==================== 狼人（4~6 只成群，双攻击方式）====================
+    public static final RegistryObject<EntityType<WerewolfEntity>> WEREWOLF =
+        ENTITY_TYPES.register("werewolf",
+            () -> EntityType.Builder.<WerewolfEntity>of(WerewolfEntity::new, MobCategory.MONSTER)
+                .sized(0.7F, 2.0F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("werewolf")))
+        );
+    public static final RegistryObject<Item> WEREWOLF_SPAWN_EGG = ITEMS.register("werewolf_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("werewolf_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(WEREWOLF.get(), new CompoundTag())))
+    );
+
+    /** 石化石像鬼方块：仅保留注册以兼容早期存档残留方块，新生成的石像鬼白天不再放置（脚底直接贴地） */
+    public static final RegistryObject<Block> PETRIFIED_GARGOYLE = BLOCKS.register("petrified_gargoyle",
+        () -> new PetrifiedGargoyleBlock(BlockBehaviour.Properties.of()
+            .strength(2.0F)
+            .sound(SoundType.STONE)
+            .mapColor(MapColor.STONE)
+            .setId(BLOCKS.key("petrified_gargoyle")))
+    );
+    public static final RegistryObject<BlockEntityType<PetrifiedGargoyleBlockEntity>> PETRIFIED_GARGOYLE_BE =
+        BLOCK_ENTITY_TYPES.register("petrified_gargoyle",
+            () -> new BlockEntityType<>(PetrifiedGargoyleBlockEntity::new, Set.of(PETRIFIED_GARGOYLE.get()))
+        );
+
     /** 取本模组的命名空间 ID。 */
     public static net.minecraft.resources.Identifier id(String path) {
         return net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, path);
@@ -749,6 +920,11 @@ public final class EndReverie {
             .displayItems((parameters, output) -> {
                 output.accept(DENSE_TIMBER_ITEM.get());
                 output.accept(RICH_SOIL_ITEM.get());
+                output.accept(CAIN_SOIL_ITEM.get());
+                output.accept(CAIN_LOG_ITEM.get());
+                output.accept(CAIN_PLANKS_ITEM.get());
+                output.accept(CAIN_LEAVES_ITEM.get());
+                output.accept(CAIN_SAPLING_ITEM.get());
                 output.accept(RAW_SILVER.get());
                 output.accept(SILVER_INGOT.get());
                 output.accept(SILVER_BLOCK_ITEM.get());
@@ -763,6 +939,10 @@ public final class EndReverie {
                 // 墨均链方块
                 output.accept(COMPRESSED_IRON_BLOCK_ITEM.get());
                 output.accept(INK_STONE_ITEM.get());
+                output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
+                output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
+                output.accept(GARGOYLE_SPAWN_EGG.get());
+                output.accept(WEREWOLF_SPAWN_EGG.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -806,6 +986,15 @@ public final class EndReverie {
                 output.accept(SILVER_SHOVEL.get());
                 output.accept(SILVER_HOE.get());
                 output.accept(SILVER_SPEAR.get());
+                output.accept(SILVER_CROSS.get());
+                output.accept(VAMPIRE_HEART.get());
+                output.accept(CAIN_TABLET.get());
+                output.accept(BLOOD_SEALED_EYES.get());
+                output.accept(AZURE_EYES.get());
+                output.accept(WILD_CLAWS.get());
+                output.accept(WEREWOLF_FUR.get());
+                output.accept(GARGOYLE_CORE.get());
+                output.accept(GARGOYLE_HORN.get());
                 output.accept(SILVER_HELMET.get());
                 output.accept(SILVER_CHESTPLATE.get());
                 output.accept(SILVER_LEGGINGS.get());
@@ -829,6 +1018,18 @@ public final class EndReverie {
 
     public EndReverie(FMLJavaModLoadingContext context) {
         var modBusGroup = context.getModBusGroup();
+
+        // 该隐族城堡 / 狼人巢穴：自定义结构类型与模板 Piece 类型（必须在注册表冻结前通过 RegisterEvent 注册）
+        net.minecraftforge.registries.RegisterEvent.getBus(modBusGroup).addListener(event -> {
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_TYPE,
+                id("cain_castle"), () -> CainCastleStructure.TYPE);
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_PIECE,
+                id("cain_castle_piece"), () -> CainCastlePiece.TYPE);
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_TYPE,
+                id("werewolf_den"), () -> WerewolfDenStructure.TYPE);
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_PIECE,
+                id("werewolf_den_piece"), () -> WerewolfDenPiece.TYPE);
+        });
 
         // Register the commonSetup method for modloading
         FMLCommonSetupEvent.getBus(modBusGroup).addListener(this::commonSetup);
@@ -854,6 +1055,9 @@ public final class EndReverie {
         SpawnPlacementRegisterEvent.BUS.addListener(EndReverie::onSpawnPlacement);
         LivingDamageEvent.BUS.addListener(VampireEvents::onLivingDamage);
         LivingHurtEvent.BUS.addListener(VampireEvents::onLivingHurt);
+        LivingHurtEvent.BUS.addListener(VampireTradeEvents::onLivingHurt);
+        LivingHurtEvent.BUS.addListener(VampireTradeEvents::onPlayerHurt);
+        LivingDeathEvent.BUS.addListener(VampireTradeEvents::onPlayerDeath);
         // 墨均：连击增伤提速、命中墨缚、切换武器/死亡/超时清零
         LivingHurtEvent.BUS.addListener(MojunItem::onLivingHurt);
         LivingEquipmentChangeEvent.BUS.addListener(MojunItem::onEquipmentChange);
@@ -866,6 +1070,10 @@ public final class EndReverie {
         LivingDeathEvent.BUS.addListener(MojunCombat::onDeath);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
+        // 银十字架与高级吸血鬼交易 / 友方输血与治疗
+        PlayerInteractEvent.EntityInteract.BUS.addListener(VampireTradeEvents::onEntityInteract);
+        // 聊天栏 /stop @ <高级吸血鬼名> <玩家名>：标记友方单位
+        CommandEvent.BUS.addListener((java.util.function.Predicate<CommandEvent>) VampireStopCommand::onCommand);
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
@@ -893,6 +1101,12 @@ public final class EndReverie {
         // 罚斫斧：击杀猪灵/凋零骷髅时 10% 掉头颅
         LivingDropsEvent.BUS.addListener(ModEvents::onPunishingAxeHeadDrop);
 
+        // 吸血鬼掉落：吸血鬼之心（下级/高级通用）、该隐族石板（高级 20%）、血封眼眸（高级 5%）
+        LivingDropsEvent.BUS.addListener(VampireDropEvents::onVampireDrops);
+
+        // 狼人 / 石像鬼掉落：各项独立判定，可同时掉落多种
+        LivingDropsEvent.BUS.addListener(WerewolfGargoyleDropEvents::onMonsterDrops);
+
         // 宝石：挖砂岩掉托帕石（5%）
         BlockEvent.BreakEvent.BUS.addListener(ModEvents::onBreakSandstone);
 
@@ -906,6 +1120,9 @@ public final class EndReverie {
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(ModEvents::onCrystalEquipTick);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(VioletSurgeItem::onPullTick);
         BlockEvent.BreakEvent.BUS.addListener(ModEvents::onIronWillStoneBreak);
+        net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(LowerVampirePopulation::onServerTick);
+        net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(LowerVampirePopulation::onFinalizeSpawn);
+        net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(WerewolfPopulation::onFinalizeSpawn);
 
         // 石晶：末影水晶爆炸炸掉花岗岩/闪长岩/安山岩/凝灰岩/玄武岩时小概率掉落
         net.minecraftforge.event.level.ExplosionEvent.Detonate.BUS.addListener(ModEvents::onEndCrystalExplosion);
@@ -914,11 +1131,13 @@ public final class EndReverie {
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
 
-    /** 注册吸血鬼系与召唤物属性 */
+    /** 注册吸血鬼系、召唤物、石像鬼与狼人属性 */
     private static void onEntityAttributes(EntityAttributeCreationEvent event) {
         event.put(LOWER_VAMPIRE.get(), LowerVampireEntity.createAttributes().build());
         event.put(ADVANCED_VAMPIRE.get(), AdvancedVampireEntity.createAttributes().build());
         event.put(BLOODTHIRSTY_BAT.get(), BloodthirstyBatEntity.createAttributes().build());
+        event.put(GARGOYLE.get(), GargoyleEntity.createAttributes().build());
+        event.put(WEREWOLF.get(), WerewolfEntity.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -933,6 +1152,16 @@ public final class EndReverie {
             (type, level, reason, pos, random) ->
                 net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
             SpawnPlacementRegisterEvent.Operation.REPLACE);
+        event.register(GARGOYLE.get(), SpawnPlacementTypes.ON_GROUND,
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            (type, level, reason, pos, random) ->
+                net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
+            SpawnPlacementRegisterEvent.Operation.REPLACE);
+        event.register(WEREWOLF.get(), SpawnPlacementTypes.ON_GROUND,
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            (type, level, reason, pos, random) ->
+                net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
+            SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 
     /** 注册模型层（客户端） */
@@ -941,6 +1170,8 @@ public final class EndReverie {
         event.registerLayerDefinition(AdvancedVampireRenderer.LAYER_LOCATION, AdvancedVampireRenderer::createBodyLayer);
         event.registerLayerDefinition(VampireAccessoriesModel.CAPE_LAYER, VampireAccessoriesModel.Cape::createLayer);
         event.registerLayerDefinition(VampireAccessoriesModel.STAFF_LAYER, VampireAccessoriesModel.Staff::createLayer);
+        event.registerLayerDefinition(GargoyleModel.LAYER_LOCATION, GargoyleModel::createBodyLayer);
+        event.registerLayerDefinition(WerewolfModel.LAYER_LOCATION, WerewolfModel::createBodyLayer);
     }
 
     /** 注册实体渲染器（客户端） */
@@ -953,6 +1184,9 @@ public final class EndReverie {
         event.registerEntityRenderer(MAGIC_ORB_ENTITY.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         event.registerEntityRenderer(BLOOD_SPIKE.get(), BloodSpikeRenderer::new);
+        event.registerEntityRenderer(GARGOYLE.get(), GargoyleRenderer::new);
+        event.registerEntityRenderer(WEREWOLF.get(), WerewolfRenderer::new);
+        // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {

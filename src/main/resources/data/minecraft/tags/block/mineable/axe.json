@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
-    "end_reverie:dense_timber"
+    "end_reverie:dense_timber",
+    "end_reverie:cain_log",
+    "end_reverie:cain_planks",
+    "end_reverie:cain_leaves",
+    "end_reverie:cain_sapling"
   ]
 }
