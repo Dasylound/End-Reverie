@@ -49,6 +49,8 @@ public final class CainGraveyardRegions {
     private static final int DEN_MIN_CASTLE_GAP = 288;
     private static final int DEN_IDEAL_CASTLE_GAP = 384;
     private static final int WINDOW_DIAMETER = WINDOW_RADIUS * 2 + 1;
+    /** 候选周边群系/归属采样偏移（格） */
+    private static final int[] CANDIDATE_SAMPLE = {-128, -64, 0, 64, 128};
 
     private record CellKey(long seed, int cx, int cz) {}
 
@@ -179,8 +181,8 @@ public final class CainGraveyardRegions {
         int baseCZ = Math.floorDiv(anchorZ >> 4, spacing) * spacing;
         ChunkPos best = null;
         double bestScore = -Double.MAX_VALUE;
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
                 ChunkPos c = placement.getPotentialStructureChunk(
                     context.seed(), baseCX + dx * spacing, baseCZ + dz * spacing);
                 if (c.equals(castle)) continue;
@@ -190,17 +192,25 @@ public final class CainGraveyardRegions {
                 if (fromCastle < DEN_MIN_CASTLE_GAP) continue;
                 double fromAnchor = Math.hypot(
                     c.getMiddleBlockX() - anchorX, c.getMiddleBlockZ() - anchorZ);
-                if (fromAnchor > 640) continue;
-                // 候选附近必须仍在本片墓地内，才能找到合法半坡洞口
+                if (fromAnchor > 768) continue;
+                // 排除已被任意墓地片选作城堡 start 的候选，避免相邻片共用同一候选导致巢穴贴回城堡
+                boolean isCastleStart = false;
                 boolean inComp = false;
-                for (int sx = -64; sx <= 64 && !inComp; sx += 64) {
-                    for (int sz = -64; sz <= 64 && !inComp; sz += 64) {
-                        inComp = comp.containsCell(
-                            Math.floorDiv(c.getMiddleBlockX() + sx, CELL),
-                            Math.floorDiv(c.getMiddleBlockZ() + sz, CELL));
+                for (int sx : CANDIDATE_SAMPLE) {
+                    for (int sz : CANDIDATE_SAMPLE) {
+                        int gcx = Math.floorDiv(c.getMiddleBlockX() + sx, CELL);
+                        int gcz = Math.floorDiv(c.getMiddleBlockZ() + sz, CELL);
+                        if (!isGraveyardCell(context, gcx, gcz)) continue;
+                        if (comp.containsCell(gcx, gcz)) inComp = true;
+                        int anchor = anchorForCell(context, gcx, gcz);
+                        if (responsibleCandidate(context,
+                            Component.unpackX(anchor), Component.unpackZ(anchor)).equals(c)) {
+                            isCastleStart = true;
+                        }
                     }
                 }
-                if (!inComp) continue;
+                // 候选附近必须仍在本片墓地内，且不能被任何墓地片用作城堡 start
+                if (!inComp || isCastleStart) continue;
                 double score = -Math.abs(fromCastle - DEN_IDEAL_CASTLE_GAP) - fromAnchor * 0.15;
                 if (score > bestScore) {
                     bestScore = score;
