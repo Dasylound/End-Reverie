@@ -828,6 +828,27 @@ public final class EndReverie {
                 TypedEntityData.of(WEREWOLF.get(), new CompoundTag())))
     );
 
+    // ==================== 海怪图洛美罗·德拉希·霍路波东（5 倍放大建模、3000 格间隔）====================
+    public static final RegistryObject<EntityType<TulomeroEntity>> TULOMERO =
+        ENTITY_TYPES.register("tulomero",
+            () -> EntityType.Builder.<TulomeroEntity>of(TulomeroEntity::new, MobCategory.MONSTER)
+                .sized(8.0F, 11.0F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("tulomero")))
+        );
+    public static final RegistryObject<Item> TULOMERO_SPAWN_EGG = ITEMS.register("tulomero_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("tulomero_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(TULOMERO.get(), new CompoundTag())))
+    );
+    /** 图洛美罗喷出的有毒墨汁弹（参考龙息） */
+    public static final RegistryObject<EntityType<TulomeroInkEntity>> TULOMERO_INK =
+        ENTITY_TYPES.register("tulomero_ink",
+            () -> EntityType.Builder.<TulomeroInkEntity>of(TulomeroInkEntity::new, MobCategory.MISC)
+                .sized(1.2F, 1.2F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("tulomero_ink")))
+        );
+
     /** 石化石像鬼方块：仅保留注册以兼容早期存档残留方块，新生成的石像鬼白天不再放置（脚底直接贴地） */
     public static final RegistryObject<Block> PETRIFIED_GARGOYLE = BLOCKS.register("petrified_gargoyle",
         () -> new PetrifiedGargoyleBlock(BlockBehaviour.Properties.of()
@@ -883,6 +904,7 @@ public final class EndReverie {
                 output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
                 output.accept(GARGOYLE_SPAWN_EGG.get());
                 output.accept(WEREWOLF_SPAWN_EGG.get());
+                output.accept(TULOMERO_SPAWN_EGG.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -1038,6 +1060,9 @@ public final class EndReverie {
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(CainCastleEntities::ensureCastleVampires);
         net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(LowerVampirePopulation::onFinalizeSpawn);
         net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(WerewolfPopulation::onFinalizeSpawn);
+        net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(TulomeroPopulation::onFinalizeSpawn);
+        // 图洛美罗墨汁云：持续堆积墨鱼墨汁粒子并遮蔽视线
+        net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(TulomeroInkClouds::onServerTick);
 
         // 石晶：末影水晶爆炸炸掉花岗岩/闪长岩/安山岩/凝灰岩/玄武岩时小概率掉落
         net.minecraftforge.event.level.ExplosionEvent.Detonate.BUS.addListener(ModEvents::onEndCrystalExplosion);
@@ -1053,6 +1078,7 @@ public final class EndReverie {
         event.put(BLOODTHIRSTY_BAT.get(), BloodthirstyBatEntity.createAttributes().build());
         event.put(GARGOYLE.get(), GargoyleEntity.createAttributes().build());
         event.put(WEREWOLF.get(), WerewolfEntity.createAttributes().build());
+        event.put(TULOMERO.get(), TulomeroEntity.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -1077,6 +1103,11 @@ public final class EndReverie {
             (type, level, reason, pos, random) ->
                 net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
             SpawnPlacementRegisterEvent.Operation.REPLACE);
+        // 图洛美罗：仅海中（深水 ≥12 格、贴海床），且与任意同类间隔 ≥3000 格
+        event.register(TULOMERO.get(), SpawnPlacementTypes.IN_WATER,
+            net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR,
+            TulomeroEntity::checkTulomeroSpawnRules,
+            SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 
     /** 注册模型层（客户端） */
@@ -1087,6 +1118,7 @@ public final class EndReverie {
         event.registerLayerDefinition(VampireAccessoriesModel.STAFF_LAYER, VampireAccessoriesModel.Staff::createLayer);
         event.registerLayerDefinition(GargoyleModel.LAYER_LOCATION, GargoyleModel::createBodyLayer);
         event.registerLayerDefinition(WerewolfModel.LAYER_LOCATION, WerewolfModel::createBodyLayer);
+        event.registerLayerDefinition(TulomeroModel.LAYER_LOCATION, TulomeroModel::createBodyLayer);
     }
 
     /** 注册实体渲染器（客户端） */
@@ -1100,6 +1132,9 @@ public final class EndReverie {
         event.registerEntityRenderer(BLOOD_SPIKE.get(), BloodSpikeRenderer::new);
         event.registerEntityRenderer(GARGOYLE.get(), GargoyleRenderer::new);
         event.registerEntityRenderer(WEREWOLF.get(), WerewolfRenderer::new);
+        event.registerEntityRenderer(TULOMERO.get(), TulomeroRenderer::new);
+        event.registerEntityRenderer(TULOMERO_INK.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 2.2F, true));
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 

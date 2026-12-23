@@ -124,5 +124,7 @@
   "item.end_reverie.mojun_blade": "剑身",
   "item.end_reverie.yin_yang_jade": "阴阳玉",
   "item.end_reverie.mojun": "墨均",
-  "effect.end_reverie.ink_slow": "墨缚"
+  "effect.end_reverie.ink_slow": "墨缚",
+  "entity.end_reverie.tulomero": "海怪图洛美罗",
+  "item.end_reverie.tulomero_spawn_egg": "海怪图洛美罗刷怪蛋"
 }

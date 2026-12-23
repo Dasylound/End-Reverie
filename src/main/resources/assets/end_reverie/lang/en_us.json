@@ -124,5 +124,7 @@
   "item.end_reverie.mojun_blade": "Mojun Blade",
   "item.end_reverie.yin_yang_jade": "Yin-Yang Jade",
   "item.end_reverie.mojun": "Mojun",
-  "effect.end_reverie.ink_slow": "Ink Bind"
+  "effect.end_reverie.ink_slow": "Ink Bind",
+  "entity.end_reverie.tulomero": "Tulomero the Sea Monster",
+  "item.end_reverie.tulomero_spawn_egg": "Tulomero Spawn Egg"
 }
