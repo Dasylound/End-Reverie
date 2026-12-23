@@ -45,8 +45,8 @@ public final class CainGraveyardRegions {
     private static final int CANDIDATE_SCAN_RADIUS = 4;
     /** 巢穴候选反查锚点的半径（cell）；候选须贴近所属端点（≤192 格），±6 cell 足以覆盖 */
     private static final int DEN_CANDIDATE_SCAN_RADIUS = 6;
-    /** 巢穴候选与城堡候选之间的最小距离（格）：城堡 300 格内绝不生成巢穴 */
-    private static final int DEN_MIN_CASTLE_GAP = 300;
+    /** 巢穴候选与城堡候选之间的最小距离（格）：城堡 100 格内绝不生成巢穴 */
+    private static final int DEN_MIN_CASTLE_GAP = 100;
     /** 巢穴候选距所属端点的最大偏移（格），保证巢穴紧贴墓地边缘 */
     private static final int DEN_MAX_CORNER_OFFSET = 192;
     private static final int WINDOW_DIAMETER = WINDOW_RADIUS * 2 + 1;
@@ -151,7 +151,7 @@ public final class CainGraveyardRegions {
 
     /**
      * 返回由指定候选 chunk 负责的狼人巢穴生成目标（每片该隐墓地最边缘的四端各一个）。
-     * 巢穴使用与城堡不同的候选 start，强制距城堡 ≥300 格，
+     * 巢穴使用与城堡不同的候选 start，强制距城堡 ≥100 格，
      * 且该候选不能被任何墓地片用作城堡 start。
      */
     public static List<DenTarget> denTargetsForCandidate(Structure.GenerationContext context, ChunkPos candidate) {
@@ -215,7 +215,7 @@ public final class CainGraveyardRegions {
         return out;
     }
 
-    /** 为某个端点挑选最贴近它的合法巢穴候选；距城堡 <300 格或已作城堡 start 的候选一律排除 */
+    /** 为某个端点挑选最贴近它的合法巢穴候选；距城堡 <100 格或已作城堡 start 的候选一律排除 */
     public static ChunkPos denCandidateForCorner(
         Structure.GenerationContext context, Component comp, BlockPos corner, ChunkPos castle
     ) {

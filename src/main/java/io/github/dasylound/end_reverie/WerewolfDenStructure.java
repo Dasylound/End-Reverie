@@ -17,7 +17,7 @@ import java.util.Optional;
 
 /**
  * 「狼人巢穴」自定义结构：放在该隐墓地连通片最边缘的四端，每端一个，
- * 与同片城堡中心距 ≥300 格（300 格内绝不生成），洞口朝 -Z（坡下），
+ * 与同片城堡中心距 ≥100 格（100 格内绝不生成，且两建筑占地净空 ≥64 格），洞口朝 -Z（坡下），
  * 后部埋入山体；模板自带 4 只狼人（一组一个洞穴）。
  *
  * 与 cain_castle 共用 structure_set placement，但每端使用独立候选 start，
@@ -38,10 +38,10 @@ public class WerewolfDenStructure extends Structure {
     /** 巢穴中心距负责候选 chunk 中心的最大偏移（格），保证 20×15 模板全在 ±8 区块内 */
     private static final int MAX_OFFSET_FROM_START = 96;
 
-    /** 巢穴占地与城堡占地之间至少留出的水平空隙 */
-    private static final int CASTLE_EDGE_BUFFER = 128;
-    /** 巢穴距同片城堡中心的最小/最大距离：城堡 300 格内绝不生成 */
-    private static final int MIN_CASTLE_DIST = 300;
+    /** 巢穴占地与城堡占地之间至少留出的水平空隙（约 4 区块，保证视觉上不贴墙） */
+    private static final int CASTLE_EDGE_BUFFER = 64;
+    /** 巢穴距同片城堡中心的最小/最大距离：城堡 100 格内绝不生成 */
+    private static final int MIN_CASTLE_DIST = 100;
     private static final int MAX_CASTLE_DIST = 1600;
 
     public static final MapCodec<WerewolfDenStructure> CODEC = Structure.simpleCodec(WerewolfDenStructure::new);
@@ -101,7 +101,7 @@ public class WerewolfDenStructure extends Structure {
         int centerX = start.getMiddleBlockX();
         int centerZ = start.getMiddleBlockZ();
 
-        // 300 格中心距 / 128 格净空是硬约束；只放宽坡度，绝不向城堡靠近
+        // 100 格中心距 / 64 格净空是硬约束；只放宽坡度，绝不向城堡靠近
         for (int pass = 0; pass < 2; pass++) {
             int minSlope = pass == 0 ? MIN_SLOPE : 0;
             int maxSlope = pass == 0 ? MAX_SLOPE : 14;
