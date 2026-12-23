@@ -17,10 +17,11 @@ import java.util.Optional;
 
 /**
  * 「狼人巢穴」自定义结构：由 {@link CainGraveyardRegions} 保证每一连通墓地片
- * 至少有一个巢穴，位置落在同片城堡之外 112~300 格的半坡上，洞口朝 -Z（坡下），
- * 后部埋入山体；模板自带 4 只狼人（一组一个洞穴）。
+ * 至少有一个巢穴，位置落在同片城堡之外（中心距 ≥112 格、占地净空 ≥40 格）的半坡上，
+ * 洞口朝 -Z（坡下），后部埋入山体；模板自带 4 只狼人（一组一个洞穴）。
  *
- * 与 cain_castle 使用完全相同的 structure_set placement，因此两处结构逐片成对生成。
+ * 与 cain_castle 共用 structure_set placement，但每片使用互不相同、相隔 ≥160 格的
+ * 独立候选 start，既避免巢穴贴着城堡，也保证两者都完整落在各自的 ±8 区块传播范围内。
  */
 public class WerewolfDenStructure extends Structure {
 
@@ -41,7 +42,7 @@ public class WerewolfDenStructure extends Structure {
     private static final int CASTLE_EDGE_BUFFER = 40;
     /** 巢穴距同片城堡中心的搜索区间 */
     private static final int MIN_CASTLE_DIST = 112;
-    private static final int MAX_CASTLE_DIST = 300;
+    private static final int MAX_CASTLE_DIST = 420;
 
     public static final MapCodec<WerewolfDenStructure> CODEC = Structure.simpleCodec(WerewolfDenStructure::new);
     public static final StructureType<WerewolfDenStructure> TYPE = () -> CODEC;
@@ -52,14 +53,30 @@ public class WerewolfDenStructure extends Structure {
 
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
-        List<Component> components = CainGraveyardRegions.componentsForCandidate(context, context.chunkPos());
+        List<Component> components = CainGraveyardRegions.componentsForDenCandidate(context, context.chunkPos());
         if (components.isEmpty()) return Optional.empty();
 
         List<BlockPos> origins = new ArrayList<>();
         for (Component comp : components) {
-            Optional<BlockPos> castle = CainCastleStructure.findSummit(context, comp, context.chunkPos());
+            // 城堡位置必须由负责城堡的候选计算，与城堡结构实际选址完全一致
+            ChunkPos castleStart = CainGraveyardRegions.responsibleCandidate(
+                context, comp.minCellX, comp.minCellZ);
+            Optional<BlockPos> castle = CainCastleStructure.findSummit(context, comp, castleStart);
             if (castle.isEmpty()) continue;
-            findDen(context, comp, castle.get(), context.chunkPos()).ifPresent(origins::add);
+            Optional<BlockPos> den = findDen(context, comp, castle.get(), context.chunkPos());
+            // 同一候选负责多个相邻片时，避免两个巢穴占地互相重叠
+            if (den.isPresent()) {
+                BlockPos p = den.get();
+                boolean overlap = false;
+                for (BlockPos prev : origins) {
+                    if (Math.abs(prev.getX() - p.getX()) < SIZE_X + 16
+                        && Math.abs(prev.getZ() - p.getZ()) < SIZE_Z + 16) {
+                        overlap = true;
+                        break;
+                    }
+                }
+                if (!overlap) origins.add(p);
+            }
         }
         if (origins.isEmpty()) return Optional.empty();
 
@@ -83,12 +100,10 @@ public class WerewolfDenStructure extends Structure {
         int centerX = start.getMiddleBlockX();
         int centerZ = start.getMiddleBlockZ();
 
-        // 逐级放宽：先理想半坡与 112 格距离，再放宽坡度、距离与边缘缓冲，保证小片墓地也至少有一个巢穴
-        for (int pass = 0; pass < 4; pass++) {
-            int minDist = pass <= 1 ? MIN_CASTLE_DIST : (pass == 2 ? 80 : 48);
-            int minEdge = pass <= 1 ? CASTLE_EDGE_BUFFER : (pass == 2 ? 20 : 0);
-            int minSlope = pass <= 1 ? MIN_SLOPE : 0;
-            int maxSlope = pass == 0 ? MAX_SLOPE : (pass == 1 ? 10 : 12);
+        // 仅放宽坡度（保证总能找到半坡洞口），中心距与城堡净空是硬约束，绝不放宽
+        for (int pass = 0; pass < 2; pass++) {
+            int minSlope = pass == 0 ? MIN_SLOPE : 0;
+            int maxSlope = pass == 0 ? MAX_SLOPE : 14;
             int bestScore = Integer.MIN_VALUE;
             int bestX = 0, bestZ = 0, bestFrontY = 0;
             boolean found = false;
@@ -101,8 +116,8 @@ public class WerewolfDenStructure extends Structure {
                         Math.floorDiv(cz, CainGraveyardRegions.CELL))) continue;
 
                     double dist = Math.hypot(cx - castle.getX(), cz - castle.getZ());
-                    if (dist < minDist || dist > MAX_CASTLE_DIST) continue;
-                    if (tooCloseToCastle(castle, cx, cz, minDist, minEdge)) continue;
+                    if (dist < MIN_CASTLE_DIST || dist > MAX_CASTLE_DIST) continue;
+                    if (tooCloseToCastle(castle, cx, cz, MIN_CASTLE_DIST, CASTLE_EDGE_BUFFER)) continue;
 
                     int frontZ = cz - SIZE_Z / 2;
                     int backZ = cz + SIZE_Z / 2;
@@ -111,13 +126,11 @@ public class WerewolfDenStructure extends Structure {
                     if (frontY < MIN_SURFACE_Y || backY >= context.heightAccessor().getMaxY() - SIZE_Y - 2) continue;
 
                     int slope = backY - frontY;
-                    if (pass < 3 && (slope < minSlope || slope > maxSlope)) continue;
+                    if (slope < minSlope || slope > maxSlope) continue;
                     if (!isGraveyard(context, cx, frontY, frontZ)
                         || !isGraveyard(context, cx, backY, backZ)) continue;
 
-                    int score = pass >= 2
-                        ? -Math.abs(slope - IDEAL_SLOPE) * 4 + (int) (dist / 16)
-                        : 40 - Math.abs(slope - IDEAL_SLOPE) * 3 + frontY / 8;
+                    int score = 40 - Math.abs(slope - IDEAL_SLOPE) * 3 + frontY / 8 + (int) (dist / 32);
                     if (score > bestScore) {
                         bestScore = score;
                         bestX = cx;
@@ -152,7 +165,8 @@ public class WerewolfDenStructure extends Structure {
             level.getSeed(), new ChunkPos(x >> 4, z >> 4), level,
             biome -> biome.is(CainGraveyard.BIOME_KEY));
         return CainGraveyardRegions.componentAt(ctx, x, z)
-            .flatMap(comp -> CainCastleStructure.findSummit(ctx, comp))
+            .flatMap(comp -> CainCastleStructure.findSummit(ctx, comp,
+                CainGraveyardRegions.responsibleCandidate(ctx, comp.minCellX, comp.minCellZ)))
             .map(summit -> tooCloseToCastle(summit, x, z, MIN_CASTLE_DIST, CASTLE_EDGE_BUFFER))
             .orElse(false);
     }

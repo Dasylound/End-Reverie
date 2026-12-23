@@ -43,6 +43,11 @@ public final class CainGraveyardRegions {
     public static final int WINDOW_RADIUS = 32;
     /** 候选 chunk 周围扫描其负责锚点的半径（cell）；候选间距 128 格 = 2 cell，取 ±4 cell 覆盖全部可能锚点 */
     private static final int CANDIDATE_SCAN_RADIUS = 4;
+    /** 巢穴候选反查锚点的半径（cell）；巢穴候选可与城堡候选相隔约 2~3 个 spacing */
+    private static final int DEN_CANDIDATE_SCAN_RADIUS = 7;
+    /** 巢穴候选与城堡候选之间的最小/理想距离（格），保证两结构占地之间留有足够空隙 */
+    private static final int DEN_MIN_CASTLE_GAP = 160;
+    private static final int DEN_IDEAL_CASTLE_GAP = 192;
     private static final int WINDOW_DIAMETER = WINDOW_RADIUS * 2 + 1;
 
     private record CellKey(long seed, int cx, int cz) {}
@@ -51,6 +56,8 @@ public final class CainGraveyardRegions {
     private static final Map<CellKey, Boolean> CELL_CACHE = new ConcurrentHashMap<>();
     /** cell -> 所属连通片锚点（打包 int），仅缓存未触及窗口边界的完整结果 */
     private static final Map<CellKey, Integer> ANCHOR_CACHE = new ConcurrentHashMap<>();
+    /** 锚点 -> 连通片组件缓存，避免巢穴反查时重复 BFS */
+    private static final Map<CellKey, Component> ANCHOR_COMPONENT_CACHE = new ConcurrentHashMap<>();
 
     private CainGraveyardRegions() {}
 
@@ -91,6 +98,7 @@ public final class CainGraveyardRegions {
         if (CELL_CACHE.size() > 400_000) {
             CELL_CACHE.clear();
             ANCHOR_CACHE.clear();
+            ANCHOR_COMPONENT_CACHE.clear();
         }
         return CELL_CACHE.computeIfAbsent(new CellKey(context.seed(), gcx, gcz), key -> {
             int x = gcx * CELL + CELL / 2;
@@ -127,6 +135,86 @@ public final class CainGraveyardRegions {
             result.add(componentForAnchor(context, Component.unpackX(anchor), Component.unpackZ(anchor)));
         }
         return result;
+    }
+
+    /**
+     * 返回由指定候选 chunk 负责的狼人巢穴所属墓地片。
+     * 与 {@link #componentsForCandidate} 的关键区别：巢穴使用与城堡不同的候选 start，
+     * 从而让两座建筑各自落在自己的 ±8 区块传播范围内，且能真正拉开距离。
+     */
+    public static List<Component> componentsForDenCandidate(Structure.GenerationContext context, ChunkPos candidate) {
+        int ccx = Math.floorDiv(candidate.getMiddleBlockX(), CELL);
+        int ccz = Math.floorDiv(candidate.getMiddleBlockZ(), CELL);
+        Set<Integer> anchors = new HashSet<>();
+        for (int dx = -DEN_CANDIDATE_SCAN_RADIUS; dx <= DEN_CANDIDATE_SCAN_RADIUS; dx++) {
+            for (int dz = -DEN_CANDIDATE_SCAN_RADIUS; dz <= DEN_CANDIDATE_SCAN_RADIUS; dz++) {
+                int gcx = ccx + dx;
+                int gcz = ccz + dz;
+                if (!isGraveyardCell(context, gcx, gcz)) continue;
+                int anchor = anchorForCell(context, gcx, gcz);
+                Component comp = cachedComponentForAnchor(context,
+                    Component.unpackX(anchor), Component.unpackZ(anchor));
+                ChunkPos castle = responsibleCandidate(context, comp.minCellX, comp.minCellZ);
+                ChunkPos den = denCandidate(context, comp, castle);
+                if (den != null && den.equals(candidate)) {
+                    anchors.add(pack(comp.minCellX, comp.minCellZ));
+                }
+            }
+        }
+        List<Component> result = new ArrayList<>();
+        for (int anchor : anchors) {
+            result.add(cachedComponentForAnchor(context,
+                Component.unpackX(anchor), Component.unpackZ(anchor)));
+        }
+        return result;
+    }
+
+    /** 为指定墓地片确定性挑选一个区别于城堡候选的巢穴候选 start；找不到则返回 null */
+    public static ChunkPos denCandidate(Structure.GenerationContext context, Component comp, ChunkPos castle) {
+        RandomSpreadStructurePlacement placement = placement(context.registryAccess());
+        int spacing = placement.spacing();
+        int anchorX = comp.minCellX * CELL + CELL / 2;
+        int anchorZ = comp.minCellZ * CELL + CELL / 2;
+        int baseCX = Math.floorDiv(anchorX >> 4, spacing) * spacing;
+        int baseCZ = Math.floorDiv(anchorZ >> 4, spacing) * spacing;
+        ChunkPos best = null;
+        double bestScore = -Double.MAX_VALUE;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                ChunkPos c = placement.getPotentialStructureChunk(
+                    context.seed(), baseCX + dx * spacing, baseCZ + dz * spacing);
+                if (c.equals(castle)) continue;
+                double fromCastle = Math.hypot(
+                    c.getMiddleBlockX() - castle.getMiddleBlockX(),
+                    c.getMiddleBlockZ() - castle.getMiddleBlockZ());
+                if (fromCastle < DEN_MIN_CASTLE_GAP) continue;
+                double fromAnchor = Math.hypot(
+                    c.getMiddleBlockX() - anchorX, c.getMiddleBlockZ() - anchorZ);
+                if (fromAnchor > 384) continue;
+                // 候选附近必须仍在本片墓地内，才能找到合法半坡洞口
+                boolean inComp = false;
+                for (int sx = -64; sx <= 64 && !inComp; sx += 64) {
+                    for (int sz = -64; sz <= 64 && !inComp; sz += 64) {
+                        inComp = comp.containsCell(
+                            Math.floorDiv(c.getMiddleBlockX() + sx, CELL),
+                            Math.floorDiv(c.getMiddleBlockZ() + sz, CELL));
+                    }
+                }
+                if (!inComp) continue;
+                double score = -Math.abs(fromCastle - DEN_IDEAL_CASTLE_GAP) - fromAnchor * 0.25;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = c;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static Component cachedComponentForAnchor(Structure.GenerationContext context, int ax, int az) {
+        if (ANCHOR_COMPONENT_CACHE.size() > 20_000) ANCHOR_COMPONENT_CACHE.clear();
+        return ANCHOR_COMPONENT_CACHE.computeIfAbsent(
+            new CellKey(context.seed(), ax, az), k -> componentForAnchor(context, ax, az));
     }
 
     /** 计算任意墓地 cell 所属连通片的规范锚点（最小 cell） */
