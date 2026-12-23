@@ -16,7 +16,7 @@ displayName="End Reverie"
 #displayURL="https://example.com/" #optional
 #logoFile="end_reverie.png" #optional
 #credits="" #optional
-authors="Dasylound, Kscienfer" #optional
+authors="Dasylound, Kscienfer, Alivins, hyryan12" #optional
 #displayTest="MATCH_VERSION" #optional, default=MATCH_VERSION when not clientSideOnly, else IGNORE_ALL_VERSION
 
 description='''End Reverie - a Minecraft mod made by friends.'''
