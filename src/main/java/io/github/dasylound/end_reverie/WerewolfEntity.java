@@ -26,7 +26,8 @@ import net.minecraft.world.phys.AABB;
 /**
  * 狼人：成群出没的狂暴人形怪物。
  * 数值：60 血 / 8 爪击伤害 / 0.37 移速 / 0.7 攻速 / 追踪 32 / 护甲 2 / 击退抗性 1.0。
- * 仅自然刷新在「该隐墓地」群系（end_reverie:cain_graveyard），每次 4~6 只成群出现（见 add_werewolf_spawn.json）。
+ * 仅自然刷新在「该隐墓地」群系（end_reverie:cain_graveyard），每次 4~6 只成群出现（见 add_werewolf_spawn.json），
+ * 且远离该隐族城堡（≥112 格）、同组个体间距 ≥10 格、组间中心 ≥56 格（见 WerewolfPopulation）。
  * 目标：吸血鬼（下级/高级）拥有最高仇恨，追踪范围内出现吸血鬼时优先锁定；
  * 否则攻击范围内所有非狼人生物（包括玩家、怪物、村民与动物），同类互不攻击。
  * 两种近战攻击：
