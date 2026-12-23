@@ -176,6 +176,36 @@ public final class VampireTradeEvents {
         }
     }
 
+    /** 契约者受到生物伤害：其所有契约高级吸血鬼及友方召唤物立刻反击伤害者 */
+    public static void onPlayerHurt(LivingHurtEvent event) {
+        if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()) return;
+        Entity attacker = event.getSource().getEntity();
+        if (!(attacker instanceof LivingEntity enemy) || enemy == player || !enemy.isAlive()) return;
+
+        MinecraftServer server = player.level().getServer();
+        if (server == null) return;
+        for (ServerLevel level : server.getAllLevels()) {
+            for (AdvancedVampireEntity ally : level.getEntitiesOfClass(
+                AdvancedVampireEntity.class, VampireAllegiance.WORLD_BOX)) {
+                if (ally.isBoundTo(player) && !ally.isBoundPlayer(enemy)) {
+                    ally.markEnemy(enemy);
+                }
+            }
+            for (LowerVampireEntity minion : level.getEntitiesOfClass(
+                LowerVampireEntity.class, VampireAllegiance.WORLD_BOX)) {
+                if (minion.isBoundPlayer(player) && !minion.isBoundPlayer(enemy)) {
+                    minion.setTarget(enemy);
+                }
+            }
+            for (BloodthirstyBatEntity bat : level.getEntitiesOfClass(
+                BloodthirstyBatEntity.class, VampireAllegiance.WORLD_BOX)) {
+                if (bat.isBoundPlayer(player) && !bat.isBoundPlayer(enemy)) {
+                    bat.setTarget(enemy);
+                }
+            }
+        }
+    }
+
     /** 契约者死亡：其契约的所有高级吸血鬼回归野生，友方召唤物一并解绑；复活后需重新交易 */
     public static void onPlayerDeath(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()) return;

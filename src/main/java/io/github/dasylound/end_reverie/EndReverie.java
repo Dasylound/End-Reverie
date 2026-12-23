@@ -874,6 +874,7 @@ public final class EndReverie {
         LivingDamageEvent.BUS.addListener(VampireEvents::onLivingDamage);
         LivingHurtEvent.BUS.addListener(VampireEvents::onLivingHurt);
         LivingHurtEvent.BUS.addListener(VampireTradeEvents::onLivingHurt);
+        LivingHurtEvent.BUS.addListener(VampireTradeEvents::onPlayerHurt);
         LivingDeathEvent.BUS.addListener(VampireTradeEvents::onPlayerDeath);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);

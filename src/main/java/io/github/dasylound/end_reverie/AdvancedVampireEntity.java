@@ -1,5 +1,6 @@
 package io.github.dasylound.end_reverie;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -28,8 +29,10 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -74,6 +77,9 @@ public class AdvancedVampireEntity extends PathfinderMob {
     private static final float PASSIVE_DRAIN_HP = 1.0F;
     private static final float ACTIVE_DRAIN_HP = 2.0F;    // 右键银十字架主动输血 2 点
     private static final float MIN_PLAYER_HEALTH = 2.0F;  // 吸血不把契约玩家吸死（保底 1 颗心）
+    private static final double FOLLOW_START_DIST_SQ = 16.0D;   // 4 格内不再挤向契约者
+    private static final double TELEPORT_DIST_SQ = 1024.0D;     // 超过 32 格（或跨维度）刷新到契约者附近
+    private static final double FOLLOW_SPEED = 1.5D;            // 跟随移动速度倍率
     private static final DustParticleOptions DRAIN_PARTICLE = new DustParticleOptions(0xB01A2A, 1.0F);
 
     private final int[] cooldowns = new int[5];
@@ -117,7 +123,8 @@ public class AdvancedVampireEntity extends PathfinderMob {
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new AdvancedVampireAttackGoal());
-        this.goalSelector.addGoal(2, new RandomStrollGoal(this, 0.8D));
+        this.goalSelector.addGoal(2, new FollowBoundPlayerGoal());
+        this.goalSelector.addGoal(3, new RandomStrollGoal(this, 0.8D));
         // 友方契约：追击契约玩家所攻击的敌人
         this.targetSelector.addGoal(0, new AlliedMarkTargetGoal());
         // 敌对目标：仅在未缔结契约时生效；最高仇恨狼人优先于其他目标
@@ -205,6 +212,50 @@ public class AdvancedVampireEntity extends PathfinderMob {
         }
     }
 
+    /** 契约跟随：以高于闲逛的优先级紧跟契约玩家，追击敌人时自动让位 */
+    private class FollowBoundPlayerGoal extends Goal {
+        private int repathDelay = 0;
+
+        FollowBoundPlayerGoal() {
+            this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
+        }
+
+        @Override
+        public boolean canUse() {
+            if (!isAllied()) return false;
+            Player owner = AdvancedVampireEntity.this.getBoundPlayer();
+            return owner != null && owner.isAlive()
+                && owner.level() == AdvancedVampireEntity.this.level()
+                && AdvancedVampireEntity.this.distanceToSqr(owner) > FOLLOW_START_DIST_SQ;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return this.canUse();
+        }
+
+        @Override
+        public void start() {
+            this.repathDelay = 0;
+        }
+
+        @Override
+        public void stop() {
+            AdvancedVampireEntity.this.getNavigation().stop();
+        }
+
+        @Override
+        public void tick() {
+            Player owner = AdvancedVampireEntity.this.getBoundPlayer();
+            if (owner == null) return;
+            AdvancedVampireEntity.this.getLookControl().setLookAt(owner, 30.0F, 30.0F);
+            if (--this.repathDelay <= 0) {
+                AdvancedVampireEntity.this.getNavigation().moveTo(owner, FOLLOW_SPEED);
+                this.repathDelay = 10;
+            }
+        }
+    }
+
     /** 是否已通过银十字架与某玩家缔结契约 */
     public boolean isAllied() {
         return this.boundPlayerUUID != null;
@@ -287,11 +338,12 @@ public class AdvancedVampireEntity extends PathfinderMob {
         }
     }
 
-    /** 契约玩家攻击了某敌人：标记该敌人并记 30 秒，友方吸血鬼随即追击 */
+    /** 契约玩家攻击了某敌人（或契约者受到该敌人伤害）：立刻标记并追击，记忆 30 秒 */
     public void markEnemy(LivingEntity enemy) {
         if (!this.isAllied() || enemy == null || !enemy.isAlive() || this.isBoundPlayer(enemy)) return;
         this.markedEnemy = enemy;
         this.markTimer = MARK_DURATION;
+        this.setTarget(enemy);
     }
 
     /** 是否正在蓄力魔法球（渲染器据此显示抬手与粒子） */
@@ -415,6 +467,14 @@ public class AdvancedVampireEntity extends PathfinderMob {
                 this.unbindPlayer();
             }
         }
+        // 契约者距离过远（或进入其他维度）时，把契约吸血鬼刷新到契约者附近
+        if (!this.level().isClientSide() && this.isAllied()) {
+            Player owner = this.getBoundPlayer();
+            if (owner != null && owner.isAlive()
+                && (owner.level() != this.level() || this.distanceToSqr(owner) > TELEPORT_DIST_SQ)) {
+                this.teleportNearOwner(owner);
+            }
+        }
         if (!this.level().isClientSide() && this.isAllied()
             && this.drainCooldown <= 0 && this.getHealth() < this.getMaxHealth() * 0.5F) {
             Player owner = this.getBoundPlayer();
@@ -455,6 +515,49 @@ public class AdvancedVampireEntity extends PathfinderMob {
             this.getX() + rightX * 0.45D + forwardX * 0.40D,
             this.getY() + 1.15D,
             this.getZ() + rightZ * 0.45D + forwardZ * 0.40D);
+    }
+
+    /** 把契约吸血鬼刷新到契约者附近的安全落脚点（支持跨维度） */
+    private void teleportNearOwner(Player owner) {
+        if (!(owner.level() instanceof ServerLevel targetLevel)) return;
+        Vec3 dest = this.findSafeTeleportPos(targetLevel, owner);
+        if (dest == null) return;
+        this.getNavigation().stop();
+        this.setDeltaMovement(Vec3.ZERO);
+        if (targetLevel == this.level()) {
+            this.teleportTo(dest.x, dest.y, dest.z);
+        } else {
+            this.teleport(new TeleportTransition(targetLevel, dest, Vec3.ZERO,
+                owner.getYRot(), owner.getXRot(), TeleportTransition.DO_NOTHING));
+        }
+    }
+
+    /** 在契约者周围寻找可站立且不与方块重叠的落脚点 */
+    private Vec3 findSafeTeleportPos(ServerLevel level, Player owner) {
+        BlockPos origin = owner.blockPosition();
+        AABB body = this.getBoundingBox();
+        int[][] offsets = new int[][] {
+            {2, 0}, {-2, 0}, {0, 2}, {0, -2},
+            {2, 2}, {2, -2}, {-2, 2}, {-2, -2},
+            {3, 0}, {0, 3}, {-3, 0}, {0, -3},
+            {0, 0}
+        };
+        for (int[] offset : offsets) {
+            int bx = origin.getX() + offset[0];
+            int bz = origin.getZ() + offset[1];
+            for (int by = origin.getY() + 2; by >= origin.getY() - 3; by--) {
+                BlockPos floor = new BlockPos(bx, by, bz);
+                if (!level.getBlockState(floor).isSolid()) continue;
+                double x = bx + 0.5D;
+                double y = by + 1.0D;
+                double z = bz + 0.5D;
+                AABB candidate = body.move(x - this.getX(), y - this.getY(), z - this.getZ());
+                if (level.noCollision(candidate)) {
+                    return new Vec3(x, y, z);
+                }
+            }
+        }
+        return null;
     }
 
     /** 命中玩家/村民时吸血 0.25；受「抑制吸血」停止 */
