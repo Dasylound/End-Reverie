@@ -560,7 +560,7 @@ public final class EndReverie {
 
     // 狼人掉落物：都蓝眼眸 10%、野性指爪 50%、狼人皮毛 100%
     public static final RegistryObject<Item> AZURE_EYES = ITEMS.register("azure_eyes",
-        () -> new Item(new Item.Properties().setId(ITEMS.key("azure_eyes")))
+        () -> new AzureEyesItem(new Item.Properties().setId(ITEMS.key("azure_eyes")))
     );
     public static final RegistryObject<Item> WILD_CLAWS = ITEMS.register("wild_claws",
         () -> new Item(new Item.Properties().setId(ITEMS.key("wild_claws")))
@@ -1049,6 +1049,12 @@ public final class EndReverie {
         VampireEffects.MOB_EFFECTS.register(modBusGroup);
         // 数据组件（银特质）
         DATA_COMPONENTS.register(modBusGroup);
+        // 都蓝眼眸：玩家 capability（永久属性增益次数）
+        net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent.getBus(modBusGroup)
+            .addListener(AzureEyesCapability::register);
+        net.minecraftforge.event.AttachCapabilitiesEvent.Entities.BUS.addListener(AzureEyesCapability::onAttach);
+        net.minecraftforge.event.entity.player.PlayerEvent.Clone.BUS.addListener(AzureEyesCapability::onClone);
+        net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.BUS.addListener(AzureEyesCapability::onLogin);
 
         // 下级吸血鬼：属性、生成规则、伤害事件
         EntityAttributeCreationEvent.BUS.addListener(EndReverie::onEntityAttributes);

@@ -117,6 +117,7 @@
   "item.end_reverie.cain_tablet": "该隐族石板",
   "item.end_reverie.blood_sealed_eyes": "血封眼眸",
   "item.end_reverie.azure_eyes": "都蓝眼眸",
+  "message.end_reverie.azure_eyes_maxed": "都蓝眼眸的增益已达上限（+20 生命 / +10 护甲）",
   "item.end_reverie.wild_claws": "野性指爪",
   "item.end_reverie.werewolf_fur": "狼人皮毛",
   "item.end_reverie.gargoyle_core": "石像鬼之核",

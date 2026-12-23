@@ -117,6 +117,7 @@
   "item.end_reverie.cain_tablet": "Cain Tablet",
   "item.end_reverie.blood_sealed_eyes": "Blood-Sealed Eyes",
   "item.end_reverie.azure_eyes": "Azure Eyes",
+  "message.end_reverie.azure_eyes_maxed": "Azure Eyes bonus is maxed (+20 health / +10 armor)",
   "item.end_reverie.wild_claws": "Wild Claws",
   "item.end_reverie.werewolf_fur": "Werewolf Fur",
   "item.end_reverie.gargoyle_core": "Gargoyle Core",
