@@ -74,18 +74,13 @@ public class WerewolfDenPiece extends TemplateStructurePiece {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
-                int lx = x - ox;
-                int lz = z - oz;
                 int groundY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
-                // 洞穴空间（模板内 x=2..17, z=0..12, y=2..10）先清掉原地形山石，
-                // 防止半坡山体穿入洞内；随后 super.postProcess 用模板覆盖外壳与顶盖
-                if (lx >= 2 && lx <= 17 && lz >= 0 && lz <= 12) {
-                    int topY = Math.min(groundY, oy + 10);
-                    for (int y = oy + 2; y <= topY; y++) {
-                        cursor.set(x, y, z);
-                        if (!level.getBlockState(cursor).isAir()) {
-                            level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
-                        }
+                // 无条件清空整个巢穴模板体积内的原地形山石（不依赖高度图），
+                // 防止半坡山体穿入洞厅或把顶壳深埋；随后 super.postProcess 放置模板
+                for (int y = oy; y <= oy + WerewolfDenStructure.SIZE_Y - 1; y++) {
+                    cursor.set(x, y, z);
+                    if (!level.getBlockState(cursor).isAir()) {
+                        level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
                     }
                 }
                 // 坡下地形低于模板洞底（模板 y=1）时向下垫圆石/墓土，避免悬空

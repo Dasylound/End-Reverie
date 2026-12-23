@@ -41,8 +41,8 @@ public final class CainGraveyardRegions {
     public static final int CELL = 64;
     /** 连通搜索半径（cell）；±32 cell = ±2048 格，总宽 4160 格 */
     public static final int WINDOW_RADIUS = 32;
-    /** 候选 chunk 周围扫描其负责锚点的半径（cell）；512 格 = 8 cell */
-    private static final int CANDIDATE_SCAN_RADIUS = 8;
+    /** 候选 chunk 周围扫描其负责锚点的半径（cell）；候选间距 128 格 = 2 cell，取 ±4 cell 覆盖全部可能锚点 */
+    private static final int CANDIDATE_SCAN_RADIUS = 4;
     private static final int WINDOW_DIAMETER = WINDOW_RADIUS * 2 + 1;
 
     private record CellKey(long seed, int cx, int cz) {}
@@ -228,13 +228,30 @@ public final class CainGraveyardRegions {
         return new Component(cells, anchorX - WINDOW_RADIUS + minI, anchorZ - WINDOW_RADIUS + minJ);
     }
 
-    /** 规范最小 cell 所属 512 格 region 的 random_spread 候选 chunk */
+    /** 取离规范锚点最近的 random_spread 候选 chunk；
+     *  候选每 128 格一个，这样每片墓地都能绑定到紧邻自身的 start，
+     *  保证城堡/巢穴落在 start ±8 区块内（MC 的结构传播半径限制） */
     public static ChunkPos responsibleCandidate(Structure.GenerationContext context, int minCellX, int minCellZ) {
         RandomSpreadStructurePlacement placement = placement(context.registryAccess());
         int spacing = placement.spacing();
-        int regionChunkX = Math.floorDiv(minCellX * CELL >> 4, spacing) * spacing;
-        int regionChunkZ = Math.floorDiv(minCellZ * CELL >> 4, spacing) * spacing;
-        return placement.getPotentialStructureChunk(context.seed(), regionChunkX, regionChunkZ);
+        int anchorX = minCellX * CELL + CELL / 2;
+        int anchorZ = minCellZ * CELL + CELL / 2;
+        int baseCX = Math.floorDiv(anchorX >> 4, spacing) * spacing;
+        int baseCZ = Math.floorDiv(anchorZ >> 4, spacing) * spacing;
+        ChunkPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                ChunkPos c = placement.getPotentialStructureChunk(
+                    context.seed(), baseCX + dx * spacing, baseCZ + dz * spacing);
+                double d = Math.hypot(c.getMiddleBlockX() - anchorX, c.getMiddleBlockZ() - anchorZ);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = c;
+                }
+            }
+        }
+        return best;
     }
 
     /** 两个结构集共用的 placement */
@@ -243,7 +260,7 @@ public final class CainGraveyardRegions {
         if (set.isPresent() && set.get().placement() instanceof RandomSpreadStructurePlacement p) {
             return p;
         }
-        return new RandomSpreadStructurePlacement(32, 24, RandomSpreadType.LINEAR, 20261223);
+        return new RandomSpreadStructurePlacement(8, 4, RandomSpreadType.LINEAR, 20261223);
     }
 
     /** 取任意世界坐标的地表高度 */
