@@ -62,8 +62,10 @@ public class WerewolfDenStructure extends Structure {
         if (origins.isEmpty()) return Optional.empty();
 
         BlockPos first = origins.get(0);
-        BlockPos stubPos = new BlockPos(
-            first.getX() + SIZE_X / 2, first.getY() + 1, first.getZ() + SIZE_Z / 2);
+        int sx = first.getX() + SIZE_X / 2;
+        int sz = first.getZ() + SIZE_Z / 2;
+        // Stub 的 Y 必须取中心真实地表高度，与群系采样一致，确保 isValidBiome 命中墓地
+        BlockPos stubPos = new BlockPos(sx, CainGraveyardRegions.surfaceY(context, sx, sz), sz);
         List<BlockPos> places = origins;
         return Optional.of(new GenerationStub(stubPos, builder -> {
             for (BlockPos origin : places) {
