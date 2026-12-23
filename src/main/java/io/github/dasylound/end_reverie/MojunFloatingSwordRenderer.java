@@ -3,8 +3,11 @@ package io.github.dasylound.end_reverie;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.event.RenderLivingEvent;
 import org.joml.Quaternionf;
 
@@ -13,20 +16,26 @@ import java.util.Map;
 
 /**
  * 单侧「羽翼」浮空墨均：左侧 3 把剑沿一条弧线斜向展开，带呼吸浮动。
- * 服务端广播裁决波次后，3 把剑从背后发射、沿各自方向冲刺斩击再回位（天顶剑式）。
+ * 服务端广播裁决波次后，剑不再从背后僵硬飞出，而是在被锁定目标身上
+ * 从任意一侧穿刺贯穿（天顶剑式），其他视角同样可见。
  */
 public final class MojunFloatingSwordRenderer {
     private static final int SWORDS = 3;
     private static final long WAVE_NANOS = 300_000_000L;
     private static final Map<Integer, Wave> WAVES = new HashMap<>();
+    private static final DustParticleOptions PIERCE_GLINT =
+        new DustParticleOptions(0xD8E0F0, 0.7F);
 
-    private record Wave(long start, float[] dirs) {}
+    private record Wave(long start, float[] dirs, int[] targetIds, float[] angles) {}
 
     private MojunFloatingSwordRenderer() {}
 
     public static void onWave(MojunNetwork.VerdictWave packet) {
-        if (packet.dirs().length == SWORDS * 3) {
-            WAVES.put(packet.ownerId(), new Wave(System.nanoTime(), packet.dirs()));
+        if (packet.dirs().length == SWORDS * 3
+            && packet.targetIds().length == SWORDS
+            && packet.angles().length == SWORDS) {
+            WAVES.put(packet.ownerId(),
+                new Wave(System.nanoTime(), packet.dirs(), packet.targetIds(), packet.angles()));
         }
     }
 
@@ -35,6 +44,23 @@ public final class MojunFloatingSwordRenderer {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         var state = event.getState();
+        WAVES.entrySet().removeIf(e -> System.nanoTime() - e.getValue().start() >= WAVE_NANOS);
+
+        // 被裁决的目标：从任意一侧穿刺进来、贯穿后消失
+        boolean pierced = false;
+        for (Wave wave : WAVES.values()) {
+            float p = (float) ((System.nanoTime() - wave.start()) / (double) WAVE_NANOS);
+            for (int i = 0; i < SWORDS; i++) {
+                int id = wave.targetIds()[i];
+                if (id < 0) continue;
+                Entity target = mc.level.getEntity(id);
+                if (target == null || target.distanceToSqr(state.x, state.y, state.z) > 2.25) continue;
+                pierced = true;
+                submitPierce(event, mc, p, wave.angles()[i], i);
+            }
+        }
+        if (pierced) return;
+
         Player owner = null;
         double best = 2.25;
         for (Player p : mc.level.players()) {
@@ -52,13 +78,9 @@ public final class MojunFloatingSwordRenderer {
         if (renderState.isEmpty()) return;
 
         Wave wave = WAVES.get(owner.getId());
-        float wp = 0.0F;
-        if (wave != null) {
-            long elapsed = System.nanoTime() - wave.start();
-            if (elapsed >= WAVE_NANOS) WAVES.remove(owner.getId());
-            else wp = (float) (elapsed / (double) WAVE_NANOS);
-        }
-        float dash = wave != null && wp > 0.0F ? (float) Math.sin(wp * Math.PI) : 0.0F;
+        float wp = wave == null ? 0.0F
+            : (float) ((System.nanoTime() - wave.start()) / (double) WAVE_NANOS);
+        float pulse = wave != null ? (float) Math.sin(wp * Math.PI) : 0.0F;
         float age = state.ageInTicks;
         PoseStack ps = event.getPoseStack();
 
@@ -69,24 +91,56 @@ public final class MojunFloatingSwordRenderer {
             float wx = -(0.42F + 0.62F * t);
             float wy = 1.02F + 0.52F * t + 0.10F * (float) Math.sin(t * Math.PI) + bob;
             float wz = -0.30F - 0.30F * t;
-            float dx = 0.0F, dy = 0.0F, dz = 0.0F;
-            if (dash > 0.0F) {
-                float[] dirs = wave.dirs();
-                dx = dirs[i * 3];
-                dy = dirs[i * 3 + 1];
-                dz = dirs[i * 3 + 2];
-            }
             ps.pushPose();
-            ps.translate(wx + dx * 3.2F * dash,
-                wy + dy * 3.2F * dash,
-                wz + dz * 3.2F * dash);
-            float tilt = (14.0F + 34.0F * t) * (1.0F - dash);   // 递增倾斜，更有弧度
+            ps.translate(wx, wy + 0.06F * pulse, wz - 0.12F * pulse);
+            float tilt = 14.0F + 34.0F * t;               // 递增倾斜，更有弧度
             ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(-tilt)));
-            ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(-12.0F * t + 20.0F * dash)));
-            ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-10.0F + 65.0F * dash)));
+            ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(-12.0F * t + 10.0F * pulse)));
+            ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-10.0F + 14.0F * pulse)));
             ps.scale(0.62F, 0.62F, 0.62F);
             renderState.submit(ps, event.getNodeCollector(), state.lightCoords, 0, 0);
             ps.popPose();
+        }
+    }
+
+    /** 在目标身上渲染一把从随机方位冲入、刺穿躯干、飞出的墨均。 */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void submitPierce(RenderLivingEvent.Post event, Minecraft mc, float p, float angle, int index) {
+        if (mc.player == null) return;
+        ItemStackRenderState renderState = new ItemStackRenderState();
+        ItemStack stack = EndReverie.MOJUN.get().getDefaultInstance();
+        mc.getItemModelResolver().updateForNonLiving(
+            renderState, stack, ItemDisplayContext.FIXED, mc.player);
+        if (renderState.isEmpty()) return;
+
+        float fade = p < 0.10F ? p / 0.10F : (p > 0.84F ? (1.0F - p) / 0.16F : 1.0F);
+        if (fade <= 0.0F) return;
+        float travel = (0.5F - p) * 4.2F;                 // 从一侧 +2.1 贯穿到另一侧 -2.1
+        float vertical = 0.95F + 0.22F * (float) Math.sin(angle * 2.0 + index);
+        var state = event.getState();
+        PoseStack ps = event.getPoseStack();
+        ps.pushPose();
+        ps.translate(0.0F, vertical, 0.0F);
+        ps.mulPose(new Quaternionf().rotateY(angle));      // 任意一侧
+        ps.translate(travel, 0.0F, 0.0F);
+        ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F)));  // 斜 45° 贴图拉成水平
+        ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-8.0F + 16.0F * p)));
+        float s = 0.72F * fade;
+        ps.scale(s, s, s);
+        renderState.submit(ps, event.getNodeCollector(), state.lightCoords, 0, 0);
+        ps.popPose();
+
+        // 穿刺线上的亮银墨闪
+        if (p > 0.14F && p < 0.80F) {
+            double cx = Math.cos(angle) * travel;
+            double cz = -Math.sin(angle) * travel;
+            for (int i = 0; i < 2; i++) {
+                mc.level.addParticle(PIERCE_GLINT,
+                    state.x + cx + (Math.random() - 0.5) * 0.3,
+                    state.y + vertical + (Math.random() - 0.5) * 0.3,
+                    state.z + cz + (Math.random() - 0.5) * 0.3,
+                    0.0, 0.02, 0.0);
+            }
         }
     }
 }

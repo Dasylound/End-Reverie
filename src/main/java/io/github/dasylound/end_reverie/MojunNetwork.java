@@ -1,5 +1,6 @@
 package io.github.dasylound.end_reverie;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
@@ -7,16 +8,17 @@ import net.minecraftforge.network.ChannelBuilder;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.SimpleChannel;
 
-/** 墨均网络：客户端长按状态 -> 服务端；服务端裁决波次（6 个冲刺方向）-> 附近客户端。 */
+/** 墨均网络：客户端长按状态 -> 服务端；服务端裁决波次（目标 ID、入刺侧角与方向）-> 附近客户端。 */
 public final class MojunNetwork {
+    private static final int SWORDS = 3;
     private static final SimpleChannel CHANNEL = ChannelBuilder
         .named(Identifier.fromNamespaceAndPath(EndReverie.MODID, "mojun_attack"))
         .simpleChannel();
 
     public record AttackState(boolean active, boolean sprinting) {}
 
-    /** ownerId + 3 组单位方向向量（9 个 float），供客户端播放三剑冲刺。 */
-    public record VerdictWave(int ownerId, float[] dirs) {}
+    /** ownerId + 3 组方向向量 + 3 个目标实体 ID + 3 个入刺侧角。 */
+    public record VerdictWave(int ownerId, float[] dirs, int[] targetIds, float[] angles) {}
 
     private MojunNetwork() {}
 
@@ -34,14 +36,26 @@ public final class MojunNetwork {
             .encoder((msg, buf) -> {
                 buf.writeInt(msg.ownerId());
                 for (float f : msg.dirs()) buf.writeFloat(f);
+                for (int id : msg.targetIds()) buf.writeInt(id);
+                for (float a : msg.angles()) buf.writeFloat(a);
             })
             .decoder(buf -> {
-                float[] dirs = new float[9];
                 int owner = buf.readInt();
-                for (int i = 0; i < 9; i++) dirs[i] = buf.readFloat();
-                return new VerdictWave(owner, dirs);
+                float[] dirs = new float[SWORDS * 3];
+                for (int i = 0; i < SWORDS * 3; i++) dirs[i] = buf.readFloat();
+                int[] ids = new int[SWORDS];
+                for (int i = 0; i < SWORDS; i++) ids[i] = buf.readInt();
+                float[] angles = new float[SWORDS];
+                for (int i = 0; i < SWORDS; i++) angles[i] = buf.readFloat();
+                return new VerdictWave(owner, dirs, ids, angles);
             })
-            .consumerMainThread((msg, ctx) -> MojunFloatingSwordRenderer.onWave(msg))
+            .consumerMainThread((msg, ctx) -> {
+                MojunFloatingSwordRenderer.onWave(msg);
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.player != null && mc.player.getId() == msg.ownerId()) {
+                    MojunClientAnimation.onVerdictWave();
+                }
+            })
             .direction(PacketFlow.CLIENTBOUND)
             .add();
         CHANNEL.build();

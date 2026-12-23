@@ -31,8 +31,9 @@ import java.util.UUID;
 
 /**
  * 墨均服务端战斗（天顶剑式）：长按每 0.3s 锁定 15 格内最多 3 个目标，
- * 3 把羽翼浮空剑从背后沿各目标方向冲刺斩击；消耗耐久、施加墨缚、广播波次与墨痕。
- * 长按期间移动速度 ×0.6。死亡消息走自定义 damage type「墨均裁决」。
+ * 广播目标 ID 与随机入刺侧角，客户端把剑渲染成从目标任意一侧穿刺贯穿；
+ * 消耗耐久、施加墨缚、撒亮色墨痕。长按期间移动速度 ×0.85。
+ * 死亡消息走自定义 damage type「墨均裁决」。
  */
 public final class MojunCombat {
     private static final int INTERVAL_TICKS = 6;
@@ -45,9 +46,9 @@ public final class MojunCombat {
     private static final Identifier VERDICT_TYPE =
         Identifier.fromNamespaceAndPath(EndReverie.MODID, "mojun_verdict");
     private static final DustParticleOptions INK =
-        new DustParticleOptions(0x161620, 1.0F);
+        new DustParticleOptions(0x5A6076, 1.0F);
     private static final DustParticleOptions SPRINT_INK =
-        new DustParticleOptions(0x3A3E50, 0.8F);
+        new DustParticleOptions(0x9AA6C0, 0.9F);
 
     private static final Map<UUID, HoldState> HOLDING = new HashMap<>();
 
@@ -111,37 +112,43 @@ public final class MojunCombat {
 
         DamageSource source = verdictSource(level, player);
         float[] dirs = new float[SWORDS * 3];
+        int[] ids = new int[SWORDS];
+        float[] angles = new float[SWORDS];
         float rot = (float) Math.toRadians(-player.getYRot());   // 世界方向 -> 实体局部方向
         for (int i = 0; i < SWORDS; i++) {
             Vec3 dir;
             if (i < targets.size()) {
                 dir = targets.get(i).position().subtract(player.position()).normalize();
+                ids[i] = targets.get(i).getId();
             } else {
-                // 目标不足时沿视线扇面散布，保证六剑都从四面八方冲出
+                // 目标不足时沿视线扇面散布，保证三剑都从四面八方冲出
                 float a = (i - targets.size() + 1) * 0.55F;
                 dir = new Vec3(look.x + Math.sin(a) * 0.7, 0.25 + Math.cos(a) * 0.35, look.z + Math.cos(a) * 0.7).normalize();
+                ids[i] = -1;
             }
+            // 每把剑从目标的任意水平方位穿刺进来
+            angles[i] = (float) (Math.random() * Math.PI * 2.0);
             Vec3 local = dir.yRot(rot);
             dirs[i * 3] = (float) local.x;
             dirs[i * 3 + 1] = (float) local.y;
             dirs[i * 3 + 2] = (float) local.z;
         }
-        MojunNetwork.broadcastWave(player, new MojunNetwork.VerdictWave(player.getId(), dirs));
+        MojunNetwork.broadcastWave(player, new MojunNetwork.VerdictWave(player.getId(), dirs, ids, angles));
 
         for (LivingEntity target : targets) {
             target.hurtServer(level, source, damage);
             target.addEffect(new MobEffectInstance(
                 VampireEffects.INK_SLOW.getHolder().orElseThrow(), 100, 0, false, false));
             Vec3 at = target.position().add(0.0, 1.0, 0.0);
-            level.sendParticles(sprinting ? SPRINT_INK : INK, at.x, at.y, at.z, 8,
-                0.35, 0.35, 0.35, 0.04);
+            level.sendParticles(sprinting ? SPRINT_INK : INK, at.x, at.y, at.z,
+                sprinting ? 22 : 14, 0.45, 0.45, 0.45, 0.05);
         }
         stack.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
         player.swing(InteractionHand.MAIN_HAND);
 
         Vec3 at = eye.add(look.scale(1.2)).add(new Vec3(0.0, -0.2, 0.0));
         level.sendParticles(sprinting ? SPRINT_INK : INK, at.x, at.y, at.z,
-            sprinting ? 28 : 16, 0.45, 0.35, 0.45, 0.035);
+            sprinting ? 40 : 24, 0.50, 0.40, 0.50, 0.04);
     }
 
     private static DamageSource verdictSource(ServerLevel level, ServerPlayer player) {
@@ -168,7 +175,7 @@ public final class MojunCombat {
         if (speed == null) return;
         if (speed.getModifier(SLOW_ID) == null) {
             speed.addOrUpdateTransientModifier(new AttributeModifier(
-                SLOW_ID, -0.4, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+                SLOW_ID, -0.15, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
     }
 

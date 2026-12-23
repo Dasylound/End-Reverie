@@ -18,11 +18,12 @@ import org.joml.Quaternionf;
 
 /**
  * 墨均第一人称动画（纯客户端，Forge 官方 RenderHandEvent / RenderArmEvent）：
- * 1) 抚剑入墨：剑先完全横在身前漂浮、手未放上去；随后右手从左边（剑尖）抚到右边（剑柄），
- *    整剑随之由白转黑（17 帧水墨羽化擦除）；结束后剑漂浮在右手前一点点。
- * 2) 攻击三式：跟随原版挥剑节奏轮换「横斩 / 下劈 / 突刺」，剑从空中劈砍，
- *    允许打断，沿轨迹撒墨痕拖尾。长按状态发给服务端结算范围伤害与减速。
- *    非第一人称视角的浮空剑由 MojunFloatingSwordRenderer 负责。
+ * 1) 抚剑入墨：剑完全脱离手、水平横在视野正中（剑尖在左、柄在右），手先不在剑上；
+ *    随后真实右手从左边（剑尖）抚到右边（剑柄），整剑由白转黑（17 帧水墨羽化擦除）。
+ *    中性 firstperson display 消除了 item/handheld 的 [0,-90,25] 干扰。
+ * 2) 攻击三式：跟随原版挥剑节奏或服务端裁决波次触发，剑从空中劈砍，
+ *    允许打断，沿轨迹撒亮色墨痕拖尾。长按状态发给服务端结算范围伤害与减速。
+ *    非第一人称视角的浮空剑与目标穿身剑由 MojunFloatingSwordRenderer 负责。
  */
 public final class MojunClientAnimation {
     private static final long DURATION_NANOS = 1_250_000_000L;
@@ -31,9 +32,9 @@ public final class MojunClientAnimation {
     private static final DustParticleOptions INK_PARTICLE =
         new DustParticleOptions(0x0F0F16, 1.15F);
     private static final DustParticleOptions SLASH_PARTICLE =
-        new DustParticleOptions(0x161620, 0.85F);
+        new DustParticleOptions(0x6E7690, 0.95F);
     private static final DustParticleOptions SLASH_GLINT =
-        new DustParticleOptions(0x4A4E60, 0.55F);
+        new DustParticleOptions(0xD8E0F0, 0.65F);
 
     private static boolean wasHolding = false;
     private static long startNanos = -1L;
@@ -63,16 +64,6 @@ public final class MojunClientAnimation {
         return (float) (elapsed / (double) DURATION_NANOS);
     }
 
-    /** 供屏幕空间开场层读取的擦除进度（0 素白 -> 1 浓墨）。 */
-    public static float wipe() {
-        return isActive() ? smoothstep(0.20F, 0.82F, progress()) : 1.0F;
-    }
-
-    /** 供屏幕空间开场层读取的手抚过进度（左剑尖 -> 右剑柄）。 */
-    public static float stroke() {
-        return isActive() ? smoothstep(0.20F, 0.82F, progress()) : 1.0F;
-    }
-
     public static boolean isAttackActive() {
         return attackType >= 0 && attackStartNanos >= 0
             && System.nanoTime() - attackStartNanos < ATTACK_DURATIONS_NANOS[attackType];
@@ -92,6 +83,11 @@ public final class MojunClientAnimation {
         startNanos = -1L;
         lastSlashStep = -1;
         originalData = null;
+    }
+
+    /** 服务端裁决波次到达时直接起攻击状态与墨痕，不依赖 swingTime 广播。 */
+    public static void onVerdictWave() {
+        triggerAttack();
     }
 
     public static void onClientTick(TickEvent.ClientTickEvent.Post event) {
@@ -174,20 +170,31 @@ public final class MojunClientAnimation {
         ps.translate(-0.14F, 0.10F, -0.22F);
     }
 
-    /** 开场动画由 MojunDrawOverlay 在屏幕空间绘制；此时把手持剑压出画面。 */
+    /** 开场：剑脱离手、水平完整横在视野正中；非动画期回到浮空基线。 */
     public static void onRenderHand(RenderHandEvent event) {
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
         if (!(event.getItemStack().getItem() instanceof MojunItem)) return;
         PoseStack ps = event.getPoseStack();
         if (isActive()) {
-            ps.translate(0.0F, -8.0F, 0.0F);
+            float t = progress();
+            float lift = smoothstep(0.0F, 0.16F, t);
+            float fade = 1.0F - smoothstep(0.86F, 1.0F, t);
+            float stroke = smoothstep(0.20F, 0.82F, t);
+            float bob = (float) Math.sin(t * Math.PI * 6.0F) * 0.012F * lift;
+            // 中性 display 下贴图平面正对相机；贴图剑轴为左上->右下，转 +45° 拉成水平，
+            // 再前移到视野正中并放大，保证整剑完整可见
+            ps.translate(-0.10F * lift, 0.06F * lift + bob, -0.62F * lift);
+            float zoom = 1.0F + 0.55F * lift;
+            ps.scale(zoom, zoom, zoom);
+            ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F * lift * fade)));
+            ps.translate(-0.06F * (float) Math.sin(stroke * Math.PI), 0.0F, 0.0F);
             return;
         }
         applyFloatingBase(ps);
         if (isAttackActive()) applyAttackPose(ps);
     }
 
-    /** 右手：开场前段后撤出画，抚剑阶段从左（剑尖）移到右（剑柄），攻击时抬臂。 */
+    /** 右手：开场前段后撤出画（手没放上去），抚剑阶段真实手臂从左（剑尖）抚到右（剑柄）。 */
     public static void onRenderArm(RenderArmEvent event) {
         if (event.getArm() != HumanoidArm.RIGHT) return;
         if (isAttackActive()) {
@@ -196,8 +203,19 @@ public final class MojunClientAnimation {
             return;
         }
         if (!isActive()) return;
-        // 开场期间真正的「手」在屏幕空间层表现，3D 手臂后撤出画避免穿帮
-        event.getPoseStack().translate(0.0F, 0.0F, -0.75F);
+        float t = progress();
+        PoseStack ps = event.getPoseStack();
+        if (t < 0.20F) {
+            float hide = smoothstep(0.0F, 0.12F, t);
+            ps.translate(0.0F, 0.0F, -0.75F * hide);
+            return;
+        }
+        float stroke = smoothstep(0.20F, 0.82F, t);
+        float release = 1.0F - smoothstep(0.82F, 1.0F, t);
+        // 手沿水平剑身自左（剑尖）向右（剑柄）抚过，前探到与剑同一深度
+        ps.translate((-0.48F + 0.90F * stroke) * release,
+            0.10F * release, -0.62F * release);
+        ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(-18.0F * release)));
     }
 
     private static void spawnInkParticles(ClientLevel level, LocalPlayer player, float wipe) {
@@ -255,7 +273,7 @@ public final class MojunClientAnimation {
         Vec3 look = player.getLookAngle();
         Vec3 right = look.cross(new Vec3(0.0, 1.0, 0.0)).normalize();
         Vec3 base = eye.add(look.scale(0.80)).add(new Vec3(0.0, -0.30, 0.0));
-        int count = sprinting ? 36 : 24;
+        int count = sprinting ? 44 : 30;
         for (int i = 0; i < count; i++) {
             float u = i / (count - 1.0F) * Math.min(1.0F, p * 1.4F);
             Vec3 pos;
