@@ -709,6 +709,7 @@ public class AdvancedVampireEntity extends PathfinderMob {
                 minion.setYRot((float) (angle * 180.0D / Math.PI));
                 minion.setAlignedPlayer(AdvancedVampireEntity.this.boundPlayerUUID);
                 minion.setFriendlyPlayers(AdvancedVampireEntity.this.friendlyPlayers);
+                minion.getPersistentData().putBoolean(LowerVampirePopulation.SUMMONED_TAG, true);
                 minion.setTarget(AdvancedVampireEntity.this.getTarget());
                 server.addFreshEntity(minion);
                 AdvancedVampireEntity.this.lastVampireSummon.add(minion.getUUID());

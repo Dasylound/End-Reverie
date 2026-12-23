@@ -505,6 +505,25 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("blood_sealed_eyes")))
     );
 
+    // 狼人掉落物：都蓝眼眸 10%、野性指爪 50%、狼人皮毛 100%
+    public static final RegistryObject<Item> AZURE_EYES = ITEMS.register("azure_eyes",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("azure_eyes")))
+    );
+    public static final RegistryObject<Item> WILD_CLAWS = ITEMS.register("wild_claws",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("wild_claws")))
+    );
+    public static final RegistryObject<Item> WEREWOLF_FUR = ITEMS.register("werewolf_fur",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("werewolf_fur")))
+    );
+
+    // 石像鬼掉落物：石像鬼之核 20%、石像鬼之角 80%
+    public static final RegistryObject<Item> GARGOYLE_CORE = ITEMS.register("gargoyle_core",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("gargoyle_core")))
+    );
+    public static final RegistryObject<Item> GARGOYLE_HORN = ITEMS.register("gargoyle_horn",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("gargoyle_horn")))
+    );
+
     // 银矿石：照搬金矿（硬度3.0/3.0、石头声、需铁级工具、0经验），掉落由 loot table 控制
     public static final RegistryObject<Block> SILVER_ORE = BLOCKS.register("silver_ore",
         () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.of()
@@ -854,6 +873,11 @@ public final class EndReverie {
                 output.accept(VAMPIRE_HEART.get());
                 output.accept(CAIN_TABLET.get());
                 output.accept(BLOOD_SEALED_EYES.get());
+                output.accept(AZURE_EYES.get());
+                output.accept(WILD_CLAWS.get());
+                output.accept(WEREWOLF_FUR.get());
+                output.accept(GARGOYLE_CORE.get());
+                output.accept(GARGOYLE_HORN.get());
                 output.accept(SILVER_HELMET.get());
                 output.accept(SILVER_CHESTPLATE.get());
                 output.accept(SILVER_LEGGINGS.get());
@@ -862,6 +886,14 @@ public final class EndReverie {
 
     public EndReverie(FMLJavaModLoadingContext context) {
         var modBusGroup = context.getModBusGroup();
+
+        // 该隐族城堡：自定义结构类型与模板 Piece 类型（世界生成 JSON 按 id 引用）
+        net.minecraft.core.Registry.register(
+            net.minecraft.core.registries.BuiltInRegistries.STRUCTURE_TYPE,
+            id("cain_castle"), CainCastleStructure.TYPE);
+        net.minecraft.core.Registry.register(
+            net.minecraft.core.registries.BuiltInRegistries.STRUCTURE_PIECE,
+            id("cain_castle_piece"), CainCastlePiece.TYPE);
 
         // Register the commonSetup method for modloading
         FMLCommonSetupEvent.getBus(modBusGroup).addListener(this::commonSetup);
@@ -923,8 +955,11 @@ public final class EndReverie {
         // 罚斫斧：击杀猪灵/凋零骷髅时 10% 掉头颅
         LivingDropsEvent.BUS.addListener(ModEvents::onPunishingAxeHeadDrop);
 
-        // 吸血鬼掉落：吸血鬼之心（下级/高级通用）、该隐族石板（高级 20%）
+        // 吸血鬼掉落：吸血鬼之心（下级/高级通用）、该隐族石板（高级 20%）、血封眼眸（高级 5%）
         LivingDropsEvent.BUS.addListener(VampireDropEvents::onVampireDrops);
+
+        // 狼人 / 石像鬼掉落：各项独立判定，可同时掉落多种
+        LivingDropsEvent.BUS.addListener(WerewolfGargoyleDropEvents::onMonsterDrops);
 
         // 宝石：挖砂岩掉托帕石（5%）
         BlockEvent.BreakEvent.BUS.addListener(ModEvents::onBreakSandstone);
@@ -937,6 +972,8 @@ public final class EndReverie {
         net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed.BUS.addListener(ModEvents::onGemOreBreakSpeed);
         net.minecraftforge.event.entity.player.PlayerEvent.ItemSmeltedEvent.BUS.addListener(ModEvents::onGemSmelted);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(ModEvents::onCrystalEquipTick);
+        net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(LowerVampirePopulation::onServerTick);
+        net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(LowerVampirePopulation::onFinalizeSpawn);
 
         // 石晶：末影水晶爆炸炸掉花岗岩/闪长岩/安山岩/凝灰岩/玄武岩时小概率掉落
         net.minecraftforge.event.level.ExplosionEvent.Detonate.BUS.addListener(ModEvents::onEndCrystalExplosion);
