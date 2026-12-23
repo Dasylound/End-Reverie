@@ -35,8 +35,12 @@ public class WerewolfDenStructure extends Structure {
     private static final int MIN_SLOPE = 2;
     private static final int MAX_SLOPE = 8;
     private static final int IDEAL_SLOPE = 4;
-    /** 巢穴中心距负责候选 chunk 中心的最大偏移（格），保证 20×15 模板全在 ±8 区块内 */
-    private static final int MAX_OFFSET_FROM_START = 96;
+    /**
+     * 巢穴中心距负责候选 chunk 中心的最大偏移（格）。
+     * /locate 返回的是 structure start 的 chunk 中心，而非 piece 实际位置，
+     * 因此必须把洞厅紧贴 start（≤32 格），传送过去即可看到洞口。
+     */
+    private static final int MAX_OFFSET_FROM_START = 32;
 
     /** 巢穴占地与城堡占地之间至少留出的水平空隙（约 4 区块，保证视觉上不贴墙） */
     private static final int CASTLE_EDGE_BUFFER = 64;
@@ -94,7 +98,7 @@ public class WerewolfDenStructure extends Structure {
         }));
     }
 
-    /** 在指定墓地片、靠近所属边缘端点且远离城堡的位置寻找最佳半坡洞口（紧贴负责候选 ±96 格） */
+    /** 在指定墓地片、靠近所属边缘端点且远离城堡的位置寻找最佳半坡洞口（紧贴负责候选 ±32 格） */
     private static Optional<BlockPos> findDen(
         GenerationContext context, Component comp, BlockPos castle, BlockPos corner, ChunkPos start
     ) {
