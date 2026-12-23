@@ -24,10 +24,12 @@ public class CainCastleStructure extends Structure {
     public static final int SIZE_Y = 80;
     public static final int SIZE_Z = 134;
 
-    /** 在候选区块中心周围 ±96 格内寻找山顶 */
-    private static final int SEARCH_RADIUS = 96;
-    /** 采样步长（格） */
-    private static final int SAMPLE_STEP = 8;
+    /** 粗筛群系：候选区块中心 ±64 格，步长 32（仅 25 次采样） */
+    private static final int COARSE_RADIUS = 64;
+    private static final int COARSE_STEP = 32;
+    /** 命中墓地群系后的局部精扫：±8 格，步长 8（3×3） */
+    private static final int FINE_RADIUS = 8;
+    private static final int FINE_STEP = 8;
     /** 最低海拔门槛，避免城堡落到山脚或平地 */
     private static final int MIN_SURFACE_Y = 90;
 
@@ -50,48 +52,63 @@ public class CainCastleStructure extends Structure {
         int bestScore = Integer.MIN_VALUE;
         boolean found = false;
 
-        for (int dx = -SEARCH_RADIUS; dx <= SEARCH_RADIUS; dx += SAMPLE_STEP) {
-            for (int dz = -SEARCH_RADIUS; dz <= SEARCH_RADIUS; dz += SAMPLE_STEP) {
-                int x = centerX + dx;
-                int z = centerZ + dz;
-                int y = context.chunkGenerator().getBaseHeight(
-                    x, z, Heightmap.Types.WORLD_SURFACE_WG,
+        // 第一层：32 格步长粗筛群系。绝大多数候选区块根本不在该隐墓地，
+        // 不进入精细扫描，避免 /locate 对上千个候选做几十万次高度采样而卡死主线程。
+        for (int dx = -COARSE_RADIUS; dx <= COARSE_RADIUS; dx += COARSE_STEP) {
+            for (int dz = -COARSE_RADIUS; dz <= COARSE_RADIUS; dz += COARSE_STEP) {
+                int cx = centerX + dx;
+                int cz = centerZ + dz;
+                int cy = context.chunkGenerator().getBaseHeight(
+                    cx, cz, Heightmap.Types.WORLD_SURFACE_WG,
                     context.heightAccessor(), context.randomState()
                 );
-                if (y < MIN_SURFACE_Y) {
-                    continue;
-                }
                 // 与原版 isValidBiome 一致，用该点实际高度转 quartY 采样群系
-                Holder<Biome> biome = context.biomeSource().getNoiseBiome(
-                    QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z),
+                Holder<Biome> coarseBiome = context.biomeSource().getNoiseBiome(
+                    QuartPos.fromBlock(cx), QuartPos.fromBlock(cy), QuartPos.fromBlock(cz),
                     context.randomState().sampler()
                 );
-                if (!context.validBiome().test(biome)) {
+                if (!context.validBiome().test(coarseBiome)) {
                     continue;
                 }
-                // 四邻高度差作为粗糙度：优先又高又平的山顶
-                int rough = 0;
-                rough += Math.abs(context.chunkGenerator().getBaseHeight(
-                    x + 16, z, Heightmap.Types.WORLD_SURFACE_WG,
-                    context.heightAccessor(), context.randomState()) - y);
-                rough += Math.abs(context.chunkGenerator().getBaseHeight(
-                    x - 16, z, Heightmap.Types.WORLD_SURFACE_WG,
-                    context.heightAccessor(), context.randomState()) - y);
-                rough += Math.abs(context.chunkGenerator().getBaseHeight(
-                    x, z + 16, Heightmap.Types.WORLD_SURFACE_WG,
-                    context.heightAccessor(), context.randomState()) - y);
-                rough += Math.abs(context.chunkGenerator().getBaseHeight(
-                    x, z - 16, Heightmap.Types.WORLD_SURFACE_WG,
-                    context.heightAccessor(), context.randomState()) - y);
+                // 第二层：仅在命中墓地群系的点附近做 3×3 局部精扫，取高而平的山顶
+                for (int fx = -FINE_RADIUS; fx <= FINE_RADIUS; fx += FINE_STEP) {
+                    for (int fz = -FINE_RADIUS; fz <= FINE_RADIUS; fz += FINE_STEP) {
+                        int x = cx + fx;
+                        int z = cz + fz;
+                        int y = context.chunkGenerator().getBaseHeight(
+                            x, z, Heightmap.Types.WORLD_SURFACE_WG,
+                            context.heightAccessor(), context.randomState()
+                        );
+                        if (y < MIN_SURFACE_Y) {
+                            continue;
+                        }
+                        Holder<Biome> biome = context.biomeSource().getNoiseBiome(
+                            QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z),
+                            context.randomState().sampler()
+                        );
+                        if (!context.validBiome().test(biome)) {
+                            continue;
+                        }
+                        int rough = 0;
+                        for (int ox = -FINE_STEP; ox <= FINE_STEP; ox += FINE_STEP) {
+                            for (int oz = -FINE_STEP; oz <= FINE_STEP; oz += FINE_STEP) {
+                                if (ox == 0 && oz == 0) continue;
+                                rough += Math.abs(context.chunkGenerator().getBaseHeight(
+                                    x + ox, z + oz, Heightmap.Types.WORLD_SURFACE_WG,
+                                    context.heightAccessor(), context.randomState()) - y);
+                            }
+                        }
 
-                int dist = Math.max(Math.abs(dx), Math.abs(dz));
-                int score = y * 4 - rough - dist / 4;
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestX = x;
-                    bestY = y;
-                    bestZ = z;
-                    found = true;
+                        int dist = Math.max(Math.abs(dx + fx), Math.abs(dz + fz));
+                        int score = y * 4 - rough - dist / 4;
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestX = x;
+                            bestY = y;
+                            bestZ = z;
+                            found = true;
+                        }
+                    }
                 }
             }
         }
