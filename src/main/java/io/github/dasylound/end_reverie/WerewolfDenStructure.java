@@ -85,6 +85,11 @@ public class WerewolfDenStructure extends Structure {
         }
         if (origins.isEmpty()) return Optional.empty();
 
+        for (BlockPos origin : origins) {
+            EndReverie.logInfo("[End-Reverie] 狼人巢穴生成于 (" + origin.getX() + ", " + origin.getY()
+                + ", " + origin.getZ() + ")，start=" + context.chunkPos());
+        }
+
         BlockPos first = origins.get(0);
         int sx = first.getX() + SIZE_X / 2;
         int sz = first.getZ() + SIZE_Z / 2;
@@ -108,7 +113,7 @@ public class WerewolfDenStructure extends Structure {
         // 100 格中心距 / 64 格净空是硬约束；只放宽坡度，绝不向城堡靠近
         for (int pass = 0; pass < 2; pass++) {
             int minSlope = pass == 0 ? MIN_SLOPE : 0;
-            int maxSlope = pass == 0 ? MAX_SLOPE : 20;
+            int maxSlope = pass == 0 ? MAX_SLOPE : 32;
             int bestScore = Integer.MIN_VALUE;
             int bestX = 0, bestZ = 0, bestFrontY = 0;
             boolean found = false;
@@ -150,7 +155,7 @@ public class WerewolfDenStructure extends Structure {
         int centerZ = start.getMiddleBlockZ();
         for (int dx = -MAX_OFFSET_FROM_START; dx <= MAX_OFFSET_FROM_START; dx += 8) {
             for (int dz = -MAX_OFFSET_FROM_START; dz <= MAX_OFFSET_FROM_START; dz += 8) {
-                if (frontSurfaceY(context, comp, castle, centerX + dx, centerZ + dz, 0, 20) >= 0) {
+                if (frontSurfaceY(context, comp, castle, centerX + dx, centerZ + dz, 0, 32) >= 0) {
                     return true;
                 }
             }
@@ -178,8 +183,8 @@ public class WerewolfDenStructure extends Structure {
 
         int slope = backY - frontY;
         if (slope < minSlope || slope > maxSlope) return -1;
-        if (!isGraveyard(context, cx, frontY, frontZ)
-            || !isGraveyard(context, cx, backY, backZ)) return -1;
+        // 阶梯状山坡前后 7 格容易跨出墓地群系边界，只要求洞厅中心位于该隐墓地
+        if (!isGraveyard(context, cx, frontY, cz)) return -1;
         return frontY;
     }
 

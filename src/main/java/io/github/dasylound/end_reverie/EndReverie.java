@@ -89,6 +89,10 @@ public final class EndReverie {
     public static final String MODID = "end_reverie";
     // Directly reference a slf4j logger
     private static final Logger LOGGER = LogUtils.getLogger();
+
+    public static void logInfo(String message) {
+        LOGGER.info(message);
+    }
     // Create a Deferred Register to hold Blocks which will all be registered under the "end_reverie" namespace
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MODID);
     // Create a Deferred Register to hold Items which will all be registered under the "end_reverie" namespace
