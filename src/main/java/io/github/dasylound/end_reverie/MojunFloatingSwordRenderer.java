@@ -12,10 +12,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 所有视角可见的「六翼」浮空墨均：左右各 3 把如天使翅膀展开。
- * 服务端广播裁决波次后，6 把剑从背后发射、沿各自方向冲刺斩击再回位（天顶剑式）。
+ * 单侧「羽翼」浮空墨均：左侧 3 把剑沿一条弧线斜向展开，带呼吸浮动。
+ * 服务端广播裁决波次后，3 把剑从背后发射、沿各自方向冲刺斩击再回位（天顶剑式）。
  */
 public final class MojunFloatingSwordRenderer {
+    private static final int SWORDS = 3;
     private static final long WAVE_NANOS = 300_000_000L;
     private static final Map<Integer, Wave> WAVES = new HashMap<>();
 
@@ -23,9 +24,8 @@ public final class MojunFloatingSwordRenderer {
 
     private MojunFloatingSwordRenderer() {}
 
-    /** 客户端收到服务端裁决波次。 */
     public static void onWave(MojunNetwork.VerdictWave packet) {
-        if (packet.dirs().length == 18) {
+        if (packet.dirs().length == SWORDS * 3) {
             WAVES.put(packet.ownerId(), new Wave(System.nanoTime(), packet.dirs()));
         }
     }
@@ -62,13 +62,13 @@ public final class MojunFloatingSwordRenderer {
         float age = state.ageInTicks;
         PoseStack ps = event.getPoseStack();
 
-        for (int i = 0; i < 6; i++) {
-            int side = (i % 2 == 0) ? -1 : 1;
-            int level = i / 2;
-            float bob = (float) Math.sin(age * 0.06 + level * 1.1) * 0.04F;
-            float wx = side * (0.55F + 0.30F * level);
-            float wy = 1.15F + 0.30F * level + bob;
-            float wz = -0.35F - 0.10F * level;
+        for (int i = 0; i < SWORDS; i++) {
+            float t = i / (float) (SWORDS - 1);           // 0..1 沿翼弧
+            float bob = (float) Math.sin(age * 0.06 + i * 1.1) * 0.04F;
+            // 单侧弧线：越往外越高越后，三把依次倾斜成羽翼弧度
+            float wx = -(0.42F + 0.62F * t);
+            float wy = 1.02F + 0.52F * t + 0.10F * (float) Math.sin(t * Math.PI) + bob;
+            float wz = -0.30F - 0.30F * t;
             float dx = 0.0F, dy = 0.0F, dz = 0.0F;
             if (dash > 0.0F) {
                 float[] dirs = wave.dirs();
@@ -80,10 +80,10 @@ public final class MojunFloatingSwordRenderer {
             ps.translate(wx + dx * 3.2F * dash,
                 wy + dy * 3.2F * dash,
                 wz + dz * 3.2F * dash);
-            float wing = side * (15.0F + 22.0F * level) * (1.0F - dash);
-            ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(wing)));
+            float tilt = (14.0F + 34.0F * t) * (1.0F - dash);   // 递增倾斜，更有弧度
+            ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(-tilt)));
+            ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(-12.0F * t + 20.0F * dash)));
             ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-10.0F + 65.0F * dash)));
-            ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(side * 20.0F * dash)));
             ps.scale(0.62F, 0.62F, 0.62F);
             renderState.submit(ps, event.getNodeCollector(), state.lightCoords, 0, 0);
             ps.popPose();

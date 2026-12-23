@@ -15,7 +15,7 @@ public final class MojunNetwork {
 
     public record AttackState(boolean active, boolean sprinting) {}
 
-    /** ownerId + 6 组单位方向向量（18 个 float），供客户端播放六剑冲刺。 */
+    /** ownerId + 3 组单位方向向量（9 个 float），供客户端播放三剑冲刺。 */
     public record VerdictWave(int ownerId, float[] dirs) {}
 
     private MojunNetwork() {}
@@ -36,9 +36,9 @@ public final class MojunNetwork {
                 for (float f : msg.dirs()) buf.writeFloat(f);
             })
             .decoder(buf -> {
-                float[] dirs = new float[18];
+                float[] dirs = new float[9];
                 int owner = buf.readInt();
-                for (int i = 0; i < 18; i++) dirs[i] = buf.readFloat();
+                for (int i = 0; i < 9; i++) dirs[i] = buf.readFloat();
                 return new VerdictWave(owner, dirs);
             })
             .consumerMainThread((msg, ctx) -> MojunFloatingSwordRenderer.onWave(msg))

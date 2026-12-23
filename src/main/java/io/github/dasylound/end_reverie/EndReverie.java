@@ -929,6 +929,9 @@ public final class EndReverie {
             // 所有视角可见的浮空墨均（含其他玩家）
             net.minecraftforge.client.event.RenderLivingEvent.Post.BUS.addListener(
                 MojunFloatingSwordRenderer::onRenderLiving);
+            // 开场「抚剑入墨」的屏幕空间水平展示层
+            net.minecraftforge.client.event.AddGuiOverlayLayersEvent.BUS.addListener(
+                MojunDrawOverlay::onAddLayers);
         }
     }
 }

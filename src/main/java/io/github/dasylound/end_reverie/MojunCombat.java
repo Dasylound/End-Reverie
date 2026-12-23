@@ -30,8 +30,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * 墨均服务端战斗（天顶剑式）：长按每 0.3s 锁定 15 格内最多 6 个目标，
- * 6 把浮空剑从背后沿各目标方向冲刺斩击；消耗耐久、施加墨缚、广播波次与墨痕。
+ * 墨均服务端战斗（天顶剑式）：长按每 0.3s 锁定 15 格内最多 3 个目标，
+ * 3 把羽翼浮空剑从背后沿各目标方向冲刺斩击；消耗耐久、施加墨缚、广播波次与墨痕。
  * 长按期间移动速度 ×0.6。死亡消息走自定义 damage type「墨均裁决」。
  */
 public final class MojunCombat {
@@ -39,7 +39,7 @@ public final class MojunCombat {
     private static final double RANGE = 15.0;
     private static final double COS_THRESHOLD = 0.85;
     private static final int STATE_TIMEOUT_TICKS = 10;
-    private static final int SWORDS = 6;
+    private static final int SWORDS = 3;
     private static final Identifier SLOW_ID =
         Identifier.fromNamespaceAndPath(EndReverie.MODID, "mojun_hold_slow");
     private static final Identifier VERDICT_TYPE =
