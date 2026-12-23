@@ -494,12 +494,15 @@ public final class EndReverie {
             .repairable(SILVER_TOOL_MATERIALS))
     );
 
-    // 吸血鬼掉落物：吸血鬼之心（下级/高级通用）、该隐族石板（仅高级吸血鬼 20% 掉落）
+    // 吸血鬼掉落物：吸血鬼之心（下级/高级通用）、该隐族石板（仅高级吸血鬼 20%）、血封眼眸（仅高级吸血鬼 5%）
     public static final RegistryObject<Item> VAMPIRE_HEART = ITEMS.register("vampire_heart",
         () -> new Item(new Item.Properties().setId(ITEMS.key("vampire_heart")))
     );
     public static final RegistryObject<Item> CAIN_TABLET = ITEMS.register("cain_tablet",
         () -> new Item(new Item.Properties().setId(ITEMS.key("cain_tablet")))
+    );
+    public static final RegistryObject<Item> BLOOD_SEALED_EYES = ITEMS.register("blood_sealed_eyes",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("blood_sealed_eyes")))
     );
 
     // 银矿石：照搬金矿（硬度3.0/3.0、石头声、需铁级工具、0经验），掉落由 loot table 控制
@@ -850,6 +853,7 @@ public final class EndReverie {
                 output.accept(SILVER_CROSS.get());
                 output.accept(VAMPIRE_HEART.get());
                 output.accept(CAIN_TABLET.get());
+                output.accept(BLOOD_SEALED_EYES.get());
                 output.accept(SILVER_HELMET.get());
                 output.accept(SILVER_CHESTPLATE.get());
                 output.accept(SILVER_LEGGINGS.get());
