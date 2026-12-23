@@ -555,7 +555,7 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("cain_tablet")))
     );
     public static final RegistryObject<Item> BLOOD_SEALED_EYES = ITEMS.register("blood_sealed_eyes",
-        () -> new Item(new Item.Properties().setId(ITEMS.key("blood_sealed_eyes")))
+        () -> new BloodSealedEyesItem(new Item.Properties().setId(ITEMS.key("blood_sealed_eyes")))
     );
 
     // 狼人掉落物：都蓝眼眸 10%、野性指爪 50%、狼人皮毛 100%
@@ -1068,6 +1068,8 @@ public final class EndReverie {
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MojunCombat::onPlayerTick);
         LivingHurtEvent.BUS.addListener(MojunCombat::onHurt);
         LivingDeathEvent.BUS.addListener(MojunCombat::onDeath);
+        // 血封眼眸：嗜血攻击回血 + 溢出补饱食度/饱和度
+        LivingHurtEvent.BUS.addListener(BloodLustEvents::onLivingHurt);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 银十字架与高级吸血鬼交易 / 友方输血与治疗
