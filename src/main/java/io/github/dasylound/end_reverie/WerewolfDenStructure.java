@@ -17,7 +17,7 @@ import java.util.Optional;
 
 /**
  * 「狼人巢穴」自定义结构：由 {@link CainGraveyardRegions} 保证每一连通墓地片
- * 至少有一个巢穴，位置落在同片城堡之外（中心距 ≥112 格、占地净空 ≥40 格）的半坡上，
+ * 至少有一个巢穴，位置落在同片城堡之外（中心距 ≥256 格、占地净空 ≥128 格）的半坡上，
  * 洞口朝 -Z（坡下），后部埋入山体；模板自带 4 只狼人（一组一个洞穴）。
  *
  * 与 cain_castle 共用 structure_set placement，但每片使用互不相同、相隔 ≥160 格的
@@ -38,11 +38,11 @@ public class WerewolfDenStructure extends Structure {
     /** 巢穴中心距负责候选 chunk 中心的最大偏移（格），保证 20×15 模板全在 ±8 区块内 */
     private static final int MAX_OFFSET_FROM_START = 96;
 
-    /** 巢穴占地与城堡占地之间至少留出的水平空隙 */
-    private static final int CASTLE_EDGE_BUFFER = 40;
+    /** 巢穴占地与城堡占地之间至少留出的水平空隙（小片墓地兜底 96 格） */
+    private static final int CASTLE_EDGE_BUFFER = 128;
     /** 巢穴距同片城堡中心的搜索区间 */
-    private static final int MIN_CASTLE_DIST = 112;
-    private static final int MAX_CASTLE_DIST = 420;
+    private static final int MIN_CASTLE_DIST = 256;
+    private static final int MAX_CASTLE_DIST = 720;
 
     public static final MapCodec<WerewolfDenStructure> CODEC = Structure.simpleCodec(WerewolfDenStructure::new);
     public static final StructureType<WerewolfDenStructure> TYPE = () -> CODEC;
@@ -100,10 +100,12 @@ public class WerewolfDenStructure extends Structure {
         int centerX = start.getMiddleBlockX();
         int centerZ = start.getMiddleBlockZ();
 
-        // 仅放宽坡度（保证总能找到半坡洞口），中心距与城堡净空是硬约束，绝不放宽
-        for (int pass = 0; pass < 2; pass++) {
-            int minSlope = pass == 0 ? MIN_SLOPE : 0;
-            int maxSlope = pass == 0 ? MAX_SLOPE : 14;
+        // 优先 256 格中心距 / 128 格净空；小片墓地退到 192 / 96，绝不放宽到贴墙
+        for (int pass = 0; pass < 4; pass++) {
+            int minDist = pass < 2 ? MIN_CASTLE_DIST : 192;
+            int minEdge = pass < 2 ? CASTLE_EDGE_BUFFER : 96;
+            int minSlope = (pass % 2 == 0) ? MIN_SLOPE : 0;
+            int maxSlope = (pass % 2 == 0) ? MAX_SLOPE : 14;
             int bestScore = Integer.MIN_VALUE;
             int bestX = 0, bestZ = 0, bestFrontY = 0;
             boolean found = false;
@@ -116,8 +118,8 @@ public class WerewolfDenStructure extends Structure {
                         Math.floorDiv(cz, CainGraveyardRegions.CELL))) continue;
 
                     double dist = Math.hypot(cx - castle.getX(), cz - castle.getZ());
-                    if (dist < MIN_CASTLE_DIST || dist > MAX_CASTLE_DIST) continue;
-                    if (tooCloseToCastle(castle, cx, cz, MIN_CASTLE_DIST, CASTLE_EDGE_BUFFER)) continue;
+                    if (dist < minDist || dist > MAX_CASTLE_DIST) continue;
+                    if (tooCloseToCastle(castle, cx, cz, minDist, minEdge)) continue;
 
                     int frontZ = cz - SIZE_Z / 2;
                     int backZ = cz + SIZE_Z / 2;
@@ -130,7 +132,7 @@ public class WerewolfDenStructure extends Structure {
                     if (!isGraveyard(context, cx, frontY, frontZ)
                         || !isGraveyard(context, cx, backY, backZ)) continue;
 
-                    int score = 40 - Math.abs(slope - IDEAL_SLOPE) * 3 + frontY / 8 + (int) (dist / 32);
+                    int score = 40 - Math.abs(slope - IDEAL_SLOPE) * 3 + frontY / 8 + (int) (dist / 8);
                     if (score > bestScore) {
                         bestScore = score;
                         bestX = cx;

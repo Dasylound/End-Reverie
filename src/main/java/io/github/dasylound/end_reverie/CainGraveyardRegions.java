@@ -43,11 +43,11 @@ public final class CainGraveyardRegions {
     public static final int WINDOW_RADIUS = 32;
     /** 候选 chunk 周围扫描其负责锚点的半径（cell）；候选间距 128 格 = 2 cell，取 ±4 cell 覆盖全部可能锚点 */
     private static final int CANDIDATE_SCAN_RADIUS = 4;
-    /** 巢穴候选反查锚点的半径（cell）；巢穴候选可与城堡候选相隔约 2~3 个 spacing */
-    private static final int DEN_CANDIDATE_SCAN_RADIUS = 7;
-    /** 巢穴候选与城堡候选之间的最小/理想距离（格），保证两结构占地之间留有足够空隙 */
-    private static final int DEN_MIN_CASTLE_GAP = 160;
-    private static final int DEN_IDEAL_CASTLE_GAP = 192;
+    /** 巢穴候选反查锚点的半径（cell）；巢穴候选可与城堡候选相隔约 3~4 个 spacing */
+    private static final int DEN_CANDIDATE_SCAN_RADIUS = 10;
+    /** 巢穴候选与城堡候选之间的最小/理想距离（格），保证两结构在视野中明显分离 */
+    private static final int DEN_MIN_CASTLE_GAP = 288;
+    private static final int DEN_IDEAL_CASTLE_GAP = 384;
     private static final int WINDOW_DIAMETER = WINDOW_RADIUS * 2 + 1;
 
     private record CellKey(long seed, int cx, int cz) {}
@@ -179,8 +179,8 @@ public final class CainGraveyardRegions {
         int baseCZ = Math.floorDiv(anchorZ >> 4, spacing) * spacing;
         ChunkPos best = null;
         double bestScore = -Double.MAX_VALUE;
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
                 ChunkPos c = placement.getPotentialStructureChunk(
                     context.seed(), baseCX + dx * spacing, baseCZ + dz * spacing);
                 if (c.equals(castle)) continue;
@@ -190,7 +190,7 @@ public final class CainGraveyardRegions {
                 if (fromCastle < DEN_MIN_CASTLE_GAP) continue;
                 double fromAnchor = Math.hypot(
                     c.getMiddleBlockX() - anchorX, c.getMiddleBlockZ() - anchorZ);
-                if (fromAnchor > 384) continue;
+                if (fromAnchor > 640) continue;
                 // 候选附近必须仍在本片墓地内，才能找到合法半坡洞口
                 boolean inComp = false;
                 for (int sx = -64; sx <= 64 && !inComp; sx += 64) {
@@ -201,7 +201,7 @@ public final class CainGraveyardRegions {
                     }
                 }
                 if (!inComp) continue;
-                double score = -Math.abs(fromCastle - DEN_IDEAL_CASTLE_GAP) - fromAnchor * 0.25;
+                double score = -Math.abs(fromCastle - DEN_IDEAL_CASTLE_GAP) - fromAnchor * 0.15;
                 if (score > bestScore) {
                     bestScore = score;
                     best = c;
