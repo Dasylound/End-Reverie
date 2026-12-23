@@ -40,7 +40,8 @@ public class CainCastlePiece extends TemplateStructurePiece {
         return new StructurePlaceSettings()
             .setRotation(Rotation.NONE)
             .setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING)
-            .setIgnoreEntities(false);
+            // 实体改由 CainCastleEntities 逐区块幂等生成并强制常驻，避免多阶段重复放置
+            .setIgnoreEntities(true);
     }
 
     public CainCastlePiece(StructureTemplateManager manager, BlockPos origin) {
@@ -105,6 +106,11 @@ public class CainCastlePiece extends TemplateStructurePiece {
         }
 
         super.postProcess(level, structureManager, generator, random, chunkBox, chunkPos, pos);
+
+        // 逐区块幂等放置 6 只高级吸血鬼与 26 只石像鬼，并强制常驻
+        if (level.getLevel() instanceof ServerLevel server) {
+            CainCastleEntities.spawnFromTemplate(server, chunkBox, origin, null);
+        }
     }
 
     @Override

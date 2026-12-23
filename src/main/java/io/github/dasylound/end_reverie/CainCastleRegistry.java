@@ -45,6 +45,11 @@ public class CainCastleRegistry extends SavedData {
         return level.getDataStorage().computeIfAbsent(TYPE);
     }
 
+    /** 已登记城堡中心快照 */
+    public List<BlockPos> getCastles() {
+        return List.copyOf(castles);
+    }
+
     /** 水平方向上到最近已登记城堡中心的距离；无城堡时返回 Double.MAX_VALUE */
     public static double distanceToNearestCastle(ServerLevel level, int x, int z) {
         double best = Double.MAX_VALUE;

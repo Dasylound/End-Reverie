@@ -1035,6 +1035,7 @@ public final class EndReverie {
         net.minecraftforge.event.entity.player.PlayerEvent.ItemSmeltedEvent.BUS.addListener(ModEvents::onGemSmelted);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(ModEvents::onCrystalEquipTick);
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(LowerVampirePopulation::onServerTick);
+        net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(CainCastleEntities::ensureCastleVampires);
         net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(LowerVampirePopulation::onFinalizeSpawn);
         net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(WerewolfPopulation::onFinalizeSpawn);
 
