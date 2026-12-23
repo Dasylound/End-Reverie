@@ -21,6 +21,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -32,8 +33,8 @@ import java.util.UUID;
 /**
  * 墨均服务端战斗（天顶剑式）：长按每 0.3s 锁定 15 格内最多 3 个目标，
  * 广播目标 ID 与随机入刺侧角，客户端把剑渲染成从目标任意一侧穿刺贯穿；
- * 消耗耐久、施加墨缚、撒亮色墨痕。长按期间移动速度 ×0.85。
- * 死亡消息走自定义 damage type「墨均裁决」。
+ * 消耗耐久、施加墨缚、撒亮色墨痕。长按期间移动速度 ×0.85，并附带 30% 免伤
+ * 与墨色护体粒子（「墨甲」）。死亡消息走自定义 damage type「墨均裁决」。
  */
 public final class MojunCombat {
     private static final int INTERVAL_TICKS = 6;
@@ -41,6 +42,7 @@ public final class MojunCombat {
     private static final double COS_THRESHOLD = 0.85;
     private static final int STATE_TIMEOUT_TICKS = 10;
     private static final int SWORDS = 3;
+    private static final float GUARD_MULTIPLIER = 0.70F;
     private static final Identifier SLOW_ID =
         Identifier.fromNamespaceAndPath(EndReverie.MODID, "mojun_hold_slow");
     private static final Identifier VERDICT_TYPE =
@@ -49,6 +51,8 @@ public final class MojunCombat {
         new DustParticleOptions(0x5A6076, 1.0F);
     private static final DustParticleOptions SPRINT_INK =
         new DustParticleOptions(0x9AA6C0, 0.9F);
+    private static final DustParticleOptions GUARD_INK =
+        new DustParticleOptions(0x3A4056, 1.1F);
 
     private static final Map<UUID, HoldState> HOLDING = new HashMap<>();
 
@@ -86,9 +90,28 @@ public final class MojunCombat {
             return;
         }
         applySlow(player);
+        // 墨甲：长按减速期间绕身撒墨色护体粒子，让黑色效果成为看得见的防御态
+        if (now % 4 == 0) {
+            level.sendParticles(GUARD_INK, player.getX(), player.getY() + 1.0, player.getZ(),
+                6, 0.42, 0.85, 0.42, 0.02);
+        }
         if (now - state.lastAttack < INTERVAL_TICKS) return;
         state.lastAttack = now;
         performVerdict(player, level, state.sprinting);
+    }
+
+    /** 长按减速（墨甲）期间受到的伤害降低 30%。 */
+    public static void onHurt(LivingHurtEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (!isGuarded(player)) return;
+        event.setAmount(event.getAmount() * GUARD_MULTIPLIER);
+    }
+
+    private static boolean isGuarded(ServerPlayer player) {
+        if (!(player.getMainHandItem().getItem() instanceof MojunItem)) return false;
+        HoldState state = HOLDING.get(player.getUUID());
+        return state != null
+            && player.level().getGameTime() - state.lastSeen < STATE_TIMEOUT_TICKS;
     }
 
     private static void performVerdict(ServerPlayer player, ServerLevel level, boolean sprinting) {

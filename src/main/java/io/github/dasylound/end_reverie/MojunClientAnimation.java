@@ -21,8 +21,9 @@ import org.joml.Quaternionf;
  * 1) 抚剑入墨：剑完全脱离手、水平横在视野正中（剑尖在左、柄在右），手先不在剑上；
  *    随后真实右手从左边（剑尖）抚到右边（剑柄），整剑由白转黑（17 帧水墨羽化擦除）。
  *    中性 firstperson display 消除了 item/handheld 的 [0,-90,25] 干扰。
- * 2) 攻击三式：跟随原版挥剑节奏或服务端裁决波次触发，剑从空中劈砍，
- *    允许打断，沿轨迹撒亮色墨痕拖尾。长按状态发给服务端结算范围伤害与减速。
+ * 2) 攻击：跟随原版挥剑节奏或服务端裁决波次触发，沿轨迹撒亮色墨痕拖尾，
+ *    允许打断；手持剑不叠自定义姿态，保持原版正常持剑/挥剑动作。
+ *    长按状态发给服务端结算范围伤害、减速与免伤。
  *    非第一人称视角的浮空剑与目标穿身剑由 MojunFloatingSwordRenderer 负责。
  */
 public final class MojunClientAnimation {
@@ -165,43 +166,30 @@ public final class MojunClientAnimation {
         }
     }
 
-    /** 浮空基线：墨均平时也悬浮在右手前一点点，不握在手上。 */
-    private static void applyFloatingBase(PoseStack ps) {
-        ps.translate(-0.14F, 0.10F, -0.22F);
-    }
-
-    /** 开场：剑脱离手、水平完整横在视野正中；非动画期回到浮空基线。 */
+    /** 开场：剑脱离手、水平完整横在视野正中；非动画期完全交还原版正常持剑动作。 */
     public static void onRenderHand(RenderHandEvent event) {
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
         if (!(event.getItemStack().getItem() instanceof MojunItem)) return;
+        if (!isActive()) return;
         PoseStack ps = event.getPoseStack();
-        if (isActive()) {
-            float t = progress();
-            float lift = smoothstep(0.0F, 0.16F, t);
-            float fade = 1.0F - smoothstep(0.86F, 1.0F, t);
-            float stroke = smoothstep(0.20F, 0.82F, t);
-            float bob = (float) Math.sin(t * Math.PI * 6.0F) * 0.012F * lift;
-            // 中性 display 下贴图平面正对相机；贴图剑轴为左上->右下，转 +45° 拉成水平，
-            // 再前移到视野正中并放大，保证整剑完整可见
-            ps.translate(-0.10F * lift, 0.06F * lift + bob, -0.62F * lift);
-            float zoom = 1.0F + 0.55F * lift;
-            ps.scale(zoom, zoom, zoom);
-            ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F * lift * fade)));
-            ps.translate(-0.06F * (float) Math.sin(stroke * Math.PI), 0.0F, 0.0F);
-            return;
-        }
-        applyFloatingBase(ps);
-        if (isAttackActive()) applyAttackPose(ps);
+        float t = progress();
+        // 0.78..0.84 与擦除结束点（0.82）对齐：frame_16 换回原版 display 时横置已归零
+        float fade = 1.0F - smoothstep(0.78F, 0.84F, t);
+        float lift = smoothstep(0.0F, 0.16F, t) * fade;
+        float stroke = smoothstep(0.20F, 0.82F, t);
+        float bob = (float) Math.sin(t * Math.PI * 6.0F) * 0.012F * lift;
+        // 开场帧为中性 display，贴图平面正对相机；剑轴左上->右下，转 +45° 拉成水平，
+        // 再前移到视野正中并放大，保证整剑完整可见
+        ps.translate(-0.10F * lift, 0.06F * lift + bob, -0.62F * lift);
+        float zoom = 1.0F + 0.55F * lift;
+        ps.scale(zoom, zoom, zoom);
+        ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F * lift)));
+        ps.translate(-0.06F * (float) Math.sin(stroke * Math.PI), 0.0F, 0.0F);
     }
 
     /** 右手：开场前段后撤出画（手没放上去），抚剑阶段真实手臂从左（剑尖）抚到右（剑柄）。 */
     public static void onRenderArm(RenderArmEvent event) {
         if (event.getArm() != HumanoidArm.RIGHT) return;
-        if (isAttackActive()) {
-            float k = attackCurve(attackProgress(), attackType);
-            event.getPoseStack().translate(-0.18F * k, 0.12F * Math.abs(k), 0.32F * k);
-            return;
-        }
         if (!isActive()) return;
         float t = progress();
         PoseStack ps = event.getPoseStack();
@@ -230,40 +218,6 @@ public final class MojunClientAnimation {
             double dz = (Math.random() - 0.5) * 0.16;
             level.addParticle(INK_PARTICLE, pos.x + dx, pos.y + dy, pos.z + dz,
                 (Math.random() - 0.5) * 0.02, 0.015 + Math.random() * 0.02, (Math.random() - 0.5) * 0.02);
-        }
-    }
-
-    /** 蓄力(0..0.18) → 爆发(0.18..0.55) → 收势回弹(0.55..1)；下劈落点带顿挫。 */
-    private static float attackCurve(float t, int type) {
-        if (t < 0.18F) return -0.18F * smoothstep(0.0F, 0.18F, t);
-        if (t < 0.55F) {
-            if (type == 1 && t > 0.50F) return 1.0F;
-            float u = (t - 0.18F) / 0.37F;
-            return -0.18F + 1.18F * u * u;
-        }
-        float u = (t - 0.55F) / 0.45F;
-        return (1.0F - u) + 0.14F * (float) Math.sin(u * Math.PI * 2.0F) * (1.0F - u);
-    }
-
-    /** 三式姿态：剑从空中劈砍（横斩 / 下劈 / 突刺）。 */
-    private static void applyAttackPose(PoseStack ps) {
-        float k = attackCurve(attackProgress(), attackType);
-        float a = Math.abs(k);
-        switch (attackType) {
-            case 0 -> {  // 横斩
-                ps.translate(-0.62F * (1.0F - k), 0.06F * a, 0.20F * a);
-                ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(85.0F - 170.0F * (k + 0.18F) / 1.18F)));
-                ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(28.0F * a)));
-            }
-            case 1 -> {  // 下劈
-                ps.translate(0.0F, 0.60F * (1.0F - k) - 0.22F * k, 0.18F * a);
-                ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-85.0F + 165.0F * (k + 0.18F) / 1.18F)));
-                ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(14.0F * a)));
-            }
-            default -> {  // 突刺
-                ps.translate(0.0F, 0.0F, -0.88F * k);
-                ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-20.0F * k)));
-            }
         }
     }
 
