@@ -936,13 +936,13 @@ public final class EndReverie {
     public EndReverie(FMLJavaModLoadingContext context) {
         var modBusGroup = context.getModBusGroup();
 
-        // 该隐族城堡：自定义结构类型与模板 Piece 类型（世界生成 JSON 按 id 引用）
-        net.minecraft.core.Registry.register(
-            net.minecraft.core.registries.BuiltInRegistries.STRUCTURE_TYPE,
-            id("cain_castle"), CainCastleStructure.TYPE);
-        net.minecraft.core.Registry.register(
-            net.minecraft.core.registries.BuiltInRegistries.STRUCTURE_PIECE,
-            id("cain_castle_piece"), CainCastlePiece.TYPE);
+        // 该隐族城堡：自定义结构类型与模板 Piece 类型（必须在注册表冻结前通过 RegisterEvent 注册）
+        net.minecraftforge.registries.RegisterEvent.getBus(modBusGroup).addListener(event -> {
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_TYPE,
+                id("cain_castle"), () -> CainCastleStructure.TYPE);
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_PIECE,
+                id("cain_castle_piece"), () -> CainCastlePiece.TYPE);
+        });
 
         // Register the commonSetup method for modloading
         FMLCommonSetupEvent.getBus(modBusGroup).addListener(this::commonSetup);
