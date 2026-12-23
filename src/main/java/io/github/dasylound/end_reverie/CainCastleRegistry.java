@@ -57,19 +57,20 @@ public class CainCastleRegistry extends SavedData {
         return best;
     }
 
-    /** 返回 true 表示允许在此处放置城堡；false 表示同片墓地已有城堡 */
-    public boolean tryRegister(ServerLevel level, BlockPos center) {
+    /** 登记城堡中心，供狼人等系统查询距离；同址 32 格内不重复登记 */
+    public void register(BlockPos center) {
         for (BlockPos existing : castles) {
-            // 同一座城堡的逐区块 postProcess 重复调用：放行但不重复登记
             if (existing.distSqr(center) < 32L * 32L) {
-                return true;
-            }
-            if (sameGraveyard(level, existing, center)) {
-                return false;
+                return;
             }
         }
         castles.add(center.immutable());
         setDirty();
+    }
+
+    /** 旧接口保留兼容：现在每片墓地的唯一性由 CainGraveyardRegions 确定性保证 */
+    public boolean tryRegister(ServerLevel level, BlockPos center) {
+        register(center);
         return true;
     }
 

@@ -62,16 +62,15 @@ public class CainCastlePiece extends TemplateStructurePiece {
         BlockPos pos
     ) {
         BlockPos origin = this.templatePosition();
-        // 每个该隐墓地群系只保留一座城堡：同片墓地已有城堡则整个跳过（不平整地形、不放实体）
+        // 每片墓地恰好一座城堡由 CainGraveyardRegions 在选址阶段确定性保证，
+        // 这里只登记中心供狼人等系统查询距离，不再依赖生成顺序做去重拦截
         if (level.getLevel() instanceof ServerLevel serverLevel) {
             BlockPos center = new BlockPos(
                 origin.getX() + CainCastleStructure.SIZE_X / 2,
                 origin.getY(),
                 origin.getZ() + CainCastleStructure.SIZE_Z / 2
             );
-            if (!CainCastleRegistry.get(serverLevel).tryRegister(serverLevel, center)) {
-                return;
-            }
+            CainCastleRegistry.get(serverLevel).register(center);
         }
         int ox = origin.getX();
         int oy = origin.getY();

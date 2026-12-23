@@ -66,18 +66,6 @@ public class WerewolfDenPiece extends TemplateStructurePiece {
         int oy = origin.getY();
         int oz = origin.getZ();
 
-        // 远离该隐族城堡：已登记城堡 + 纯噪声确定性选址双重检查，
-        // 防止旧存档中已写入的巢穴 start 因城堡尚未登记而刷进城堡底下
-        if (level.getLevel() instanceof ServerLevel serverLevel) {
-            int cx = ox + WerewolfDenStructure.SIZE_X / 2;
-            int cz = oz + WerewolfDenStructure.SIZE_Z / 2;
-            if (CainCastleRegistry.distanceToNearestCastle(serverLevel, cx, cz)
-                < WerewolfPopulation.CASTLE_MIN_DISTANCE
-                || WerewolfDenStructure.isNearCastle(serverLevel, cx, cz)) {
-                return;
-            }
-        }
-
         int x0 = Math.max(chunkBox.minX(), ox);
         int x1 = Math.min(chunkBox.maxX(), ox + WerewolfDenStructure.SIZE_X - 1);
         int z0 = Math.max(chunkBox.minZ(), oz);
