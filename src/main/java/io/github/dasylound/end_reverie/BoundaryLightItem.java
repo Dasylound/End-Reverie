@@ -16,7 +16,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 界限之光：短刃剑，右键按住蓄力（参考弓箭），松手消耗 2 耐久发射横扫形状的范围火焰（不穿透，类似烈焰人子弹）。
+ * 界限之光：短刃剑，右键按住蓄力（参考弓箭），松手消耗 3 耐久发射横扫形状的范围火焰（不穿透，类似烈焰人子弹）。
  * 火球固定 5 点伤害（与原版烈焰人小火球一致）。
  */
 public class BoundaryLightItem extends Item {
@@ -30,7 +30,7 @@ public class BoundaryLightItem extends Item {
     private static final float SCATTER_DEG = 6.0F;
     /** 单颗火球伤害（与原版烈焰人子弹一致，不随蓄力变化）。 */
     private static final float BASE_FIREBALL_DAMAGE = 5.0F;
-    private static final int DURABILITY_COST = 2;
+    private static final int DURABILITY_COST = 3;
 
     public BoundaryLightItem(Properties properties) {
         super(properties);

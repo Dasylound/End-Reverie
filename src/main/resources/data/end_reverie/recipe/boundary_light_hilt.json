@@ -2,9 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    ".F.",
+    " F ",
     "DBD",
-    ".D."
+    " D "
   ],
   "key": {
     "F": "minecraft:wind_charge",
