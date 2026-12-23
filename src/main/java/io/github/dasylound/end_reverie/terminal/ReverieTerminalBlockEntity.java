@@ -20,11 +20,20 @@ public class ReverieTerminalBlockEntity extends BlockEntity implements MenuProvi
     public static final int GRID = 5;
     public static final int SIZE = GRID * GRID;
     private final ItemStack[] items = new ItemStack[SIZE];
+    /** 动力槽：放入红石块后终端才能合成。 */
+    private ItemStack powerItem = ItemStack.EMPTY;
 
     public ReverieTerminalBlockEntity(BlockPos pos, BlockState state) {
         super(EndReverieTerminalRegisters.REVERIE_TERMINAL_BLOCK_ENTITY.get(), pos, state);
         for (int i = 0; i < SIZE; i++) items[i] = ItemStack.EMPTY;
     }
+
+    public ItemStack getPowerItem() { return powerItem; }
+    public void setPowerItem(ItemStack stack) {
+        this.powerItem = stack;
+        setChanged();
+    }
+    public boolean isPowered() { return powerItem.is(net.minecraft.world.item.Items.REDSTONE_BLOCK); }
 
     @Override
     public Component getDisplayName() {
@@ -74,6 +83,7 @@ public class ReverieTerminalBlockEntity extends BlockEntity implements MenuProvi
     @Override protected void loadAdditional(net.minecraft.world.level.storage.ValueInput input) {
         super.loadAdditional(input);
         for (int i = 0; i < SIZE; i++) items[i] = ItemStack.EMPTY;
+        powerItem = input.read("PowerItem", ItemStack.CODEC).orElse(ItemStack.EMPTY);
         for (net.minecraft.world.level.storage.ValueInput child
                 : input.childrenListOrEmpty("Items")) {
             int slot = child.getIntOr("Slot", -1);
@@ -85,6 +95,9 @@ public class ReverieTerminalBlockEntity extends BlockEntity implements MenuProvi
 
     @Override protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput output) {
         super.saveAdditional(output);
+        if (!powerItem.isEmpty()) {
+            output.store("PowerItem", ItemStack.CODEC, powerItem);
+        }
         var list = output.childrenList("Items");
         for (int i = 0; i < SIZE; i++) {
             if (!items[i].isEmpty()) {

@@ -56,19 +56,20 @@ public class BoundaryLightItem extends Item {
 
     /** 松手按蓄力时长发射横扫火焰，每颗固定 5 点伤害。 */
     @Override
-    public boolean releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeCharged) {
+    public boolean releaseUsing(ItemStack stack, Level level, LivingEntity entity, int remainingUseTicks) {
         if (!level.isClientSide() && entity instanceof Player player) {
-            fire(player, stack, timeCharged);
+            int chargedTicks = getUseDuration(stack, entity) - remainingUseTicks;
+            fire(player, stack, chargedTicks);
         }
-        return super.releaseUsing(stack, level, entity, timeCharged);
+        return super.releaseUsing(stack, level, entity, remainingUseTicks);
     }
 
     /** 松手发射横扫火焰：初始 1 颗，每蓄力 5 tick 多 1 颗，最多 5 颗，带扇形散射，命中即消失。 */
-    private static void fire(Player player, ItemStack stack, int timeCharged) {
+    private static void fire(Player player, ItemStack stack, int chargedTicks) {
         if (!(stack.getItem() instanceof BoundaryLightItem)) return;
         if (stack.getDamageValue() + DURABILITY_COST > stack.getMaxDamage()) return;
 
-        int count = Math.min(MAX_FIREBALLS, 1 + Math.max(0, timeCharged) / TICKS_PER_EXTRA_FIREBALL);
+        int count = Math.min(MAX_FIREBALLS, 1 + Math.max(0, chargedTicks) / TICKS_PER_EXTRA_FIREBALL);
         Level level = player.level();
         Vec3 dir = player.getViewVector(1.0F).normalize();
         Vec3 right = new Vec3(-dir.z, 0.0, dir.x);

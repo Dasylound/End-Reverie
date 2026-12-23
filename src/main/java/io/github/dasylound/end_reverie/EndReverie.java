@@ -117,6 +117,19 @@ public final class EndReverie {
         net.minecraftforge.registries.DeferredRegister.create(net.minecraft.core.registries.Registries.RECIPE_TYPE, MODID);
     public static final net.minecraftforge.registries.DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> INFERNAL_CHEF_RECIPE_SERIALIZERS =
         net.minecraftforge.registries.DeferredRegister.create(net.minecraft.core.registries.Registries.RECIPE_SERIALIZER, MODID);
+
+    /** 黑碧玺矿放置过滤：仅在周围有大片花岗岩处生成。 */
+    public static final net.minecraftforge.registries.DeferredRegister<
+        net.minecraft.world.level.levelgen.placement.PlacementModifierType<?>> PLACEMENT_MODIFIER_TYPES =
+        net.minecraftforge.registries.DeferredRegister.create(Registries.PLACEMENT_MODIFIER_TYPE, MODID);
+    public static final RegistryObject<net.minecraft.world.level.levelgen.placement.PlacementModifierType<GraniteAreaFilter>> GRANITE_AREA_FILTER =
+        PLACEMENT_MODIFIER_TYPES.register("granite_area", () ->
+            new net.minecraft.world.level.levelgen.placement.PlacementModifierType<GraniteAreaFilter>() {
+                @Override
+                public com.mojang.serialization.MapCodec<GraniteAreaFilter> codec() {
+                    return com.mojang.serialization.MapCodec.unit(GraniteAreaFilter.INSTANCE);
+                }
+            });
     @SuppressWarnings("unchecked")
     public static final net.minecraftforge.registries.RegistryObject<net.minecraft.world.item.crafting.RecipeType<net.minecraft.world.item.crafting.SmeltingRecipe>> INFERNAL_CHEF_SMELTING =
         INFERNAL_CHEF_RECIPE_TYPES.register("infernal_chef_smelting", () ->
@@ -219,6 +232,35 @@ public final class EndReverie {
                     EquipmentSlotGroup.MAINHAND)
                 .add(ForgeMod.SWIM_SPEED.getHolder().get(),
                     new AttributeModifier(id("grasp_swim_speed"), 0.8, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .build())
+        )
+    );
+
+    // 淬炼水枪晶段：手持 6 攻击 / 1 攻速 / -0.5 距离 / +0.05 移速 / +0.8 游泳速度，
+    // 普通攻击走原版爆炸伤害，暴击触发无友伤且不破方块的末影水晶爆炸；耐久沿用 CRYSTAL（250，不额外提升）
+    public static final RegistryObject<Item> TEMPERED_CRYSTAL = ITEMS.register("tempered_crystal_segment",
+        () -> new io.github.dasylound.end_reverie.item.TemperedCrystalItem(new Item.Properties()
+            .setId(ITEMS.key("tempered_crystal_segment"))
+            .sword(CRYSTAL, 6.0F, -2.0F)
+            .component(net.minecraft.core.component.DataComponents.SWING_ANIMATION,
+                new net.minecraft.world.item.component.SwingAnimation(
+                    net.minecraft.world.item.SwingAnimationType.STAB, 6))
+            .attributes(ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE,
+                    new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, 5.0, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ATTACK_SPEED,
+                    new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, -3.0, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ENTITY_INTERACTION_RANGE,
+                    new AttributeModifier(id("tempered_water_crystal_range"), -0.5, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.MOVEMENT_SPEED,
+                    new AttributeModifier(id("tempered_water_crystal_speed"), 0.05, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND)
+                .add(ForgeMod.SWIM_SPEED.getHolder().get(),
+                    new AttributeModifier(id("tempered_water_crystal_swim"), 0.8, AttributeModifier.Operation.ADD_VALUE),
                     EquipmentSlotGroup.MAINHAND)
                 .build())
         )
@@ -953,6 +995,7 @@ public final class EndReverie {
                 output.accept(SWORD_OF_APOSTLES.get());
                 output.accept(PUNISHING_AXE.get());
                 output.accept(FRAIL_CRYSTAL_GRASP.get());
+                output.accept(TEMPERED_CRYSTAL.get());
                 output.accept(BOUNDARY_LIGHT_HILT.get());
                 output.accept(BOUNDARY_LIGHT.get());
                 output.accept(VIOLET_SURGE.get());
@@ -1049,11 +1092,14 @@ public final class EndReverie {
         VampireEffects.MOB_EFFECTS.register(modBusGroup);
         // 数据组件（银特质）
         DATA_COMPONENTS.register(modBusGroup);
+        PLACEMENT_MODIFIER_TYPES.register(modBusGroup);
 
         // 下级吸血鬼：属性、生成规则、伤害事件
         EntityAttributeCreationEvent.BUS.addListener(EndReverie::onEntityAttributes);
         SpawnPlacementRegisterEvent.BUS.addListener(EndReverie::onSpawnPlacement);
         LivingDamageEvent.BUS.addListener(VampireEvents::onLivingDamage);
+        net.minecraftforge.event.entity.player.CriticalHitEvent.BUS.addListener(
+            io.github.dasylound.end_reverie.item.TemperedCrystalItem::onCriticalHit);
         LivingHurtEvent.BUS.addListener(VampireEvents::onLivingHurt);
         LivingHurtEvent.BUS.addListener(VampireTradeEvents::onLivingHurt);
         LivingHurtEvent.BUS.addListener(VampireTradeEvents::onPlayerHurt);

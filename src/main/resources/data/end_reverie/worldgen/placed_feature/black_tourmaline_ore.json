@@ -3,7 +3,7 @@
   "placement": [
     {
       "type": "minecraft:count",
-      "count": 6
+      "count": 10
     },
     {
       "type": "minecraft:in_square"
@@ -19,6 +19,9 @@
           "absolute": -16
         }
       }
+    },
+    {
+      "type": "end_reverie:granite_area"
     },
     {
       "type": "minecraft:biome"

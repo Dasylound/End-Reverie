@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "combat",
+  "pattern": [
+    "ABC",
+    " DE"
+  ],
+  "key": {
+    "A": "end_reverie:crystal_shadow_tear",
+    "B": "end_reverie:frail_crystal_grasp",
+    "C": "end_reverie:stone_crystal",
+    "D": "minecraft:budding_amethyst",
+    "E": "minecraft:nether_quartz"
+  },
+  "result": {
+    "id": "end_reverie:tempered_crystal_segment",
+    "count": 1
+  }
+}

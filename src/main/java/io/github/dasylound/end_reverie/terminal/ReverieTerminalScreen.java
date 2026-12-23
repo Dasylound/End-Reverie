@@ -11,15 +11,15 @@ import net.minecraft.world.entity.player.Inventory;
 public class ReverieTerminalScreen extends AbstractContainerScreen<ReverieTerminalMenu> {
     private static final Identifier TEXTURE =
         Identifier.fromNamespaceAndPath("end_reverie", "textures/gui/reverie_terminal.png");
-    private static final int WIDTH = 176;
-    private static final int HEIGHT = 228;
+    private static final int WIDTH = 229;
+    private static final int HEIGHT = 215;
 
     public ReverieTerminalScreen(ReverieTerminalMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = WIDTH;
         this.imageHeight = HEIGHT;
-        // 背包主区从 y=133 起，标签放在其上方（按你修正后的贴图再下移 4px）
-        this.inventoryLabelY = 128;
+        // 背包主区从 y=133 起，标签放在其上方
+        this.inventoryLabelY = 122;
     }
 
     @Override
@@ -31,9 +31,9 @@ public class ReverieTerminalScreen extends AbstractContainerScreen<ReverieTermin
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        // 标题「新末终端」再下移 2px；背包标签保持不动
-        graphics.drawString(this.font, this.title, this.imageWidth / 2 - this.font.width(this.title) / 2 + 1, 9, 0xFFFFFFFF, false);
-        graphics.drawString(this.font, this.playerInventoryTitle, 7, this.inventoryLabelY, 0xFF374247, false);
+        // 标题「新末终端」写在 5×5 第一格正上方；背包标签「物品栏」贴在背包上方
+        graphics.drawString(this.font, this.title, 43, 6, 0xFF333333, false);
+        graphics.drawString(this.font, this.playerInventoryTitle, 36, this.inventoryLabelY, 0xFF374247, false);
     }
 
     @Override
