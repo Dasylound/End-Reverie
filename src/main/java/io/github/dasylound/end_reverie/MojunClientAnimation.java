@@ -17,16 +17,17 @@ import net.minecraftforge.event.TickEvent;
 import org.joml.Quaternionf;
 
 /**
- * 墨均第一人称动画（纯客户端，使用 Forge 官方 RenderHandEvent / RenderArmEvent）：
- * 1) 抚剑入墨：主手拿到墨均时触发，约 1.25 秒——剑身悬空浮起（素白），右手自左向右抚过，
- *    剑身随抚过位置由白转黑（17 帧水墨羽化擦除 + 墨滴粒子），最后握柄回位。
- * 2) 攻击三式：左键轮换触发「横斩 / 下劈 / 突刺」，允许打断（含打断抚剑动画），
- *    各自动作姿态 + 沿轨迹的挥剑墨痕粒子。不做音效，不发包，仅第一人称。
+ * 墨均第一人称动画（纯客户端，Forge 官方 RenderHandEvent / RenderArmEvent）：
+ * 1) 抚剑入墨：剑先完全横在身前漂浮、手未放上去；随后右手从左边（剑尖）抚到右边（剑柄），
+ *    整剑随之由白转黑（17 帧水墨羽化擦除）；结束后剑漂浮在右手前一点点。
+ * 2) 攻击三式：跟随原版挥剑节奏轮换「横斩 / 下劈 / 突刺」，剑从空中劈砍，
+ *    允许打断，沿轨迹撒墨痕拖尾。长按状态发给服务端结算范围伤害与减速。
+ *    非第一人称视角的浮空剑由 MojunFloatingSwordRenderer 负责。
  */
 public final class MojunClientAnimation {
     private static final long DURATION_NANOS = 1_250_000_000L;
     private static final long[] ATTACK_DURATIONS_NANOS =
-        {350_000_000L, 450_000_000L, 300_000_000L};  // 横斩 / 下劈 / 突刺
+        {350_000_000L, 450_000_000L, 300_000_000L};
     private static final DustParticleOptions INK_PARTICLE =
         new DustParticleOptions(0x0F0F16, 1.15F);
     private static final DustParticleOptions SLASH_PARTICLE =
@@ -42,6 +43,8 @@ public final class MojunClientAnimation {
     private static int attackSequence = 0;
     private static int lastSwingTime = 0;
     private static int lastSlashStep = -1;
+    private static boolean lastSentAttackDown = false;
+    private static CustomModelData originalData = null;
 
     private MojunClientAnimation() {}
 
@@ -60,7 +63,6 @@ public final class MojunClientAnimation {
         return (float) (elapsed / (double) DURATION_NANOS);
     }
 
-    /** 当前是否正在播放攻击姿态。 */
     public static boolean isAttackActive() {
         return attackType >= 0 && attackStartNanos >= 0
             && System.nanoTime() - attackStartNanos < ATTACK_DURATIONS_NANOS[attackType];
@@ -82,14 +84,13 @@ public final class MojunClientAnimation {
         originalData = null;
     }
 
-    private static CustomModelData originalData = null;
-
     public static void onClientTick(TickEvent.ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null) {
             wasHolding = false;
             lastSwingTime = 0;
+            lastSentAttackDown = false;
             startNanos = -1L;
             attackType = -1;
             attackStartNanos = -1L;
@@ -109,14 +110,22 @@ public final class MojunClientAnimation {
             attackStartNanos = -1L;
             originalData = null;
         }
-        // 跟随原版挥剑节奏：swingTime 上升沿触发，按住左键连击也能逐次轮换
         int swing = player.swingTime;
         if (holding && swing > 0 && swing > lastSwingTime) triggerAttack();
         lastSwingTime = swing;
         wasHolding = holding;
 
+        // 长按状态同步给服务端（状态变化即发，另每 8 tick 续报防止超时）
+        boolean down = mc.options.keyAttack.isDown();
+        boolean sprinting = player.isSprinting();
+        boolean keepAlive = down && (player.level().getGameTime() % 8 == 0);
+        if (down != lastSentAttackDown || keepAlive) {
+            MojunNetwork.sendToServer(new MojunNetwork.AttackState(holding && down, sprinting));
+            lastSentAttackDown = down;
+        }
+
         if (holding) {
-            // 仅客户端视觉：用 custom_model_data.floats[0] 选择 0..16 帧（白→黑）
+            // 仅客户端视觉：custom_model_data.floats[0] 选择 0..16 帧（白→黑）
             float wipe = isActive() ? smoothstep(0.20F, 0.82F, progress()) : 1.0F;
             int frame = Math.round(wipe * 16.0F);
             CustomModelData prev = held.get(DataComponents.CUSTOM_MODEL_DATA);
@@ -142,40 +151,41 @@ public final class MojunClientAnimation {
             int step = (int) (p * 12.0F);
             if (step != lastSlashStep && p > 0.18F && p < 0.80F) {
                 lastSlashStep = step;
-                spawnSlashParticles(mc.level, player, attackType, p);
+                spawnSlashParticles(mc.level, player, attackType, p, sprinting);
             }
         }
     }
 
-    /** 主手持剑整体姿态：攻击三式优先，其次抚剑入墨。 */
+    /** 浮空基线：墨均平时也悬浮在右手前一点点，不握在手上。 */
+    private static void applyFloatingBase(PoseStack ps) {
+        ps.translate(-0.14F, 0.10F, -0.22F);
+    }
+
+    /** 主手持剑姿态：浮空基线 + 攻击三式（优先）或抚剑入墨。 */
     public static void onRenderHand(RenderHandEvent event) {
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
         if (!(event.getItemStack().getItem() instanceof MojunItem)) return;
+        PoseStack ps = event.getPoseStack();
+        applyFloatingBase(ps);
         if (isAttackActive()) {
-            applyAttackPose(event.getPoseStack());
+            applyAttackPose(ps);
             return;
         }
         if (!isActive()) return;
 
         float t = progress();
-        // 先飘起，抚剑结束（stroke 0.82）之后才回握，避免动作重叠
-        float lift = smoothstep(0.0F, 0.18F, t) * (1.0F - smoothstep(0.86F, 1.0F, t));
-        float stroke = smoothstep(0.22F, 0.82F, t);
-        float bob = (float) Math.sin(t * Math.PI * 6.0F) * 0.022F * lift;
-
-        PoseStack ps = event.getPoseStack();
-        // 抬升到视野中央偏右，随后回位
-        ps.translate(-0.26F * lift, 0.14F * lift + bob, 0.10F * lift);
-        // 抚过时轻微横向游走，剑身灵动不僵硬
-        ps.translate(-0.10F * Math.sin(stroke * Math.PI), 0.015F * Math.sin(stroke * Math.PI * 2.0F), 0.0F);
-        // 剑横置 -> 随抚过缓慢转正 -> 回握
-        float tilt = -36.0F * lift + 14.0F * (float) Math.sin(stroke * Math.PI);
-        ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(tilt)));
-        ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(18.0F * Math.sin(stroke * Math.PI))));
-        ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-10.0F * lift)));
+        // 阶段 1（0..0.20）：剑完全横在身前漂浮，手没放过去
+        float lift = smoothstep(0.0F, 0.20F, t) * (1.0F - smoothstep(0.82F, 1.0F, t));
+        // 阶段 2（0.20..0.82）：手从左边（剑尖）抚到右边（剑柄）
+        float stroke = smoothstep(0.20F, 0.82F, t);
+        float bob = (float) Math.sin(t * Math.PI * 6.0F) * 0.018F * lift;
+        ps.translate(-0.48F * lift, 0.26F * lift + bob, -0.30F * lift);
+        ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(-88.0F * lift)));
+        ps.translate(-0.14F * (float) Math.sin(stroke * Math.PI), 0.012F * (float) Math.sin(stroke * Math.PI * 2.0F), 0.0F);
+        ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(12.0F * Math.sin(stroke * Math.PI))));
     }
 
-    /** 右手：攻击时前探配合挥剑，抚剑阶段额外前探配合擦除节奏。 */
+    /** 右手：开场前段后撤出画，抚剑阶段从左（剑尖）移到右（剑柄），攻击时抬臂。 */
     public static void onRenderArm(RenderArmEvent event) {
         if (event.getArm() != HumanoidArm.RIGHT) return;
         if (isAttackActive()) {
@@ -185,9 +195,16 @@ public final class MojunClientAnimation {
         }
         if (!isActive()) return;
         float t = progress();
-        float stroke = (float) Math.sin(Math.PI * smoothstep(0.22F, 0.82F, t));
-        if (stroke <= 0.001F) return;
-        event.getPoseStack().translate(-0.09F * stroke, 0.025F * stroke, 0.05F * stroke);
+        if (t < 0.20F) {
+            // 手还没放上去：后撤出画
+            float hide = smoothstep(0.0F, 0.20F, t);
+            event.getPoseStack().translate(0.0F, 0.0F, -0.75F * hide);
+            return;
+        }
+        float stroke = smoothstep(0.20F, 0.82F, t);
+        float release = 1.0F - smoothstep(0.82F, 1.0F, t);
+        event.getPoseStack().translate((-0.42F + 0.65F * stroke) * release,
+            0.05F * release, 0.10F * release);
     }
 
     private static void spawnInkParticles(ClientLevel level, LocalPlayer player, float wipe) {
@@ -209,44 +226,45 @@ public final class MojunClientAnimation {
     private static float attackCurve(float t, int type) {
         if (t < 0.18F) return -0.18F * smoothstep(0.0F, 0.18F, t);
         if (t < 0.55F) {
-            if (type == 1 && t > 0.50F) return 1.0F;   // 力劈命中瞬间的顿帧
+            if (type == 1 && t > 0.50F) return 1.0F;
             float u = (t - 0.18F) / 0.37F;
-            return -0.18F + 1.18F * u * u;             // easeIn 爆发
+            return -0.18F + 1.18F * u * u;
         }
         float u = (t - 0.55F) / 0.45F;
-        return (1.0F - u) + 0.14F * (float) Math.sin(u * Math.PI * 2.0F) * (1.0F - u);  // 回弹
+        return (1.0F - u) + 0.14F * (float) Math.sin(u * Math.PI * 2.0F) * (1.0F - u);
     }
 
-    /** 三式姿态：横斩（平弧）、下劈（过顶力劈）、突刺（直送回抽）。 */
+    /** 三式姿态：剑从空中劈砍（横斩 / 下劈 / 突刺）。 */
     private static void applyAttackPose(PoseStack ps) {
         float k = attackCurve(attackProgress(), attackType);
         float a = Math.abs(k);
         switch (attackType) {
-            case 0 -> {  // 横斩：大幅平弧 + 腕部翻转
+            case 0 -> {  // 横斩
                 ps.translate(-0.62F * (1.0F - k), 0.06F * a, 0.20F * a);
                 ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(85.0F - 170.0F * (k + 0.18F) / 1.18F)));
                 ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(28.0F * a)));
             }
-            case 1 -> {  // 下劈：抬过顶 -> 竖直力劈
+            case 1 -> {  // 下劈
                 ps.translate(0.0F, 0.60F * (1.0F - k) - 0.22F * k, 0.18F * a);
                 ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-85.0F + 165.0F * (k + 0.18F) / 1.18F)));
                 ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(14.0F * a)));
             }
-            default -> {  // 突刺：剑尖直送、回抽
+            default -> {  // 突刺
                 ps.translate(0.0F, 0.0F, -0.88F * k);
                 ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-20.0F * k)));
             }
         }
     }
 
-    /** 沿挥砍弧线撒 24 个渐变墨痕，形成拖尾刀光。 */
-    private static void spawnSlashParticles(ClientLevel level, LocalPlayer player, int type, float p) {
+    /** 沿挥砍弧线撒渐变墨痕形成拖尾；冲刺时更密更亮。 */
+    private static void spawnSlashParticles(ClientLevel level, LocalPlayer player, int type, float p, boolean sprinting) {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
         Vec3 right = look.cross(new Vec3(0.0, 1.0, 0.0)).normalize();
         Vec3 base = eye.add(look.scale(0.80)).add(new Vec3(0.0, -0.30, 0.0));
-        for (int i = 0; i < 24; i++) {
-            float u = i / 23.0F * Math.min(1.0F, p * 1.4F);
+        int count = sprinting ? 36 : 24;
+        for (int i = 0; i < count; i++) {
+            float u = i / (count - 1.0F) * Math.min(1.0F, p * 1.4F);
             Vec3 pos;
             if (type == 0) {
                 pos = base.add(right.scale(0.65 - 1.30 * u)).add(new Vec3(0.0, 0.12 * Math.sin(u * Math.PI), 0.0));
