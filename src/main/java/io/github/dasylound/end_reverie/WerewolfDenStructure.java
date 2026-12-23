@@ -128,14 +128,16 @@ public class WerewolfDenStructure extends Structure {
         int spacing = placement.spacing();
         int reach = WerewolfPopulation.CASTLE_MIN_DISTANCE
             + Math.max(CainCastleStructure.SIZE_X, CainCastleStructure.SIZE_Z) / 2;
-        int minRx = Math.floorDiv((x - reach) >> 4, spacing);
-        int maxRx = Math.floorDiv((x + reach) >> 4, spacing);
-        int minRz = Math.floorDiv((z - reach) >> 4, spacing);
-        int maxRz = Math.floorDiv((z + reach) >> 4, spacing);
+        // getPotentialStructureChunk 内部会对传入坐标做 floorDiv(..., spacing)，
+        // 因此这里必须传 chunk 坐标（按 spacing 步进），而不是 region 索引。
+        int minChunkX = (x - reach) >> 4;
+        int maxChunkX = (x + reach) >> 4;
+        int minChunkZ = (z - reach) >> 4;
+        int maxChunkZ = (z + reach) >> 4;
 
-        for (int rx = minRx; rx <= maxRx; rx++) {
-            for (int rz = minRz; rz <= maxRz; rz++) {
-                ChunkPos potential = placement.getPotentialStructureChunk(context.seed(), rx, rz);
+        for (int cx = Math.floorDiv(minChunkX, spacing) * spacing; cx <= maxChunkX; cx += spacing) {
+            for (int cz = Math.floorDiv(minChunkZ, spacing) * spacing; cz <= maxChunkZ; cz += spacing) {
+                ChunkPos potential = placement.getPotentialStructureChunk(context.seed(), cx, cz);
                 Optional<BlockPos> summit = summitForChunk(context, potential);
                 if (summit.isPresent() && tooCloseToCastle(summit.get(), x, z)) {
                     return true;

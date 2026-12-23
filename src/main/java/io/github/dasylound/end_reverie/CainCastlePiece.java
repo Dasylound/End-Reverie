@@ -87,9 +87,9 @@ public class CainCastlePiece extends TemplateStructurePiece {
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
                 int groundY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
-                // 削平高出城堡地板（模板 y=4）的山体，防止山石穿入厅堂
-                int topY = Math.min(groundY, oy + CainCastleStructure.SIZE_Y - 1);
-                for (int y = oy + 4; y <= topY; y++) {
+                // 无条件清空整个城堡模板体积内的原地形、树木与旧结构残留，
+                // 不依赖 WORLD_SURFACE_WG（结构方块可能未计入高度图，导致清空不彻底）
+                for (int y = oy; y <= oy + CainCastleStructure.SIZE_Y - 1; y++) {
                     cursor.set(x, y, z);
                     if (!level.getBlockState(cursor).isAir()) {
                         level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
