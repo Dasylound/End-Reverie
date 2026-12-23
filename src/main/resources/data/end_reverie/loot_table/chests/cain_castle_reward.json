@@ -1,0 +1,88 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": {"type": "minecraft:uniform", "min": 2.0, "max": 4.0},
+      "entries": [
+        {"type": "minecraft:item", "name": "minecraft:coal", "weight": 15, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 5.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:iron_ingot", "weight": 10, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 3.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:gold_ingot", "weight": 6, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 3.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:redstone", "weight": 14, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 5.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:lapis_lazuli", "weight": 10, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 4.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:diamond", "weight": 3, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 2.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:emerald", "weight": 4, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 3.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:bread", "weight": 14, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 3.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:cooked_beef", "weight": 10, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 3.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:golden_apple", "weight": 8},
+        {"type": "minecraft:item", "name": "minecraft:torch", "weight": 14, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 4.0, "max": 12.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:arrow", "weight": 12, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 4.0, "max": 12.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:bone", "weight": 12, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 6.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:string", "weight": 12, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 6.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:gunpowder", "weight": 10, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 5.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:rotten_flesh", "weight": 8, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 5.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:ender_pearl", "weight": 5, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 2.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:slime_ball", "weight": 8, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 4.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:book", "weight": 10, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 2.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:paper", "weight": 12, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 5.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:leather", "weight": 12, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 4.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:bucket", "weight": 6},
+        {"type": "minecraft:item", "name": "minecraft:ladder", "weight": 8, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 2.0, "max": 8.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:compass", "weight": 4},
+        {"type": "minecraft:item", "name": "minecraft:cobblestone", "weight": 10, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 4.0, "max": 12.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:obsidian", "weight": 4, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 3.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:mossy_stone_bricks", "weight": 5, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 2.0, "max": 6.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:rail", "weight": 6, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 2.0, "max": 6.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:spider_eye", "weight": 6, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 3.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:wheat", "weight": 10, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 5.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:glass_bottle", "weight": 5, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 1.0, "max": 2.0}}]},
+        {"type": "minecraft:item", "name": "minecraft:name_tag", "weight": 3},
+        {"type": "minecraft:item", "name": "minecraft:music_disc_13", "weight": 2}
+      ]
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": {"type": "minecraft:uniform", "min": 1.0, "max": 2.0},
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:book",
+          "weight": 100,
+          "functions": [
+            {
+              "function": "minecraft:enchant_with_levels",
+              "levels": {"type": "minecraft:uniform", "min": 20.0, "max": 30.0},
+              "options": "#end_reverie:cain_castle_loot"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": {"type": "minecraft:uniform", "min": 1.0, "max": 2.0},
+      "entries": [
+        {"type": "minecraft:item", "name": "minecraft:iron_sword", "weight": 12, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 18.0, "max": 30.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:iron_axe", "weight": 8, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 18.0, "max": 30.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:iron_pickaxe", "weight": 10, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 18.0, "max": 30.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:iron_shovel", "weight": 6, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 18.0, "max": 30.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:iron_hoe", "weight": 4, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 18.0, "max": 30.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:diamond_sword", "weight": 4, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 22.0, "max": 35.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:diamond_pickaxe", "weight": 4, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 22.0, "max": 35.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:diamond_axe", "weight": 3, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 22.0, "max": 35.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:iron_helmet", "weight": 8, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 18.0, "max": 30.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:iron_chestplate", "weight": 8, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 18.0, "max": 30.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:iron_leggings", "weight": 8, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 18.0, "max": 30.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:iron_boots", "weight": 8, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 18.0, "max": 30.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:diamond_helmet", "weight": 2, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 22.0, "max": 35.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:diamond_chestplate", "weight": 2, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 22.0, "max": 35.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:diamond_leggings", "weight": 2, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 22.0, "max": 35.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:diamond_boots", "weight": 2, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 22.0, "max": 35.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:bow", "weight": 8, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 18.0, "max": 30.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:crossbow", "weight": 5, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 18.0, "max": 30.0}, "options": "#end_reverie:cain_castle_loot"}]},
+        {"type": "minecraft:item", "name": "minecraft:shield", "weight": 6, "functions": [{"function": "minecraft:enchant_with_levels", "levels": {"type": "minecraft:uniform", "min": 18.0, "max": 30.0}, "options": "#end_reverie:cain_castle_loot"}]}
+      ]
+    }
+  ],
+  "random_sequence": "end_reverie:chests/cain_castle_reward"
+}
