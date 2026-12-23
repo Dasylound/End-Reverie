@@ -153,8 +153,8 @@ public class WerewolfDenStructure extends Structure {
     ) {
         int centerX = start.getMiddleBlockX();
         int centerZ = start.getMiddleBlockZ();
-        for (int dx = -MAX_OFFSET_FROM_START; dx <= MAX_OFFSET_FROM_START; dx += 8) {
-            for (int dz = -MAX_OFFSET_FROM_START; dz <= MAX_OFFSET_FROM_START; dz += 8) {
+        for (int dx = -MAX_OFFSET_FROM_START; dx <= MAX_OFFSET_FROM_START; dx += 16) {
+            for (int dz = -MAX_OFFSET_FROM_START; dz <= MAX_OFFSET_FROM_START; dz += 16) {
                 if (frontSurfaceY(context, comp, castle, centerX + dx, centerZ + dz, 0, 32) >= 0) {
                     return true;
                 }

@@ -43,8 +43,8 @@ public final class CainGraveyardRegions {
     public static final int WINDOW_RADIUS = 32;
     /** 候选 chunk 周围扫描其负责锚点的半径（cell）；候选间距 128 格 = 2 cell，取 ±4 cell 覆盖全部可能锚点 */
     private static final int CANDIDATE_SCAN_RADIUS = 4;
-    /** 巢穴候选反查锚点的半径（cell）；候选须贴近所属端点（≤192 格），±6 cell 足以覆盖 */
-    private static final int DEN_CANDIDATE_SCAN_RADIUS = 6;
+    /** 巢穴候选反查锚点的半径（cell）；候选须贴近所属端点（≤192 格），±4 cell 足以覆盖 */
+    private static final int DEN_CANDIDATE_SCAN_RADIUS = 4;
     /** 巢穴候选与城堡候选之间的最小距离（格）：城堡 100 格内绝不生成巢穴 */
     private static final int DEN_MIN_CASTLE_GAP = 100;
     /** 巢穴候选距所属端点的最大偏移（格），保证巢穴紧贴墓地边缘 */
@@ -54,9 +54,19 @@ public final class CainGraveyardRegions {
     private static final int[] CANDIDATE_SAMPLE = {-128, -64, 0, 64, 128};
 
     private record CellKey(long seed, int cx, int cz) {}
+    private record SurfaceKey(long seed, int x, int z) {}
+    private record DenCandidateKey(long seed, int ax, int az, int cx, int cz, int sx, int sz) {}
 
+    /** 高度图缓存：/locate 与结构生成反复查询同一批坐标，避免重复跑噪声 */
+    private static final Map<SurfaceKey, Integer> SURFACE_Y_CACHE = new ConcurrentHashMap<>();
     /** 群系采样缓存，避免同一 cell 在 /locate 与结构生成间被重复采样 */
     private static final Map<CellKey, Boolean> CELL_CACHE = new ConcurrentHashMap<>();
+    /** 候选 -> 城堡片结果缓存 */
+    private static final Map<CellKey, List<Component>> CANDIDATE_COMPONENTS_CACHE = new ConcurrentHashMap<>();
+    /** 候选 -> 巢穴目标结果缓存（/locate 的主要热点） */
+    private static final Map<CellKey, List<DenTarget>> DEN_TARGETS_CACHE = new ConcurrentHashMap<>();
+    /** 端点 -> 巢穴候选结果缓存 */
+    private static final Map<DenCandidateKey, ChunkPos> DEN_CANDIDATE_CACHE = new ConcurrentHashMap<>();
     /** cell -> 所属连通片锚点（打包 int），仅缓存未触及窗口边界的完整结果 */
     private static final Map<CellKey, Integer> ANCHOR_CACHE = new ConcurrentHashMap<>();
     /** 锚点 -> 连通片组件缓存，避免巢穴反查时重复 BFS */
@@ -107,10 +117,14 @@ public final class CainGraveyardRegions {
     public static boolean isGraveyardCell(Structure.GenerationContext context, int gcx, int gcz) {
         if (CELL_CACHE.size() > 400_000) {
             CELL_CACHE.clear();
+            SURFACE_Y_CACHE.clear();
             ANCHOR_CACHE.clear();
             ANCHOR_COMPONENT_CACHE.clear();
             ANCHOR_CORNERS_CACHE.clear();
             CASTLE_CANDIDATE_CACHE.clear();
+            CANDIDATE_COMPONENTS_CACHE.clear();
+            DEN_TARGETS_CACHE.clear();
+            DEN_CANDIDATE_CACHE.clear();
         }
         return CELL_CACHE.computeIfAbsent(new CellKey(context.seed(), gcx, gcz), key -> {
             int x = gcx * CELL + CELL / 2;
@@ -127,6 +141,13 @@ public final class CainGraveyardRegions {
 
     /** 返回由指定候选 chunk 负责的全部连通墓地片 */
     public static List<Component> componentsForCandidate(Structure.GenerationContext context, ChunkPos candidate) {
+        if (CANDIDATE_COMPONENTS_CACHE.size() > 20_000) CANDIDATE_COMPONENTS_CACHE.clear();
+        return CANDIDATE_COMPONENTS_CACHE.computeIfAbsent(
+            new CellKey(context.seed(), candidate.x, candidate.z),
+            k -> computeComponentsForCandidate(context, candidate));
+    }
+
+    private static List<Component> computeComponentsForCandidate(Structure.GenerationContext context, ChunkPos candidate) {
         int ccx = Math.floorDiv(candidate.getMiddleBlockX(), CELL);
         int ccz = Math.floorDiv(candidate.getMiddleBlockZ(), CELL);
         Set<Integer> anchors = new HashSet<>();
@@ -155,6 +176,13 @@ public final class CainGraveyardRegions {
      * 且该候选不能被任何墓地片用作城堡 start。
      */
     public static List<DenTarget> denTargetsForCandidate(Structure.GenerationContext context, ChunkPos candidate) {
+        if (DEN_TARGETS_CACHE.size() > 20_000) DEN_TARGETS_CACHE.clear();
+        return DEN_TARGETS_CACHE.computeIfAbsent(
+            new CellKey(context.seed(), candidate.x, candidate.z),
+            k -> computeDenTargets(context, candidate));
+    }
+
+    private static List<DenTarget> computeDenTargets(Structure.GenerationContext context, ChunkPos candidate) {
         int ccx = Math.floorDiv(candidate.getMiddleBlockX(), CELL);
         int ccz = Math.floorDiv(candidate.getMiddleBlockZ(), CELL);
         Set<Integer> anchors = new HashSet<>();
@@ -219,6 +247,16 @@ public final class CainGraveyardRegions {
     public static ChunkPos denCandidateForCorner(
         Structure.GenerationContext context, Component comp, BlockPos corner, ChunkPos castle
     ) {
+        if (DEN_CANDIDATE_CACHE.size() > 50_000) DEN_CANDIDATE_CACHE.clear();
+        return DEN_CANDIDATE_CACHE.computeIfAbsent(
+            new DenCandidateKey(context.seed(), comp.minCellX, comp.minCellZ,
+                corner.getX(), corner.getZ(), castle.x, castle.z),
+            k -> computeDenCandidateForCorner(context, comp, corner, castle));
+    }
+
+    private static ChunkPos computeDenCandidateForCorner(
+        Structure.GenerationContext context, Component comp, BlockPos corner, ChunkPos castle
+    ) {
         RandomSpreadStructurePlacement placement = placement(context.registryAccess());
         int spacing = placement.spacing();
         int baseCX = Math.floorDiv(corner.getX() >> 4, spacing) * spacing;
@@ -257,7 +295,7 @@ public final class CainGraveyardRegions {
         // 优先挑真正能放下半坡洞口的候选，避免选中合法但找不到落点的 start 导致整片无巢穴
         BlockPos summit = CainCastleStructure.findSummit(context, comp, castle).orElse(null);
         if (summit != null) {
-            for (int i = 0; i < Math.min(6, candidates.size()); i++) {
+            for (int i = 0; i < Math.min(3, candidates.size()); i++) {
                 ChunkPos c = candidates.get(i);
                 if (WerewolfDenStructure.hasValidDenSite(context, comp, summit, c)) return c;
             }
@@ -340,7 +378,9 @@ public final class CainGraveyardRegions {
         }
 
         int anchor = pack(gcx - WINDOW_RADIUS + minI, gcz - WINDOW_RADIUS + minJ);
-        // 仅当连通片完全落在窗口内（未触及边缘）时缓存，避免截断结果污染
+        // 同一 (gcx,gcz) 的结果必然相同，可直接缓存；
+        // 只有连通片完全落在窗口内时，才把结果扩散缓存给片内其他 cell，避免截断污染
+        ANCHOR_CACHE.put(key, anchor);
         if (!touchedEdge) {
             for (int k = 0; k < count; k++) {
                 ANCHOR_CACHE.put(new CellKey(context.seed(),
@@ -426,11 +466,14 @@ public final class CainGraveyardRegions {
         return new RandomSpreadStructurePlacement(8, 4, RandomSpreadType.LINEAR, 20261223);
     }
 
-    /** 取任意世界坐标的地表高度 */
+    /** 取任意世界坐标的地表高度（带缓存，避免 /locate 反复跑噪声） */
     public static int surfaceY(Structure.GenerationContext context, int x, int z) {
-        return context.chunkGenerator().getBaseHeight(
-            x, z, Heightmap.Types.WORLD_SURFACE_WG,
-            context.heightAccessor(), context.randomState());
+        if (SURFACE_Y_CACHE.size() > 400_000) SURFACE_Y_CACHE.clear();
+        return SURFACE_Y_CACHE.computeIfAbsent(
+            new SurfaceKey(context.seed(), x, z),
+            k -> context.chunkGenerator().getBaseHeight(
+                x, z, Heightmap.Types.WORLD_SURFACE_WG,
+                context.heightAccessor(), context.randomState()));
     }
 
     /** 取某个世界坐标所属的连通墓地片 */
