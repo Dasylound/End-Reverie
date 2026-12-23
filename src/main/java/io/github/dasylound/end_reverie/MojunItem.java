@@ -2,8 +2,6 @@ package io.github.dasylound.end_reverie;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FontDescription;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -38,10 +36,6 @@ public class MojunItem extends Item {
 
     private static final Map<UUID, ComboState> COMBOS = new HashMap<>();
 
-    /** 名称专用字体：U+E000 左云纹 / U+E001 太极八卦印 / U+E002 右云纹 */
-    private static final FontDescription SYMBOL_FONT =
-        new FontDescription.Resource(Identifier.fromNamespaceAndPath(EndReverie.MODID, "mojun_symbols"));
-
     private static final class ComboState {
         int hits;
         long lastHitTime;
@@ -51,15 +45,11 @@ public class MojunItem extends Item {
         super(properties);
     }
 
-    /** 云纹卷角 · 墨(墨黑加粗) · 太极八卦印 · 均(纯白加粗) · 云纹卷角 */
+    /** 仅用默认字体 + 分色：墨(墨黑加粗) · 均(纯白加粗) */
     @Override
     public Component getName(ItemStack stack) {
-        Style symbols = Style.EMPTY.withFont(SYMBOL_FONT);
-        return Component.literal("\uE000").withStyle(symbols)
-            .append(Component.literal("墨").withColor(0x1A1A22).withStyle(ChatFormatting.BOLD))
-            .append(Component.literal("\uE001").withStyle(symbols))
-            .append(Component.literal("均").withColor(0xFFFFFF).withStyle(ChatFormatting.BOLD))
-            .append(Component.literal("\uE002").withStyle(symbols));
+        return Component.literal("墨").withColor(0x1A1A22).withStyle(ChatFormatting.BOLD)
+            .append(Component.literal("均").withColor(0xFFFFFF).withStyle(ChatFormatting.BOLD));
     }
 
     public static void onLivingHurt(LivingHurtEvent event) {
