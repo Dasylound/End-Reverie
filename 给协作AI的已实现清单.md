@@ -82,7 +82,7 @@
   JAVA_HOME='D:\JDK\jdk-21' \
   ./gradlew build --no-daemon --no-configuration-cache
   ```
-- 产出 jar：`build/libs/end_reverie-0.2.1-alpha.jar`。
+- 产出 jar：`build/libs/end_reverie-0.3.0.jar`。
 - 验证：构建成功后服务器跑到出现 `Done`，且日志无 `InvalidInjection` / `MixinApplyError` 即为通过。`timeout FAILURE`、netty / OS 检测异常是无关项。
 - 详细环境说明见 `开发辅助手册.md`。
 

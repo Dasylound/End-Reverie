@@ -597,12 +597,12 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("cain_tablet")))
     );
     public static final RegistryObject<Item> BLOOD_SEALED_EYES = ITEMS.register("blood_sealed_eyes",
-        () -> new Item(new Item.Properties().setId(ITEMS.key("blood_sealed_eyes")))
+        () -> new BloodSealedEyesItem(new Item.Properties().setId(ITEMS.key("blood_sealed_eyes")))
     );
 
     // 狼人掉落物：都蓝眼眸 10%、野性指爪 50%、狼人皮毛 100%
     public static final RegistryObject<Item> AZURE_EYES = ITEMS.register("azure_eyes",
-        () -> new Item(new Item.Properties().setId(ITEMS.key("azure_eyes")))
+        () -> new AzureEyesItem(new Item.Properties().setId(ITEMS.key("azure_eyes")))
     );
     public static final RegistryObject<Item> WILD_CLAWS = ITEMS.register("wild_claws",
         () -> new Item(new Item.Properties().setId(ITEMS.key("wild_claws")))
@@ -1093,6 +1093,12 @@ public final class EndReverie {
         // 数据组件（银特质）
         DATA_COMPONENTS.register(modBusGroup);
         PLACEMENT_MODIFIER_TYPES.register(modBusGroup);
+        // 都蓝眼眸：玩家 capability（永久属性增益次数）
+        net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent.getBus(modBusGroup)
+            .addListener(AzureEyesCapability::register);
+        net.minecraftforge.event.AttachCapabilitiesEvent.Entities.BUS.addListener(AzureEyesCapability::onAttach);
+        net.minecraftforge.event.entity.player.PlayerEvent.Clone.BUS.addListener(AzureEyesCapability::onClone);
+        net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.BUS.addListener(AzureEyesCapability::onLogin);
 
         // 下级吸血鬼：属性、生成规则、伤害事件
         EntityAttributeCreationEvent.BUS.addListener(EndReverie::onEntityAttributes);
@@ -1114,6 +1120,8 @@ public final class EndReverie {
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MojunCombat::onPlayerTick);
         LivingHurtEvent.BUS.addListener(MojunCombat::onHurt);
         LivingDeathEvent.BUS.addListener(MojunCombat::onDeath);
+        // 血封眼眸：嗜血攻击回血 + 溢出补饱食度/饱和度
+        LivingHurtEvent.BUS.addListener(BloodLustEvents::onLivingHurt);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 银十字架与高级吸血鬼交易 / 友方输血与治疗

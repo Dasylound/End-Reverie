@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "end_reverie:item/compressed_iron_block"
-  }
+  "parent": "end_reverie:block/compressed_iron_block"
 }
