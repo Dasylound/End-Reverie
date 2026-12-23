@@ -100,7 +100,8 @@ public final class MojunClientAnimation {
         if (!(event.getItemStack().getItem() instanceof MojunItem)) return;
 
         float t = progress();
-        float lift = smoothstep(0.0F, 0.24F, t) * (1.0F - smoothstep(0.76F, 1.0F, t));
+        // 先飘起，抚剑结束（stroke 0.82）之后才回握，避免动作重叠
+        float lift = smoothstep(0.0F, 0.18F, t) * (1.0F - smoothstep(0.86F, 1.0F, t));
         float stroke = smoothstep(0.22F, 0.82F, t);
         float bob = (float) Math.sin(t * Math.PI * 6.0F) * 0.022F * lift;
 
