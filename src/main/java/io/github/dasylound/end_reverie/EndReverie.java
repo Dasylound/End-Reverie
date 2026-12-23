@@ -1145,6 +1145,12 @@ public final class EndReverie {
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
                     SILVER_POWDER_BLOCK.get(),
                     net.minecraft.client.renderer.chunk.ChunkSectionLayer.CUTOUT);
+
+                // 该隐树苗是 cross 交叉面模型，原版只给原版树苗硬编码了 cutout；
+                // 自定义 SaplingBlock 默认落在 solid 层，放置后透明区会变成不透明黑底方块。
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                    CAIN_SAPLING.get(),
+                    net.minecraft.client.renderer.chunk.ChunkSectionLayer.CUTOUT);
             });
 
             // 手持银特质物品的蓝白光晕粒子
