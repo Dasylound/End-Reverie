@@ -781,6 +781,7 @@ public final class EndReverie {
         // 墨均：长按攻击状态同步 + 服务端 15 格朝向锥伤害与减速
         MojunNetwork.register();
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MojunCombat::onPlayerTick);
+        LivingDeathEvent.BUS.addListener(MojunCombat::onDeath);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 客户端：模型层与渲染器

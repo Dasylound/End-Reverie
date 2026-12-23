@@ -115,6 +115,9 @@ public final class MojunClientAnimation {
         lastSwingTime = swing;
         wasHolding = holding;
 
+        // 抚剑动画可被任何输入打断，打断后直接定格成剑态（frame_16）
+        if (isActive() && anyInput(mc)) startNanos = -1L;
+
         // 长按状态同步给服务端（状态变化即发，另每 8 tick 续报防止超时）
         boolean down = mc.options.keyAttack.isDown();
         boolean sprinting = player.isSprinting();
@@ -179,8 +182,11 @@ public final class MojunClientAnimation {
         // 阶段 2（0.20..0.82）：手从左边（剑尖）抚到右边（剑柄）
         float stroke = smoothstep(0.20F, 0.82F, t);
         float bob = (float) Math.sin(t * Math.PI * 6.0F) * 0.018F * lift;
-        ps.translate(-0.48F * lift, 0.26F * lift + bob, -0.30F * lift);
-        ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(-88.0F * lift)));
+        // 贴图本身斜 45°，转 +45° 才是真正水平横置；加大居中位移与缩放让整剑完整展示
+        ps.translate(-0.62F * lift, 0.34F * lift + bob, -0.42F * lift);
+        float zoom = 1.0F + 0.35F * lift;
+        ps.scale(zoom, zoom, zoom);
+        ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F * lift)));
         ps.translate(-0.14F * (float) Math.sin(stroke * Math.PI), 0.012F * (float) Math.sin(stroke * Math.PI * 2.0F), 0.0F);
         ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(12.0F * Math.sin(stroke * Math.PI))));
     }
@@ -280,6 +286,15 @@ public final class MojunClientAnimation {
             level.addParticle(particle, pos.x + dx, pos.y + dy, pos.z + dz,
                 (Math.random() - 0.5) * 0.03, 0.02 + Math.random() * 0.03, (Math.random() - 0.5) * 0.03);
         }
+    }
+
+    /** 任何玩家输入都能打断抚剑动画。 */
+    private static boolean anyInput(Minecraft mc) {
+        var o = mc.options;
+        return o.keyAttack.isDown() || o.keyUse.isDown() || o.keyJump.isDown()
+            || o.keyShift.isDown() || o.keyUp.isDown() || o.keyDown.isDown()
+            || o.keyLeft.isDown() || o.keyRight.isDown() || o.keySprint.isDown()
+            || o.keyDrop.isDown() || o.keySwapOffhand.isDown();
     }
 
     private static float smoothstep(float a, float b, float x) {
