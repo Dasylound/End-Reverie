@@ -31,9 +31,9 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
     public static final ModelLayerLocation LAYER_LOCATION =
         new ModelLayerLocation(Identifier.fromNamespaceAndPath(EndReverie.MODID, "ogna"), "main");
 
-    private static final float PIVOT_X = -2.8125F;
-    private static final float PIVOT_Y = -1.5625F;
-    private static final float PIVOT_Z = 0.1875F;
+    private static final float PIVOT_X = -45.0F;
+    private static final float PIVOT_Y = -25.0F;
+    private static final float PIVOT_Z = 3.0F;
 
     private final ModelPart root;
     private final ModelPart headNeck;
@@ -52,9 +52,9 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
     public static LayerDefinition createBodyLayer() {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition part = mesh.getRoot();
-        // 4 倍放大 + 居中 + 贴脚底（见类注释）
+        // 4 倍放大 + 居中 + 贴脚底（见类注释）；偏移补偿保持与旧版整体位置一致
         PartDefinition bbMain = part.addOrReplaceChild("bb_main", CubeListBuilder.create(),
-            PartPose.offset(14.25F, 1.25F, -0.75F).withScale(4.0F));
+            PartPose.offset(-27.9375F, -22.1875F, 2.0625F).withScale(4.0F));
         PartDefinition headNeck = bbMain.addOrReplaceChild("head_neck", CubeListBuilder.create(),
             PartPose.offset(PIVOT_X, PIVOT_Y, PIVOT_Z));
         PartDefinition tailBody = bbMain.addOrReplaceChild("tail_body", CubeListBuilder.create(),
@@ -168,10 +168,10 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         .texOffs(80, 0).addBox(-8.3401F, -2.1975F, -10.0F, 4.0F, 11.0F, 4.0F, CubeDeformation.NONE),
         PartPose.offsetAndRotation(63.0F, -138.0F, 4.0F, 0.0F, 0.0F, -1.309F));
         jaw.addOrReplaceChild("c_35", CubeListBuilder.create()
-        .texOffs(0, 37).addBox(19.0F, -6.0F, -1.0F, 30.0F, 12.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(0, 37).addBox(-18.0F, 2.0F, -1.0F, 30.0F, 12.0F, 2.0F, CubeDeformation.NONE),
         PartPose.offsetAndRotation(37.0F, -8.0F, 0.0F, 0.0F, 0.0F, 0.1745F));
         jaw.addOrReplaceChild("c_36", CubeListBuilder.create()
-        .texOffs(0, 37).addBox(0.0F, -4.0F, -1.0F, 30.0F, 12.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(0, 37).addBox(3.0F, -10.0F, -1.0F, 30.0F, 12.0F, 2.0F, CubeDeformation.NONE),
         PartPose.offsetAndRotation(-3.0F, 6.0F, 0.0F, 0.0F, 0.0F, -0.3927F));
         headNeck.addOrReplaceChild("c_37", CubeListBuilder.create()
         .texOffs(0, 37).addBox(-25.0F, -15.0F, -1.0F, 30.0F, 12.0F, 2.0F, new CubeDeformation(2.0F)),
