@@ -62,6 +62,15 @@ public class WerewolfDenPiece extends TemplateStructurePiece {
         BlockPos pos
     ) {
         BlockPos origin = this.templatePosition();
+        // 登记巢穴中心，供下级吸血鬼自然刷新避让
+        if (level.getLevel() instanceof ServerLevel serverLevel) {
+            BlockPos center = new BlockPos(
+                origin.getX() + WerewolfDenStructure.SIZE_X / 2,
+                origin.getY(),
+                origin.getZ() + WerewolfDenStructure.SIZE_Z / 2
+            );
+            WerewolfDenRegistry.get(serverLevel).register(center);
+        }
         int ox = origin.getX();
         int oy = origin.getY();
         int oz = origin.getZ();

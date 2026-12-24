@@ -136,5 +136,10 @@
   "item.end_reverie.iron_will": "Iron Will",
   "death.attack.end_reverie.electric": "%1$s was electrocuted",
   "death.attack.end_reverie.electric.player": "%1$s was electrocuted by %2$s",
-  "death.attack.end_reverie.electric.player.item": "%1$s was electrocuted by %2$s using %3$s"
+  "death.attack.end_reverie.electric.player.item": "%1$s was electrocuted by %2$s using %3$s",
+  "death.attack.frail_grasp": "%1$s was shattered by crystal cell energy",
+  "death.attack.frail_grasp.player": "%1$s was shattered by %2$s's crystal cell energy",
+  "death.attack.frail_grasp.item": "%1$s was shattered by %2$s using %3$s",
+  "entity.end_reverie.tulomero": "Tulomero the Sea Monster",
+  "item.end_reverie.tulomero_spawn_egg": "Tulomero Spawn Egg"
 }

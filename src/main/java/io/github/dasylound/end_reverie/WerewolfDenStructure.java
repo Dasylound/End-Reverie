@@ -38,9 +38,9 @@ public class WerewolfDenStructure extends Structure {
     /**
      * 巢穴中心距负责候选 chunk 中心的最大偏移（格）。
      * /locate 返回的是 structure start 的 chunk 中心，而非 piece 实际位置，
-     * 因此必须把洞厅紧贴 start（≤32 格），传送过去即可看到洞口。
+     * 因此必须把洞厅紧贴 start（≤48 格），传送过去即可看到洞口。
      */
-    private static final int MAX_OFFSET_FROM_START = 32;
+    private static final int MAX_OFFSET_FROM_START = 48;
 
     /** 巢穴占地与城堡占地之间至少留出的水平空隙（约 4 区块，保证视觉上不贴墙） */
     private static final int CASTLE_EDGE_BUFFER = 64;
@@ -85,6 +85,11 @@ public class WerewolfDenStructure extends Structure {
         }
         if (origins.isEmpty()) return Optional.empty();
 
+        for (BlockPos origin : origins) {
+            EndReverie.logInfo("[End-Reverie] 狼人巢穴生成于 (" + origin.getX() + ", " + origin.getY()
+                + ", " + origin.getZ() + ")，start=" + context.chunkPos());
+        }
+
         BlockPos first = origins.get(0);
         int sx = first.getX() + SIZE_X / 2;
         int sz = first.getZ() + SIZE_Z / 2;
@@ -98,7 +103,7 @@ public class WerewolfDenStructure extends Structure {
         }));
     }
 
-    /** 在指定墓地片、靠近所属边缘端点且远离城堡的位置寻找最佳半坡洞口（紧贴负责候选 ±32 格） */
+    /** 在指定墓地片、靠近所属边缘端点且远离城堡的位置寻找最佳半坡洞口（紧贴负责候选 ±48 格） */
     private static Optional<BlockPos> findDen(
         GenerationContext context, Component comp, BlockPos castle, BlockPos corner, ChunkPos start
     ) {
@@ -108,7 +113,7 @@ public class WerewolfDenStructure extends Structure {
         // 100 格中心距 / 64 格净空是硬约束；只放宽坡度，绝不向城堡靠近
         for (int pass = 0; pass < 2; pass++) {
             int minSlope = pass == 0 ? MIN_SLOPE : 0;
-            int maxSlope = pass == 0 ? MAX_SLOPE : 14;
+            int maxSlope = pass == 0 ? MAX_SLOPE : 32;
             int bestScore = Integer.MIN_VALUE;
             int bestX = 0, bestZ = 0, bestFrontY = 0;
             boolean found = false;
@@ -117,24 +122,11 @@ public class WerewolfDenStructure extends Structure {
                 for (int dz = -MAX_OFFSET_FROM_START; dz <= MAX_OFFSET_FROM_START; dz += 8) {
                     int cx = centerX + dx;
                     int cz = centerZ + dz;
-                    if (!comp.containsCell(Math.floorDiv(cx, CainGraveyardRegions.CELL),
-                        Math.floorDiv(cz, CainGraveyardRegions.CELL))) continue;
+                    int frontY = frontSurfaceY(context, comp, castle, cx, cz, minSlope, maxSlope);
+                    if (frontY < 0) continue;
 
-                    double dist = Math.hypot(cx - castle.getX(), cz - castle.getZ());
-                    if (dist < MIN_CASTLE_DIST || dist > MAX_CASTLE_DIST) continue;
-                    if (tooCloseToCastle(castle, cx, cz, MIN_CASTLE_DIST, CASTLE_EDGE_BUFFER)) continue;
-
-                    int frontZ = cz - SIZE_Z / 2;
-                    int backZ = cz + SIZE_Z / 2;
-                    int frontY = CainGraveyardRegions.surfaceY(context, cx, frontZ);
-                    int backY = CainGraveyardRegions.surfaceY(context, cx, backZ);
-                    if (frontY < MIN_SURFACE_Y || backY >= context.heightAccessor().getMaxY() - SIZE_Y - 2) continue;
-
+                    int backY = CainGraveyardRegions.surfaceY(context, cx, cz + SIZE_Z / 2);
                     int slope = backY - frontY;
-                    if (slope < minSlope || slope > maxSlope) continue;
-                    if (!isGraveyard(context, cx, frontY, frontZ)
-                        || !isGraveyard(context, cx, backY, backZ)) continue;
-
                     int cornerDist = (int) Math.hypot(cx - corner.getX(), cz - corner.getZ());
                     int score = 40 - Math.abs(slope - IDEAL_SLOPE) * 2 + frontY / 8 - cornerDist / 8;
                     if (score > bestScore) {
@@ -153,6 +145,47 @@ public class WerewolfDenStructure extends Structure {
             }
         }
         return Optional.empty();
+    }
+
+    /** 供候选筛选复用：start 附近是否存在合法半坡洞口位置，避免选中无法生成巢穴的候选 */
+    public static boolean hasValidDenSite(
+        GenerationContext context, Component comp, BlockPos castle, ChunkPos start
+    ) {
+        int centerX = start.getMiddleBlockX();
+        int centerZ = start.getMiddleBlockZ();
+        for (int dx = -MAX_OFFSET_FROM_START; dx <= MAX_OFFSET_FROM_START; dx += 16) {
+            for (int dz = -MAX_OFFSET_FROM_START; dz <= MAX_OFFSET_FROM_START; dz += 16) {
+                if (frontSurfaceY(context, comp, castle, centerX + dx, centerZ + dz, 0, 32) >= 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 校验洞厅中心 (cx,cz) 是否合法，返回洞口前缘地表高度；不合法返回 -1 */
+    private static int frontSurfaceY(
+        GenerationContext context, Component comp, BlockPos castle,
+        int cx, int cz, int minSlope, int maxSlope
+    ) {
+        if (!comp.containsCell(Math.floorDiv(cx, CainGraveyardRegions.CELL),
+            Math.floorDiv(cz, CainGraveyardRegions.CELL))) return -1;
+
+        double dist = Math.hypot(cx - castle.getX(), cz - castle.getZ());
+        if (dist < MIN_CASTLE_DIST || dist > MAX_CASTLE_DIST) return -1;
+        if (tooCloseToCastle(castle, cx, cz, MIN_CASTLE_DIST, CASTLE_EDGE_BUFFER)) return -1;
+
+        int frontZ = cz - SIZE_Z / 2;
+        int backZ = cz + SIZE_Z / 2;
+        int frontY = CainGraveyardRegions.surfaceY(context, cx, frontZ);
+        int backY = CainGraveyardRegions.surfaceY(context, cx, backZ);
+        if (frontY < MIN_SURFACE_Y || backY >= context.heightAccessor().getMaxY() - SIZE_Y - 2) return -1;
+
+        int slope = backY - frontY;
+        if (slope < minSlope || slope > maxSlope) return -1;
+        // 阶梯状山坡前后 7 格容易跨出墓地群系边界，只要求洞厅中心位于该隐墓地
+        if (!isGraveyard(context, cx, frontY, cz)) return -1;
+        return frontY;
     }
 
     private static boolean isGraveyard(GenerationContext context, int x, int y, int z) {

@@ -136,5 +136,10 @@
   "item.end_reverie.iron_will": "钢铁意志",
   "death.attack.end_reverie.electric": "%1$s 被电得灵魂出窍",
   "death.attack.end_reverie.electric.player": "%1$s 被 %2$s 电得灵魂出窍",
-  "death.attack.end_reverie.electric.player.item": "%1$s 被 %2$s 用 %3$s 电得灵魂出窍"
+  "death.attack.end_reverie.electric.player.item": "%1$s 被 %2$s 用 %3$s 电得灵魂出窍",
+  "death.attack.frail_grasp": "%1$s 被晶胞能量炸碎了",
+  "death.attack.frail_grasp.player": "%1$s 在 %2$s 的晶胞能量中破碎",
+  "death.attack.frail_grasp.item": "%1$s 被 %2$s 用 %3$s 炸碎了",
+  "entity.end_reverie.tulomero": "海怪图洛美罗",
+  "item.end_reverie.tulomero_spawn_egg": "海怪图洛美罗刷怪蛋"
 }
