@@ -106,6 +106,21 @@ public final class EndReverie {
         DeferredRegister.create(Registries.MENU, MODID);
     // 生物实体注册器
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
+    // 怪力药水相关的状态效果与药水注册器
+    public static final DeferredRegister<net.minecraft.world.effect.MobEffect> EFFECTS =
+        DeferredRegister.create(Registries.MOB_EFFECT, MODID);
+    public static final DeferredRegister<net.minecraft.world.item.alchemy.Potion> POTIONS =
+        DeferredRegister.create(Registries.POTION, MODID);
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> MIGHTY_GRIP =
+        EFFECTS.register("mighty_grip", MightyGripEffect::new);
+    public static final RegistryObject<net.minecraft.world.item.alchemy.Potion> MIGHTY_POTION =
+        POTIONS.register("mighty_potion", () -> new net.minecraft.world.item.alchemy.Potion(
+            "end_reverie.mighty_potion",
+            new net.minecraft.world.effect.MobEffectInstance(
+                MIGHTY_GRIP.getHolder().orElseThrow(),
+                net.minecraft.world.effect.MobEffectInstance.INFINITE_DURATION,
+                0, false, false, true)
+        ));
     // 数据组件注册器（银特质：临时附魔状态）
     public static final DeferredRegister<DataComponentType<?>> DATA_COMPONENTS =
         DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
@@ -546,6 +561,15 @@ public final class EndReverie {
     );
     public static final RegistryObject<Item> GARGOYLE_HORN = ITEMS.register("gargoyle_horn",
         () -> new Item(new Item.Properties().setId(ITEMS.key("gargoyle_horn")))
+    );
+
+    // 怪力腕足：图洛美罗掉落的材料，可作药水材料；与野性指爪、银粉合成怪力药引
+    public static final RegistryObject<Item> MIGHTY_TENTACLE = ITEMS.register("mighty_tentacle",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("mighty_tentacle")))
+    );
+    // 怪力药引：三种材料合一，放入酿造台与粗制药水炼成怪力药水
+    public static final RegistryObject<Item> MIGHTY_BREW_BASE = ITEMS.register("mighty_brew_base",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("mighty_brew_base")))
     );
 
     // 银矿石：照搬金矿（硬度3.0/3.0、石头声、需铁级工具、0经验），掉落由 loot table 控制
@@ -990,6 +1014,14 @@ public final class EndReverie {
         // 生物实体与状态效果
         ENTITY_TYPES.register(modBusGroup);
         VampireEffects.MOB_EFFECTS.register(modBusGroup);
+        EFFECTS.register(modBusGroup);
+        POTIONS.register(modBusGroup);
+        net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(MightyBrewing::register);
+        net.minecraftforge.event.entity.living.MobEffectEvent.Added.BUS.addListener(MightyGripPermanent::onEffectAdded);
+        net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.BUS.addListener(MightyGripPermanent::onPlayerLoggedIn);
+        net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent.BUS.addListener(MightyGripPermanent::onPlayerRespawn);
+        EntityJoinLevelEvent.BUS.addListener(MightyGripPermanent::onEntityJoinLevel);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MightyGripPermanent::onPlayerTick);
         // 数据组件（银特质）
         DATA_COMPONENTS.register(modBusGroup);
 
@@ -1044,6 +1076,8 @@ public final class EndReverie {
 
         // 狼人 / 石像鬼掉落：各项独立判定，可同时掉落多种
         LivingDropsEvent.BUS.addListener(WerewolfGargoyleDropEvents::onMonsterDrops);
+        // 海怪图洛美罗掉落：怪力腕足
+        LivingDropsEvent.BUS.addListener(TulomeroDropEvents::onTulomeroDrops);
 
         // 宝石：挖砂岩掉托帕石（5%）
         BlockEvent.BreakEvent.BUS.addListener(ModEvents::onBreakSandstone);

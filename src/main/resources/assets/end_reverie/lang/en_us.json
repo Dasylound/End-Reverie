@@ -126,5 +126,10 @@
   "item.end_reverie.mojun": "Mojun",
   "effect.end_reverie.ink_slow": "Ink Bind",
   "entity.end_reverie.tulomero": "Tulomero the Sea Monster",
-  "item.end_reverie.tulomero_spawn_egg": "Tulomero Spawn Egg"
+  "item.end_reverie.tulomero_spawn_egg": "Tulomero Spawn Egg",
+  "item.end_reverie.mighty_tentacle": "Mighty Tentacle",
+  "item.end_reverie.mighty_brew_base": "Mighty Brew Base",
+  "effect.end_reverie.mighty_grip": "Mighty Grip",
+  "item.minecraft.potion.effect.end_reverie.mighty_potion": "Potion of Mighty Grip",
+  "potion.end_reverie.mighty_potion": "Potion of Mighty Grip"
 }

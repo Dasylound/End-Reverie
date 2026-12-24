@@ -126,5 +126,10 @@
   "item.end_reverie.mojun": "墨均",
   "effect.end_reverie.ink_slow": "墨缚",
   "entity.end_reverie.tulomero": "海怪图洛美罗",
-  "item.end_reverie.tulomero_spawn_egg": "海怪图洛美罗刷怪蛋"
+  "item.end_reverie.tulomero_spawn_egg": "海怪图洛美罗刷怪蛋",
+  "item.end_reverie.mighty_tentacle": "怪力腕足",
+  "item.end_reverie.mighty_brew_base": "怪力药引",
+  "effect.end_reverie.mighty_grip": "怪力",
+  "item.minecraft.potion.effect.end_reverie.mighty_potion": "怪力药水",
+  "potion.end_reverie.mighty_potion": "怪力药水"
 }
