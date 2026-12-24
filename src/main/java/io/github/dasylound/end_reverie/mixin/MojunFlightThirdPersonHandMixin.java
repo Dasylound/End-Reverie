@@ -27,7 +27,7 @@ public abstract class MojunFlightThirdPersonHandMixin {
             HumanoidArm arm, PoseStack poseStack, SubmitNodeCollector collector,
             int packedLight, CallbackInfo ci) {
         if (stack.getItem() instanceof MojunItem
-            && MojunFlightVisual.shouldHideHeldForRendered()) {
+            && MojunFlightVisual.shouldHideHeldForRendered(state)) {
             renderState.clear();
         }
     }

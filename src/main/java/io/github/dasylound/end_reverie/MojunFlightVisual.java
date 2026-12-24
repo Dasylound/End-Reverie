@@ -39,36 +39,50 @@ public final class MojunFlightVisual {
 
     private static final Map<Integer, Mark> MARKS = new HashMap<>();
 
-    /** 当前正在渲染的玩家实体（用于第三人称手持层精准隐藏御剑者的墨均）。 */
+    /** 当前正在渲染的实体状态与玩家，供第三人称手持层精准隐藏御剑者的墨均。 */
+    private static Object renderedState;
     private static Player renderedEntity;
 
     private MojunFlightVisual() {}
 
-    /** 在实体渲染开始前记录当前玩家，供 ItemInHandLayer 的混入层判断。 */
+    /** 在实体渲染开始前锁定当前渲染状态与御剑玩家，供手持层与脚下飞剑使用。 */
     public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?, ?> event) {
+        renderedState = event.getState();
         renderedEntity = null;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         var state = event.getState();
+        Player nearest = null;
+        double best = 4.0; // 2 格内，容忍飞行插值差
         for (Player player : mc.level.players()) {
-            if (isVisualizing(player) && player.distanceToSqr(state.x, state.y, state.z) < 0.25) {
-                renderedEntity = player;
-                break;
+            if (!isVisualizing(player)) continue;
+            double d = player.distanceToSqr(state.x, state.y, state.z);
+            if (d < best) {
+                best = d;
+                nearest = player;
             }
         }
+        renderedEntity = nearest;
+    }
+
+    /** 当前 RenderLivingEvent.Post 对应的御剑玩家（按渲染状态对象比对）。 */
+    public static Player renderedPlayerFor(Object state) {
+        return state == renderedState ? renderedEntity : null;
+    }
+
+    /** 世界里是否有玩家正在御剑（含起落过渡）。 */
+    public static boolean isAnyVisualizing() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return false;
+        for (Player player : mc.level.players()) {
+            if (isVisualizing(player)) return true;
+        }
+        return false;
     }
 
     /** 第三人称手持层是否应隐藏当前正在渲染的墨均。 */
-    public static boolean shouldHideHeldForRendered() {
-        if (renderedEntity != null) return isVisualizing(renderedEntity);
-        // 单人兜底：Pre 未匹配到玩家时，只要世界里有任意玩家正在御剑，也摘掉手中剑
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level != null && mc.level.players().size() == 1) {
-            for (Player player : mc.level.players()) {
-                if (isVisualizing(player)) return true;
-            }
-        }
-        return false;
+    public static boolean shouldHideHeldForRendered(Object state) {
+        return state == renderedState && isAnyVisualizing();
     }
 
     public static void onFlightState(MojunNetwork.FlightState msg) {

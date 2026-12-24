@@ -63,18 +63,9 @@ public final class MojunFloatingSwordRenderer {
         }
         if (pierced) return;
 
-        // 御剑飞行：仅在该玩家自身的实体渲染里画脚下飞剑，避免给附近怪物也画剑
-        Player rider = null;
-        double riderDist = 0.25;
-        for (Player candidate : mc.level.players()) {
-            if (!MojunFlightVisual.isVisualizing(candidate)) continue;
-            double d = candidate.distanceToSqr(state.x, state.y, state.z);
-            if (d < riderDist) {
-                riderDist = d;
-                rider = candidate;
-            }
-        }
-        if (rider != null) {
+        // 御剑飞行：按渲染状态对象锁定御剑玩家（不再靠 0.5 格内坐标匹配，飞行插值会漏判）
+        Player rider = MojunFlightVisual.renderedPlayerFor(event.getState());
+        if (rider != null && MojunFlightVisual.isVisualizing(rider)) {
             submitFlightSword(event, mc, rider, rider.getYRot());
             return;
         }
@@ -191,9 +182,9 @@ public final class MojunFloatingSwordRenderer {
 
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
-        // 姿态栈原点已是当前实体插值后的脚底位置；在 -1.15 基础上再往下压 0.40 格到脚掌下
+        // 姿态栈原点已是当前实体插值后的脚底位置；剑停在脚掌正下方一点，贴合脚底
         double x = Mth.lerp(0.36F, 0.0F, ease);
-        double y = Mth.lerp(0.90F, -1.55F, ease)
+        double y = Mth.lerp(0.90F, -0.15F, ease)
             + 0.12F * (float) Math.sin(ease * Math.PI) + bob;
         double z = Mth.lerp(-0.22F, 0.0F, ease);
         ps.translate(x, y, z);
