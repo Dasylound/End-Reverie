@@ -202,18 +202,38 @@ public class TulomeroEntity extends PathfinderMob {
     }
 
     /**
-     * 判定一列是否属于陆地：从海平面向下看 3 层（海平面 y 及下方 2 层），
-     * 若先碰到水/海冰则属于海域列；若先碰到干燥的实体地面则属于陆地列。
+     * 判定一列是否属于自然陆地：
+     * 从海平面上方 2 层向下扫描到海平面下方 1 层——
+     * 先碰到水/海冰 → 海域列；
+     * 碰到实体方块时，还要求该方块下方一直到海平面下 {@link #LAND_DEPTH} 层都是连续实体地面，
+     * 以此排除玩家搭在海面上的木板/泥土薄平台、船只、浮空方块（它们下方是水或空气）。
      */
     private static boolean isLandColumn(ServerLevel level, int x, int z, int seaLevel) {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int y = seaLevel; y >= seaLevel - 2; y--) {
+        for (int y = seaLevel + 2; y >= seaLevel - 1; y--) {
             BlockState state = level.getBlockState(cursor.set(x, y, z));
             if (!state.getFluidState().isEmpty()) return false;  // 有水 → 海域列
-            if (state.is(BlockTags.ICE)) continue;               // 海冰/浮冰视作水，继续往下看
-            if (state.blocksMotion()) return true;               // 干燥的实体地面 → 陆地列
+            if (state.is(BlockTags.ICE)) return false;           // 海冰/浮冰视作水
+            if (state.blocksMotion()) {
+                return isDeepNaturalGround(level, x, y - 1, z, seaLevel);
+            }
         }
         return false;
+    }
+
+    /** 陆地判定深度：实体地面需要连续延伸到海平面以下这么多层，才算自然陆地而非人造薄平台 */
+    private static final int LAND_DEPTH = 6;
+
+    private static boolean isDeepNaturalGround(ServerLevel level, int x, int startY, int z, int seaLevel) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int bottom = seaLevel - LAND_DEPTH;
+        for (int y = startY; y >= bottom; y--) {
+            BlockState state = level.getBlockState(cursor.set(x, y, z));
+            if (!state.getFluidState().isEmpty()) return false;
+            if (state.is(BlockTags.ICE)) return false;
+            if (!state.blocksMotion()) return false;
+        }
+        return true;
     }
 
     /** 追踪范围内的石像鬼、牛、羊、鸡、猪（海上/岸边，无需浸水） */
