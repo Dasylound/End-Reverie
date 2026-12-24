@@ -6,6 +6,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
@@ -42,7 +43,8 @@ import java.util.List;
  * 数值：200 血 / 18 攻 / 0.4 移速 / 0.3 攻速 / 94 追踪 / 9 护甲。
  * 刷新在海中，任意两只水平间隔不小于 {@link TulomeroRegistry#MIN_SPACING} 格。
  *
- * 主动袭击：海中的玩家、村民、吸血鬼、狼人；以及 94 格追踪范围内的石像鬼与牛、羊、鸡、猪。
+ * 主动袭击：远离陆地的玩家、村民、吸血鬼、狼人（泡在海里或站在海面上的方块/平台/船上都算）；
+ * 以及 94 格追踪范围内的石像鬼与牛、羊、鸡、猪。
  * 攻击可摧毁方块，三种攻击方式随机释放：
  * 1. 挥起 1~5 根触手砸击，对周围目标造成 18 点伤害并砸碎附近方块；
  * 2. 移动到目标下方，张开口器（露出红色口部贴图）贴近生物持续咀嚼并咬碎方块；
@@ -102,7 +104,7 @@ public class TulomeroEntity extends PathfinderMob {
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new TulomeroAttackGoal());
         this.goalSelector.addGoal(1, new TulomeroSwimGoal());
-        this.targetSelector.addGoal(0, new TulomeroTargetGoal(true));   // 海中的玩家/村民/吸血鬼/狼人
+        this.targetSelector.addGoal(0, new TulomeroTargetGoal(true));   // 远离陆地的玩家/村民/吸血鬼/狼人
         this.targetSelector.addGoal(1, new TulomeroTargetGoal(false));  // 海上追踪范围内的石像鬼与家畜
     }
 
@@ -165,14 +167,54 @@ public class TulomeroEntity extends PathfinderMob {
 
     // ==================== 目标筛选 ====================
 
-    /** 海中的玩家、村民、吸血鬼、狼人 */
-    public static boolean isWaterPrey(LivingEntity living) {
-        if (!living.isInWater()) return false;
-        return living instanceof Player
+    /** 远离陆地的玩家、村民、吸血鬼、狼人（泡在海里，或站在海面上的方块/平台/船上） */
+    public static boolean isSeaPrey(LivingEntity living) {
+        boolean typeOk = living instanceof Player
             || living instanceof Villager
             || living.getType() == EndReverie.LOWER_VAMPIRE.get()
             || living.getType() == EndReverie.ADVANCED_VAMPIRE.get()
             || living.getType() == EndReverie.WEREWOLF.get();
+        return typeOk && isFarFromLand(living);
+    }
+
+    /** 陆海判定半径：离任何陆地列超过该格数才算“远离陆地” */
+    private static final int LAND_SCAN_RADIUS = 24;
+    /** 陆海判定采样步长（粗采样，控制开销） */
+    private static final int LAND_SCAN_STEP = 6;
+
+    /**
+     * 生物是否远离陆地（与是否泡在水里、是否踩着方块无关，只看位置）：
+     * 以生物为中心、半径 {@link #LAND_SCAN_RADIUS} 格内粗采样海平面附近的体素列，
+     * 只要某一列在海平面上下是干燥的实体地面（陆地/沙滩/礁石），就认为离岸太近；
+     * 周围全是海水（哪怕生物正泡在海里、踩着船、木板平台或浮空方块），则算远离陆地的海上。
+     */
+    public static boolean isFarFromLand(LivingEntity living) {
+        if (!(living.level() instanceof ServerLevel level)) return false;
+        BlockPos origin = living.blockPosition();
+        int seaLevel = level.getSeaLevel();
+        int radiusSq = LAND_SCAN_RADIUS * LAND_SCAN_RADIUS;
+        for (int dx = -LAND_SCAN_RADIUS; dx <= LAND_SCAN_RADIUS; dx += LAND_SCAN_STEP) {
+            for (int dz = -LAND_SCAN_RADIUS; dz <= LAND_SCAN_RADIUS; dz += LAND_SCAN_STEP) {
+                if (dx * dx + dz * dz > radiusSq) continue;
+                if (isLandColumn(level, origin.getX() + dx, origin.getZ() + dz, seaLevel)) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 判定一列是否属于陆地：从海平面向下看 3 层（海平面 y 及下方 2 层），
+     * 若先碰到水/海冰则属于海域列；若先碰到干燥的实体地面则属于陆地列。
+     */
+    private static boolean isLandColumn(ServerLevel level, int x, int z, int seaLevel) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int y = seaLevel; y >= seaLevel - 2; y--) {
+            BlockState state = level.getBlockState(cursor.set(x, y, z));
+            if (!state.getFluidState().isEmpty()) return false;  // 有水 → 海域列
+            if (state.is(BlockTags.ICE)) continue;               // 海冰/浮冰视作水，继续往下看
+            if (state.blocksMotion()) return true;               // 干燥的实体地面 → 陆地列
+        }
+        return false;
     }
 
     /** 追踪范围内的石像鬼、牛、羊、鸡、猪（海上/岸边，无需浸水） */
@@ -185,7 +227,7 @@ public class TulomeroEntity extends PathfinderMob {
     }
 
     public boolean canPreyOn(LivingEntity living) {
-        return living != this && living.isAlive() && (isWaterPrey(living) || isSurfacePrey(living));
+        return living != this && living.isAlive() && (isSeaPrey(living) || isSurfacePrey(living));
     }
 
     // ==================== 三种攻击 ====================
@@ -419,14 +461,14 @@ public class TulomeroEntity extends PathfinderMob {
         }
     }
 
-    /** 水中猎物优先，其次追踪范围内的海上猎物；94 格追踪范围 */
+    /** 远离陆地的玩家/村民/吸血鬼/狼人优先，其次追踪范围内的石像鬼与家畜；94 格追踪范围 */
     private class TulomeroTargetGoal extends TargetGoal {
-        private final boolean waterPrey;
+        private final boolean seaPrey;
         private LivingEntity found;
 
-        TulomeroTargetGoal(boolean waterPrey) {
+        TulomeroTargetGoal(boolean seaPrey) {
             super(TulomeroEntity.this, false, true);
-            this.waterPrey = waterPrey;
+            this.seaPrey = seaPrey;
             this.setFlags(EnumSet.of(Goal.Flag.TARGET));
         }
 
@@ -441,13 +483,12 @@ public class TulomeroEntity extends PathfinderMob {
             double bestDist = Double.MAX_VALUE;
             for (LivingEntity living : candidates) {
                 if (living == TulomeroEntity.this || !living.isAlive()) continue;
-                boolean match = waterPrey ? isWaterPrey(living) : isSurfacePrey(living);
-                if (!match) continue;
                 double d = living.distanceToSqr(TulomeroEntity.this);
-                if (d <= (double) range * range && d < bestDist) {
-                    best = living;
-                    bestDist = d;
-                }
+                if (d > (double) range * range || d >= bestDist) continue;
+                boolean match = seaPrey ? isSeaPrey(living) : isSurfacePrey(living);
+                if (!match) continue;
+                best = living;
+                bestDist = d;
             }
             this.found = best;
             return best != null;
