@@ -165,7 +165,7 @@ public final class MojunFloatingSwordRenderer {
     /**
      * 御剑飞行：一把水平横置于脚下的墨均，剑尖朝飞行方向。
      * 起飞时自手中划弧落到脚下并拉平，降落时逆向回到手中；飞行中随速度前倾、轻微浮动与侧摆。
-     * 使用不带 custom_model_data 的干净 ItemStack，避免受手中透明帧影响。
+     * 使用不带 custom_model_data 的干净 ItemStack，且抬高最低亮度，保证暗处也能看出是剑。
      */
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static void submitFlightSword(RenderLivingEvent.Post event, Minecraft mc, Player player, float renderedYRot) {
@@ -181,22 +181,23 @@ public final class MojunFloatingSwordRenderer {
         float bob = (float) Math.sin(age * 0.14F) * 0.045F * ease;
         Vec3 vel = player.getDeltaMovement();
         double speed = Math.hypot(vel.x, vel.z);
-        // 剑尖朝局部 -X；+45° 把贴图斜线拉成水平，负俯仰角使剑尖上扬
-        float pitchDeg = -Math.min(7.0F, (float) speed * 1.2F) * ease;
+        // 剑尖朝局部 -X；+45° 把贴图斜线拉成水平，负俯仰角使剑尖略微上扬
+        float pitchDeg = -Math.min(5.0F, (float) speed * 0.8F) * ease;
 
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         float x = Mth.lerp(0.36F, 0.0F, ease);
-        float y = Mth.lerp(1.12F, -0.12F, ease)
+        float y = Mth.lerp(1.12F, -0.02F, ease)
             + 0.22F * (float) Math.sin(ease * Math.PI) + bob;
         float z = Mth.lerp(-0.22F, 0.0F, ease);
         ps.translate(x, y, z);
         ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(90.0F - renderedYRot) * ease));
         ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F * ease + pitchDeg)));
         ps.mulPose(new Quaternionf().rotateX((float) Math.sin(age * 0.10F) * 0.06F * ease));
-        float scale = 0.65F + 0.25F * ease;
+        float scale = 0.80F + 0.45F * ease;
         ps.scale(scale, scale, scale);
-        renderState.submit(ps, event.getNodeCollector(), event.getState().lightCoords, 0, 0);
+        int light = Math.max(event.getState().lightCoords, 0xD000D0);
+        renderState.submit(ps, event.getNodeCollector(), light, 0, 0);
         ps.popPose();
     }
 }

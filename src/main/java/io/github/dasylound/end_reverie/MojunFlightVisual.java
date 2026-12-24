@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * 御剑飞行的客户端视觉同步（所有旁观者可见）：
  * 1) 接收服务端广播的飞行状态，记录起飞/降落过渡时间；
- * 2) 飞行中从脚下剑尾持续撒墨色与亮银粒子，形成所有人可见的御剑拖尾；
+ * 2) 飞行中剑尖偶尔掠过细小银光，脚下剑身与轮廓始终清晰可见；
  * 3) 第一人称在视野下方补画一截脚踏的飞剑；
  * 4) 手持墨均的隐藏由 MojunFlightHandMixin 在渲染层完成，背包图标不受影响。
  * 脚下水平飞剑本体与起落弧线动画由 MojunFloatingSwordRenderer 在实体渲染时绘制。
@@ -31,8 +31,8 @@ public final class MojunFlightVisual {
     /** 起飞 / 降落弧线动画时长（纳秒）。 */
     public static final long TRANSITION_NANOS = 380_000_000L;
 
-    private static final DustParticleOptions INK_TRAIL = new DustParticleOptions(0x101018, 1.0F);
-    private static final DustParticleOptions GLINT_TRAIL = new DustParticleOptions(0xD8E0F0, 0.65F);
+    /** 仅保留极稀疏的银亮星点点缀剑尖，绝不用黑色粒子糊住脚下的剑。 */
+    private static final DustParticleOptions GLINT_TRAIL = new DustParticleOptions(0xE6EDFF, 0.25F);
 
     private record Mark(boolean flying, long changedAt) {}
 
@@ -90,19 +90,16 @@ public final class MojunFlightVisual {
         }
     }
 
-    /** 从脚下剑尾撒墨色拖尾，旁观者与本人都能看到。 */
+    /** 剑尖偶尔掠过一颗细小银光，不遮挡脚下剑身轮廓。 */
     private static void spawnTrail(ClientLevel level, Player player) {
+        if (player.level().getGameTime() % 4 != 0) return;
         Vec3 forward = horizontalForward(player);
-        Vec3 tail = player.position().add(forward.scale(-0.60));
-        for (int i = 0; i < 3; i++) {
-            double jitter = (Math.random() - 0.5) * 0.28;
-            double x = tail.x + jitter;
-            double y = tail.y - 0.10 + (Math.random() - 0.5) * 0.14;
-            double z = tail.z + (Math.random() - 0.5) * 0.28;
-            DustParticleOptions particle = i == 0 ? GLINT_TRAIL : INK_TRAIL;
-            level.addParticle(particle, x, y, z,
-                -forward.x * 0.18, 0.01 + Math.random() * 0.025, -forward.z * 0.18);
-        }
+        Vec3 tip = player.position().add(forward.scale(0.95));
+        level.addParticle(GLINT_TRAIL,
+            tip.x + (Math.random() - 0.5) * 0.16,
+            tip.y - 0.02 + (Math.random() - 0.5) * 0.08,
+            tip.z + (Math.random() - 0.5) * 0.16,
+            forward.x * 0.08, 0.01, forward.z * 0.08);
     }
 
     public static Vec3 horizontalForward(Player player) {
@@ -132,11 +129,11 @@ public final class MojunFlightVisual {
         float bob = (float) Math.sin(age * 0.14F) * 0.012F;
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
-        ps.translate(0.24F, -0.50F + bob * appear, -0.62F);
+        ps.translate(0.20F, -0.46F + bob * appear, -0.60F);
         ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(-20.0F)));
         ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F)));
         ps.mulPose(new Quaternionf().rotateX((float) Math.sin(age * 0.10F) * 0.05F));
-        float scale = 0.62F * appear;
+        float scale = 0.80F * appear;
         ps.scale(scale, scale, scale);
         renderState.submit(ps, event.getNodeCollector(), event.getPackedLight(), 0, 0);
         ps.popPose();
