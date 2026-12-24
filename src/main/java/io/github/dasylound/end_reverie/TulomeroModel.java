@@ -16,11 +16,11 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * 海怪图洛美罗模型：烘焙自桌面「model图洛美罗·德拉希·霍路波东.bbmodel」（22 cube、64×64 UV，
- * 使用 bbmodel 内嵌的最终完整贴图 texture4），并按用户要求整体放大 5 倍。
+ * 使用 bbmodel 内嵌的最终完整贴图 texture4），并按用户要求整体放大 10 倍（初版 5 倍，再增大 2 倍）。
  *
  * 1.21.11 LivingEntityRenderer 提交模型前执行 scale(-1,-1,1) 与 translate(0,-1.501,0)，
- * 即模型局部 y=24（1.5 格）对应实体脚底。本模型 bb_main 偏移 (0,79,0) 并 withScale(5.0F)，
- * 使 5 倍放大后的触手尖端恰好落在实体脚底附近，头部位于实体脚上方约 8~11 格。
+ * 即模型局部 y=24（1.5 格）对应实体脚底。本模型 bb_main 偏移 (0,143,0) 并 withScale(10.0F)，
+ * 使 10 倍放大后的触手尖端仍恰好落在实体脚底附近，头部位于实体脚上方约 16~22 格，口器约 15.1 格。
  *
  * 分组：head（头盖）、mouth（口器四瓣）、tentacle_0..15（16 根独立可动触手），
  * 由 {@link TulomeroRenderer.TulomeroRenderState} 驱动挥触手 / 咀嚼 / 喷墨三种动画。
@@ -62,9 +62,9 @@ public class TulomeroModel extends EntityModel<TulomeroRenderer.TulomeroRenderSt
         MeshDefinition meshdefinition = new MeshDefinition();
         PartDefinition partdefinition = meshdefinition.getRoot();
 
-        // 5 倍放大 + 贴脚底（见类注释）
+        // 10 倍放大 + 贴脚底（见类注释）
         PartDefinition bbMain = partdefinition.addOrReplaceChild("bb_main",
-            CubeListBuilder.create(), PartPose.offset(0.0F, 79.0F, 0.0F).withScale(5.0F));
+            CubeListBuilder.create(), PartPose.offset(0.0F, 143.0F, 0.0F).withScale(10.0F));
 
         // 头盖（element 0）
         PartDefinition head = bbMain.addOrReplaceChild("head",
