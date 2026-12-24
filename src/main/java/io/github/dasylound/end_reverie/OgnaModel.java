@@ -20,9 +20,10 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  * Minecraft 实体模型坐标系，bb_main 整体 withScale(4.0F) 实现 4 倍体积，并平移居中、贴脚底。
  *
  * 按用户指定的运动分组：
- * - head_neck：上颚、下颚、角、颈及该段鬃毛（38 cube），绕身体弧底枢轴俯首撕咬 / 昂首长嚎；
+ * - head_neck：上颚、下颚（c_35/36/37 一体）、角、颈及该段鬃毛（38 cube），绕身体弧底枢轴俯首撕咬 / 昂首长嚎；
  * - tail_body：腹部、尾部及该段鬃毛（27 cube），绕同一枢轴抬尾拍下。
- * 两组共享枢轴 PIVOT，保证摆动时躯干不断裂；jaw 子组绕真实下颌关节开合，
+ * 两组共享枢轴 PIVOT，保证摆动时躯干不断裂；下颚与上颚保持 Blockbench 原始一体结构，
+ * 不单独拆分张合，彻底消除下颌与头颈/颈部鳞列错位；
  * 全部 cube 的 Blockbench inflate 膨胀/收缩值以 CubeDeformation 精确还原。
  */
 @OnlyIn(Dist.CLIENT)
@@ -38,7 +39,6 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
     private final ModelPart root;
     private final ModelPart headNeck;
     private final ModelPart tailBody;
-    private final ModelPart jaw;
 
     public OgnaModel(ModelPart root) {
         super(root);
@@ -46,7 +46,6 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         ModelPart main = root.getChild("bb_main");
         this.headNeck = main.getChild("head_neck");
         this.tailBody = main.getChild("tail_body");
-        this.jaw = this.headNeck.getChild("jaw");
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -59,8 +58,6 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
             PartPose.offset(PIVOT_X, PIVOT_Y, PIVOT_Z));
         PartDefinition tailBody = bbMain.addOrReplaceChild("tail_body", CubeListBuilder.create(),
             PartPose.offset(PIVOT_X, PIVOT_Y, PIVOT_Z));
-        PartDefinition jaw = headNeck.addOrReplaceChild("jaw", CubeListBuilder.create(),
-            PartPose.offset(48.0F, -115.0F, 0.0F));
 
         headNeck.addOrReplaceChild("c_00", CubeListBuilder.create()
         .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
@@ -148,7 +145,7 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         PartPose.offsetAndRotation(45.0F, 25.0F, -3.0F, 0.0F, 0.0F, 0.2182F));
         tailBody.addOrReplaceChild("c_28", CubeListBuilder.create()
         .texOffs(0, 22).addBox(-96.519F, 278.3468F, -6.0F, 26.0F, 3.0F, 12.0F, CubeDeformation.NONE),
-        PartPose.offsetAndRotation(99.0F, 194.0F, 0.0F, 0.0F, 3.1416F, -2.8798F));
+        PartPose.offsetAndRotation(100.0F, 194.0F, 0.0F, 0.0F, 3.1416F, -2.8798F));
         headNeck.addOrReplaceChild("c_29", CubeListBuilder.create()
         .texOffs(68, 77).addBox(-2.0F, -14.0F, -2.0F, 4.0F, 18.0F, 4.0F, CubeDeformation.NONE),
         PartPose.offsetAndRotation(81.0F, -114.0F, 4.0F, 0.0F, 0.0F, -0.9599F));
@@ -167,21 +164,21 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         headNeck.addOrReplaceChild("c_34", CubeListBuilder.create()
         .texOffs(80, 0).addBox(-8.3401F, -2.1975F, -10.0F, 4.0F, 11.0F, 4.0F, CubeDeformation.NONE),
         PartPose.offsetAndRotation(63.0F, -138.0F, 4.0F, 0.0F, 0.0F, -1.309F));
-        jaw.addOrReplaceChild("c_35", CubeListBuilder.create()
+        headNeck.addOrReplaceChild("c_35", CubeListBuilder.create()
         .texOffs(0, 37).addBox(-18.0F, 2.0F, -1.0F, 30.0F, 12.0F, 2.0F, CubeDeformation.NONE),
-        PartPose.offsetAndRotation(37.0F, -8.0F, 0.0F, 0.0F, 0.0F, 0.1745F));
-        jaw.addOrReplaceChild("c_36", CubeListBuilder.create()
+        PartPose.offsetAndRotation(85.0F, -123.0F, 0.0F, 0.0F, 0.0F, 0.1745F));
+        headNeck.addOrReplaceChild("c_36", CubeListBuilder.create()
         .texOffs(0, 37).addBox(3.0F, -10.0F, -1.0F, 30.0F, 12.0F, 2.0F, CubeDeformation.NONE),
-        PartPose.offsetAndRotation(-3.0F, 6.0F, 0.0F, 0.0F, 0.0F, -0.3927F));
+        PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, -0.3927F));
         headNeck.addOrReplaceChild("c_37", CubeListBuilder.create()
         .texOffs(0, 37).addBox(-25.0F, -15.0F, -1.0F, 30.0F, 12.0F, 2.0F, new CubeDeformation(2.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, -0.6109F));
         headNeck.addOrReplaceChild("c_38", CubeListBuilder.create()
         .texOffs(64, 37).addBox(-30.0F, -29.0F, -1.0F, 16.0F, 12.0F, 2.0F, new CubeDeformation(4.0F)),
-        PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, -1.2654F));
+        PartPose.offsetAndRotation(47.0F, -109.0F, 0.0F, 0.0F, 0.0F, -1.2654F));
         headNeck.addOrReplaceChild("c_39", CubeListBuilder.create()
         .texOffs(0, 51).addBox(12.0F, 30.0F, -1.0F, 26.0F, 12.0F, 2.0F, new CubeDeformation(3.0F)),
-        PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, 1.2654F));
+        PartPose.offsetAndRotation(47.0F, -109.0F, 0.0F, 0.0F, 0.0F, 1.2654F));
         headNeck.addOrReplaceChild("c_40", CubeListBuilder.create()
         .texOffs(0, 51).addBox(15.0F, 41.0F, -1.0F, 26.0F, 12.0F, 2.0F, new CubeDeformation(1.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, 0.7418F));
@@ -268,16 +265,14 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         float idleTail = Mth.sin(phase * 0.045F + 1.1F) * 0.08F;
         float headRot = idleHead;
         float tailRot = idleTail;
-        float jawRot = 0.0F;
         float bodyYaw = 0.0F;
 
         switch (state.attackState) {
-            case 1 -> { // 俯首张嘴撕咬：头颈组下压再抬起，下颚开合
+            case 1 -> { // 俯首撕咬：头颈（含上颚与下颚一体）下压再抬起
                 float t = Mth.clamp(phase / 34.0F, 0.0F, 1.0F);
                 float bite = t < 0.42F ? Mth.sin(t / 0.42F * (float) Math.PI * 0.5F)
                     : Math.max(0.0F, 1.0F - (t - 0.42F) / 0.58F);
                 headRot -= bite * 0.55F;
-                jawRot = bite * 0.38F;
                 tailRot += bite * 0.12F;
             }
             case 2 -> { // 转身抬尾拍下：整体转身 + 腹尾组高举再猛拍
@@ -288,17 +283,15 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
                 tailRot += lift * 0.95F;
                 headRot -= lift * 0.15F;
             }
-            case 3 -> { // 蓄力吐出毒水炮：头颈昂起、张口凝聚
+            case 3 -> { // 蓄力吐出毒水炮：头颈昂起凝聚
                 float t = Mth.clamp(phase / 46.0F, 0.0F, 1.0F);
                 float charge = Mth.sin(t * (float) Math.PI * 0.5F);
                 headRot += charge * 0.30F;
-                jawRot = charge * 0.34F;
             }
             case 4 -> { // 掀起巨浪：昂首长嚎
                 float t = Mth.clamp(phase / 60.0F, 0.0F, 1.0F);
                 float roar = Mth.sin(t * (float) Math.PI);
                 headRot += roar * 0.48F;
-                jawRot = roar * 0.42F;
                 tailRot -= roar * 0.20F;
             }
             default -> {}
@@ -307,7 +300,6 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         this.tailBody.yRot = bodyYaw;
         this.headNeck.zRot = headRot;
         this.tailBody.zRot = tailRot;
-        this.jaw.zRot = jawRot;
     }
 
 }
