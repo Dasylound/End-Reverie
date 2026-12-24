@@ -74,16 +74,6 @@ public class TulomeroInkEntity extends Projectile implements ItemSupplier {
     @Override
     protected void onHitEntity(EntityHitResult result) {
         super.onHitEntity(result);
-        Entity target = result.getEntity();
-        if (target != this.getOwner() && target instanceof LivingEntity living) {
-            var source = this.getOwner() instanceof LivingEntity shooter
-                ? this.level().damageSources().mobAttack(shooter)
-                : this.level().damageSources().generic();
-            living.hurt(source, 10.0F);
-            living.addEffect(new MobEffectInstance(MobEffects.POISON, 160, 0));
-            living.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 0));
-            living.addEffect(new MobEffectInstance(VampireEffects.INK_SLOW.getHolder().orElseThrow(), 200, 0));
-        }
         this.burst();
     }
 
@@ -93,10 +83,26 @@ public class TulomeroInkEntity extends Projectile implements ItemSupplier {
         this.burst();
     }
 
-    /** 爆开为持续堆积的墨汁云（参考龙息 AreaEffectCloud） */
+    /** 爆开：对落点周围范围内所有猎物造成伤害与状态，并留下持续堆积的墨汁云（参考龙息 AreaEffectCloud） */
     private void burst() {
         if (this.level().isClientSide()) return;
         ServerLevel serverLevel = (ServerLevel) this.level();
+        double splashRadius = 4.5D;
+        var source = this.getOwner() instanceof LivingEntity shooter
+            ? this.level().damageSources().mobAttack(shooter)
+            : this.level().damageSources().generic();
+        net.minecraft.world.phys.AABB area = new net.minecraft.world.phys.AABB(
+            this.getX() - splashRadius, this.getY() - splashRadius, this.getZ() - splashRadius,
+            this.getX() + splashRadius, this.getY() + splashRadius, this.getZ() + splashRadius);
+        for (LivingEntity living : serverLevel.getEntitiesOfClass(LivingEntity.class, area)) {
+            if (living == this.getOwner() || !living.isAlive()) continue;
+            if (this.getOwner() instanceof TulomeroEntity tulomero && !tulomero.canPreyOn(living)) continue;
+            if (living.position().distanceToSqr(this.position()) > splashRadius * splashRadius + 1.0D) continue;
+            living.hurt(source, 10.0F);
+            living.addEffect(new MobEffectInstance(MobEffects.POISON, 160, 0));
+            living.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 0));
+            living.addEffect(new MobEffectInstance(VampireEffects.INK_SLOW.getHolder().orElseThrow(), 200, 0));
+        }
         AreaEffectCloud cloud = new AreaEffectCloud(serverLevel, this.getX(), this.getY(), this.getZ());
         cloud.addTag(INK_CLOUD_TAG);
         cloud.setRadius(4.5F);

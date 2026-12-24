@@ -44,9 +44,9 @@ import java.util.List;
  * 刷新在海中，任意两只水平间隔不小于 {@link TulomeroRegistry#MIN_SPACING} 格。
  *
  * 主动袭击：远离陆地的玩家、村民、吸血鬼、狼人（泡在海里或站在海面上的方块/平台/船上都算）；
- * 以及 94 格追踪范围内的石像鬼与牛、羊、鸡、猪。
- * 攻击可摧毁方块，三种攻击方式随机释放：
- * 1. 挥起 1~5 根触手砸击，对周围目标造成 18 点伤害并砸碎附近方块；
+ * 以及 94 格追踪范围内的石像鬼与牛、羊、鸡、猪。所有猎物仇恨值相同，同等条件下优先攻击最近的。
+ * 攻击可摧毁方块，三种攻击均为范围伤害且随机释放：
+ * 1. 挥起 1~5 根触手砸击，对周围 13 格内所有猎物造成 18 点伤害并砸碎附近方块；
  * 2. 移动到目标下方，张开口器（露出红色口部贴图）贴近生物持续咀嚼并咬碎方块；
  * 3. 口部蓄力后喷射有毒墨汁（墨鱼墨汁粒子放大版，参考龙息），在海上堆积墨汁云遮蔽玩家视线。
  */
@@ -104,8 +104,7 @@ public class TulomeroEntity extends PathfinderMob {
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new TulomeroAttackGoal());
         this.goalSelector.addGoal(1, new TulomeroSwimGoal());
-        this.targetSelector.addGoal(0, new TulomeroTargetGoal(true));   // 远离陆地的玩家/村民/吸血鬼/狼人
-        this.targetSelector.addGoal(1, new TulomeroTargetGoal(false));  // 海上追踪范围内的石像鬼与家畜
+        this.targetSelector.addGoal(0, new TulomeroTargetGoal());  // 所有猎物同等仇恨，就近选择
     }
 
     @Override
@@ -323,17 +322,29 @@ public class TulomeroEntity extends PathfinderMob {
         }
         this.setYRot((float) (Mth.atan2(dz, dx) * 180.0D / Math.PI) + 90.0F);
 
-        // 口器贴近目标（垂直差 ≤ 12 格、水平差 ≤ 5 格）时开始咀嚼
-        double horiz = Math.hypot(dx, dz);
-        double mouthGap = (target.getY() - (this.getY() + 7.8D));
+        double mouthX = this.getX();
+        double mouthY = this.getY() + 7.8D;
+        double mouthZ = this.getZ();
+        double horiz = Math.hypot(target.getX() - mouthX, target.getZ() - mouthZ);
+        double mouthGap = target.getY() - mouthY;
+        // 口器贴近猎物时开始咀嚼：对口器周围范围内的所有猎物造成伤害
         if (horiz < 5.0D && Math.abs(mouthGap) < 5.0D && this.stateTicks % 12 == 0) {
-            target.hurt(this.level().damageSources().mobAttack(this),
-                (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE));
+            double damage = this.getAttributeValue(Attributes.ATTACK_DAMAGE);
+            double radius = 6.5D;
+            AABB area = new AABB(mouthX - radius, mouthY - radius, mouthZ - radius,
+                mouthX + radius, mouthY + radius, mouthZ + radius);
+            Vec3 mouth = new Vec3(mouthX, mouthY, mouthZ);
+            for (LivingEntity living : this.level().getEntitiesOfClass(LivingEntity.class, area, this::canPreyOn)) {
+                if (living.position().distanceToSqr(mouth) <= radius * radius) {
+                    living.hurt(this.level().damageSources().mobAttack(this), (float) damage);
+                    living.knockback(0.3D, living.getX() - mouthX, living.getZ() - mouthZ);
+                }
+            }
             this.chewHitCounter++;
-            breakBlocksAround(target.getX(), target.getY(), target.getZ(), 2.2D, 5);
+            breakBlocksAround(mouthX, mouthY, mouthZ, 3.2D, 6);
             if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(ParticleTypes.SQUID_INK, target.getX(), target.getY(), target.getZ(),
-                    10, 1.5D, 1.0D, 1.5D, 0.02D);
+                sl.sendParticles(ParticleTypes.SQUID_INK, mouthX, mouthY, mouthZ,
+                    12, 2.0D, 1.5D, 2.0D, 0.02D);
             }
         }
         if (this.stateTicks >= CHEW_DURATION) this.endAttack();
@@ -461,14 +472,12 @@ public class TulomeroEntity extends PathfinderMob {
         }
     }
 
-    /** 远离陆地的玩家/村民/吸血鬼/狼人优先，其次追踪范围内的石像鬼与家畜；94 格追踪范围 */
+    /** 所有猎物（远离陆地的玩家/村民/吸血鬼/狼人 + 石像鬼与家畜）同等仇恨，就近选择；94 格追踪范围 */
     private class TulomeroTargetGoal extends TargetGoal {
-        private final boolean seaPrey;
         private LivingEntity found;
 
-        TulomeroTargetGoal(boolean seaPrey) {
+        TulomeroTargetGoal() {
             super(TulomeroEntity.this, false, true);
-            this.seaPrey = seaPrey;
             this.setFlags(EnumSet.of(Goal.Flag.TARGET));
         }
 
@@ -482,11 +491,9 @@ public class TulomeroEntity extends PathfinderMob {
             LivingEntity best = null;
             double bestDist = Double.MAX_VALUE;
             for (LivingEntity living : candidates) {
-                if (living == TulomeroEntity.this || !living.isAlive()) continue;
+                if (!canPreyOn(living)) continue;
                 double d = living.distanceToSqr(TulomeroEntity.this);
                 if (d > (double) range * range || d >= bestDist) continue;
-                boolean match = seaPrey ? isSeaPrey(living) : isSurfacePrey(living);
-                if (!match) continue;
                 best = living;
                 bestDist = d;
             }
