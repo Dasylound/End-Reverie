@@ -31,10 +31,12 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.EitherHolder;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.SmithingTemplateItem;
 import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.nbt.CompoundTag;
@@ -683,8 +685,17 @@ public final class EndReverie {
     );
 
     // 狼人掉落物：都蓝眼眸 10%、野性指爪 50%、狼人皮毛 100%
+    // 都蓝眼眸不可直接食用，只能作为酿造材料
     public static final RegistryObject<Item> AZURE_EYES = ITEMS.register("azure_eyes",
-        () -> new AzureEyesItem(new Item.Properties().setId(ITEMS.key("azure_eyes")))
+        () -> new Item(new Item.Properties().setId(ITEMS.key("azure_eyes")))
+    );
+
+    // 苍蓝生命药水：粗制药水 + 都蓝眼眸酿造，饮下后永久 +2 生命 / +1 护甲
+    public static final RegistryObject<Item> AZURE_LIFE_POTION = ITEMS.register("azure_life_potion",
+        () -> new AzureLifePotionItem(new Item.Properties().setId(ITEMS.key("azure_life_potion"))
+            .stacksTo(1)
+            .component(DataComponents.CONSUMABLE, Consumables.DEFAULT_DRINK)
+            .usingConvertsTo(Items.GLASS_BOTTLE))
     );
     public static final RegistryObject<Item> WILD_CLAWS = ITEMS.register("wild_claws",
         () -> new Item(new Item.Properties().setId(ITEMS.key("wild_claws")))
@@ -1193,6 +1204,7 @@ public final class EndReverie {
                 output.accept(CAIN_TABLET.get());
                 output.accept(BLOOD_SEALED_EYES.get());
                 output.accept(AZURE_EYES.get());
+                output.accept(AZURE_LIFE_POTION.get());
                 output.accept(WILD_CLAWS.get());
                 output.accept(WEREWOLF_FUR.get());
                 output.accept(GARGOYLE_CORE.get());
@@ -1268,6 +1280,8 @@ public final class EndReverie {
         net.minecraftforge.event.AttachCapabilitiesEvent.Entities.BUS.addListener(AzureEyesCapability::onAttach);
         net.minecraftforge.event.entity.player.PlayerEvent.Clone.BUS.addListener(AzureEyesCapability::onClone);
         net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.BUS.addListener(AzureEyesCapability::onLogin);
+        // 苍蓝生命药水：粗制药水 + 都蓝眼眸的酿造台配方
+        net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(AzureLifePotionRecipe::register);
 
         // 下级吸血鬼：属性、生成规则、伤害事件
         EntityAttributeCreationEvent.BUS.addListener(EndReverie::onEntityAttributes);
