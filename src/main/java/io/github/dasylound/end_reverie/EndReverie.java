@@ -828,11 +828,11 @@ public final class EndReverie {
                 TypedEntityData.of(WEREWOLF.get(), new CompoundTag())))
     );
 
-    // ==================== 海怪图洛美罗·德拉希·霍路波东（5 倍放大建模、3000 格间隔）====================
+    // ==================== 海怪图洛美罗·德拉希·霍路波东（10 倍放大建模、3000 格间隔）====================
     public static final RegistryObject<EntityType<TulomeroEntity>> TULOMERO =
         ENTITY_TYPES.register("tulomero",
             () -> EntityType.Builder.<TulomeroEntity>of(TulomeroEntity::new, MobCategory.MONSTER)
-                .sized(8.0F, 11.0F)
+                .sized(16.0F, 22.0F)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("tulomero")))
         );
     public static final RegistryObject<Item> TULOMERO_SPAWN_EGG = ITEMS.register("tulomero_spawn_egg",

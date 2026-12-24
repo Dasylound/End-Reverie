@@ -23,6 +23,8 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.golem.CopperGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -44,7 +46,7 @@ import java.util.List;
  * 刷新在海中，任意两只水平间隔不小于 {@link TulomeroRegistry#MIN_SPACING} 格。
  *
  * 主动袭击：远离陆地的玩家、村民、吸血鬼、狼人（泡在海里或站在海面上的方块/平台/船上都算）；
- * 以及 94 格追踪范围内的石像鬼与牛、羊、鸡、猪。所有猎物仇恨值相同，同等条件下优先攻击最近的。
+ * 以及 94 格追踪范围内的石像鬼、铁傀儡、铜傀儡与牛、羊、鸡、猪。所有猎物仇恨值相同，同等条件下优先攻击最近的。
  * 攻击可摧毁方块，三种攻击均为范围伤害且随机释放：
  * 1. 挥起 1~5 根触手砸击，对周围 13 格内所有猎物造成 18 点伤害并砸碎附近方块；
  * 2. 移动到目标下方，张开口器（露出红色口部贴图）贴近生物持续咀嚼并咬碎方块；
@@ -65,6 +67,13 @@ public class TulomeroEntity extends PathfinderMob {
     private static final int CHEW_DURATION = 52;
     private static final int SPRAY_DURATION = 78;   // 16 tick 蓄力 + 62 tick 连射
     private static final int ATTACK_INTERVAL = 66;  // 攻速 0.3 ≈ 3.3 秒一次
+
+    /** 10 倍模型下口器（约 y=15.1）距实体脚底的高度，咀嚼定位与喷墨起点都用它 */
+    public static final double MOUTH_HEIGHT = 15.1D;
+    /** 咀嚼伤害/击退范围半径（随体型放大） */
+    private static final double CHEW_RADIUS = 12.0D;
+    /** 触手砸击伤害/击退范围半径（随体型放大） */
+    private static final double STRIKE_RADIUS = 26.0D;
 
     private int attackCooldown = 40;
     private int attackState = 0;  // 0 待机, 1 触手挥击, 2 口器咀嚼, 3 喷射墨汁
@@ -236,9 +245,11 @@ public class TulomeroEntity extends PathfinderMob {
         return true;
     }
 
-    /** 追踪范围内的石像鬼、牛、羊、鸡、猪（海上/岸边，无需浸水） */
+    /** 追踪范围内的石像鬼、铁傀儡、铜傀儡、牛、羊、鸡、猪（海上/岸边/陆地，无需远离陆地） */
     public static boolean isSurfacePrey(LivingEntity living) {
         return living.getType() == EndReverie.GARGOYLE.get()
+            || living instanceof IronGolem
+            || living instanceof CopperGolem
             || living instanceof Cow
             || living instanceof Sheep
             || living instanceof Chicken
@@ -298,10 +309,10 @@ public class TulomeroEntity extends PathfinderMob {
             this.strikeHitDone = 1;
             double damage = this.getAttributeValue(Attributes.ATTACK_DAMAGE);
             AABB box = new AABB(this.getX(), this.getY(), this.getZ(),
-                this.getX(), this.getY() + 10.0D, this.getZ()).inflate(12.0D);
+                this.getX(), this.getY() + 20.0D, this.getZ()).inflate(STRIKE_RADIUS);
             boolean hitAny = false;
             for (LivingEntity living : this.level().getEntitiesOfClass(LivingEntity.class, box, this::canPreyOn)) {
-                if (living.distanceTo(this) <= 13.0D) {
+                if (living.distanceTo(this) <= STRIKE_RADIUS) {
                     living.hurt(this.level().damageSources().mobAttack(this), (float) damage);
                     living.knockback(0.6D, living.getX() - this.getX(), living.getZ() - this.getZ());
                     hitAny = true;
@@ -309,8 +320,8 @@ public class TulomeroEntity extends PathfinderMob {
             }
             Vec3 hitPos = this.getTarget() != null
                 ? this.getTarget().position().add(0, 1.0, 0)
-                : this.position().add(this.getLookAngle().scale(6.0)).add(0, 3.0, 0);
-            breakBlocksAround(hitPos.x, hitPos.y, hitPos.z, 4.5D, hitAny ? 14 : 8);
+                : this.position().add(this.getLookAngle().scale(10.0)).add(0, 6.0, 0);
+            breakBlocksAround(hitPos.x, hitPos.y, hitPos.z, 8.0D, 20);
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.SQUID_INK, hitPos.x, hitPos.y, hitPos.z,
                     16, 3.0D, 2.0D, 3.0D, 0.02D);
@@ -328,9 +339,9 @@ public class TulomeroEntity extends PathfinderMob {
             this.endAttack();
             return;
         }
-        // 模型口器位于实体脚底上方约 7.8 格，故自身移动到目标脚下 8 格处
+        // 模型口器位于实体脚底上方约 MOUTH_HEIGHT 格，故自身移动到目标脚下方 MOUTH_HEIGHT 处
         double desiredX = target.getX();
-        double desiredY = target.getY() - 8.0D;
+        double desiredY = target.getY() - MOUTH_HEIGHT;
         double desiredZ = target.getZ();
         double dx = desiredX - this.getX();
         double dy = desiredY - this.getY();
@@ -343,14 +354,14 @@ public class TulomeroEntity extends PathfinderMob {
         this.setYRot((float) (Mth.atan2(dz, dx) * 180.0D / Math.PI) + 90.0F);
 
         double mouthX = this.getX();
-        double mouthY = this.getY() + 7.8D;
+        double mouthY = this.getY() + MOUTH_HEIGHT;
         double mouthZ = this.getZ();
         double horiz = Math.hypot(target.getX() - mouthX, target.getZ() - mouthZ);
         double mouthGap = target.getY() - mouthY;
         // 口器贴近猎物时开始咀嚼：对口器周围范围内的所有猎物造成伤害
-        if (horiz < 5.0D && Math.abs(mouthGap) < 5.0D && this.stateTicks % 12 == 0) {
+        if (horiz < 7.0D && Math.abs(mouthGap) < 7.0D && this.stateTicks % 12 == 0) {
             double damage = this.getAttributeValue(Attributes.ATTACK_DAMAGE);
-            double radius = 6.5D;
+            double radius = CHEW_RADIUS;
             AABB area = new AABB(mouthX - radius, mouthY - radius, mouthZ - radius,
                 mouthX + radius, mouthY + radius, mouthZ + radius);
             Vec3 mouth = new Vec3(mouthX, mouthY, mouthZ);
@@ -361,7 +372,7 @@ public class TulomeroEntity extends PathfinderMob {
                 }
             }
             this.chewHitCounter++;
-            breakBlocksAround(mouthX, mouthY, mouthZ, 3.2D, 6);
+            breakBlocksAround(mouthX, mouthY, mouthZ, 5.5D, 10);
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.SQUID_INK, mouthX, mouthY, mouthZ,
                     12, 2.0D, 1.5D, 2.0D, 0.02D);
@@ -375,7 +386,7 @@ public class TulomeroEntity extends PathfinderMob {
         this.stateTicks++;
         this.entityData.set(DATA_SPRAY_TICKS, Math.max(0, SPRAY_DURATION - this.stateTicks));
         LivingEntity target = this.getTarget();
-        Vec3 mouth = this.position().add(0.0D, 7.8D, 0.0D);
+        Vec3 mouth = this.position().add(0.0D, MOUTH_HEIGHT, 0.0D);
         if (this.stateTicks < 16) {
             // 蓄力：墨汁在口部聚集
             if (this.level() instanceof ServerLevel sl && this.stateTicks % 2 == 0) {
@@ -477,7 +488,7 @@ public class TulomeroEntity extends PathfinderMob {
         public void tick() {
             LivingEntity target = getTarget();
             if (target != null && target.isAlive()) {
-                double desiredY = attackState == 2 ? target.getY() - 8.0D : target.getY();
+                double desiredY = attackState == 2 ? target.getY() - MOUTH_HEIGHT : target.getY();
                 moveControl.setWantedPosition(target.getX(), desiredY, target.getZ(), 1.0D);
                 return;
             }

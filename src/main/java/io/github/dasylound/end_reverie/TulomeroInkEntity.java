@@ -87,7 +87,7 @@ public class TulomeroInkEntity extends Projectile implements ItemSupplier {
     private void burst() {
         if (this.level().isClientSide()) return;
         ServerLevel serverLevel = (ServerLevel) this.level();
-        double splashRadius = 4.5D;
+        double splashRadius = 8.0D;
         var source = this.getOwner() instanceof LivingEntity shooter
             ? this.level().damageSources().mobAttack(shooter)
             : this.level().damageSources().generic();
