@@ -3,12 +3,13 @@ package io.github.dasylound.end_reverie;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.network.ChannelBuilder;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.SimpleChannel;
 
-/** 墨均网络：客户端长按状态 -> 服务端；服务端裁决波次（目标 ID、入刺侧角与方向）-> 附近客户端。 */
+/** 墨均网络：客户端长按状态 -> 服务端；服务端裁决波次与御剑飞行状态 -> 附近客户端。 */
 public final class MojunNetwork {
     private static final int SWORDS = 3;
     private static final SimpleChannel CHANNEL = ChannelBuilder
@@ -19,6 +20,9 @@ public final class MojunNetwork {
 
     /** ownerId + 3 组方向向量 + 3 个目标实体 ID + 3 个入刺侧角。 */
     public record VerdictWave(int ownerId, float[] dirs, int[] targetIds, float[] angles) {}
+
+    /** 御剑飞行状态同步：playerId + flying，广播给附近玩家（含本人）。 */
+    public record FlightState(int playerId, boolean flying) {}
 
     private MojunNetwork() {}
 
@@ -58,6 +62,15 @@ public final class MojunNetwork {
             })
             .direction(PacketFlow.CLIENTBOUND)
             .add();
+        CHANNEL.messageBuilder(FlightState.class, 2)
+            .encoder((msg, buf) -> {
+                buf.writeInt(msg.playerId());
+                buf.writeBoolean(msg.flying());
+            })
+            .decoder(buf -> new FlightState(buf.readInt(), buf.readBoolean()))
+            .consumerMainThread((msg, ctx) -> MojunFlightVisual.onFlightState(msg))
+            .direction(PacketFlow.CLIENTBOUND)
+            .add();
         CHANNEL.build();
     }
 
@@ -67,5 +80,10 @@ public final class MojunNetwork {
 
     public static void broadcastWave(Entity owner, VerdictWave wave) {
         CHANNEL.send(wave, PacketDistributor.TRACKING_ENTITY_AND_SELF.with(owner));
+    }
+
+    public static void broadcastFlight(ServerPlayer player, boolean flying) {
+        CHANNEL.send(new FlightState(player.getId(), flying),
+            PacketDistributor.TRACKING_ENTITY_AND_SELF.with(player));
     }
 }

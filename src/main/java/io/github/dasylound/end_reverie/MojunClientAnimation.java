@@ -106,6 +106,13 @@ public final class MojunClientAnimation {
         }
         ItemStack held = player.getMainHandItem();
         boolean holding = held.getItem() instanceof MojunItem;
+        // 御剑飞行中由 MojunFlightHandMixin 摘掉手持剑、MojunFlightVisual 画脚下飞剑，暂停手持动画与粒子
+        boolean airborne = MojunFlightVisual.isFlying(player);
+        if (airborne) {
+            startNanos = -1L;
+            attackType = -1;
+            attackStartNanos = -1L;
+        }
         if (holding && !wasHolding) {
             originalData = held.get(DataComponents.CUSTOM_MODEL_DATA);
             trigger();
@@ -146,7 +153,7 @@ public final class MojunClientAnimation {
             }
         }
 
-        if (isActive() && mc.level != null && holding) {
+        if (isActive() && mc.level != null && holding && !airborne) {
             float t = progress();
             if (lastParticleFrame != 99 && t >= 0.86F) lastParticleFrame = 99;
             int frame = (int) Math.round(smoothstep(0.20F, 0.82F, t) * 16.0F);
@@ -156,7 +163,7 @@ public final class MojunClientAnimation {
             }
         }
 
-        if (isAttackActive() && mc.level != null && holding) {
+        if (isAttackActive() && mc.level != null && holding && !airborne) {
             float p = attackProgress();
             int step = (int) (p * 12.0F);
             if (step != lastSlashStep && p > 0.18F && p < 0.80F) {

@@ -4,10 +4,12 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.RenderLivingEvent;
 import org.joml.Quaternionf;
 
@@ -60,6 +62,22 @@ public final class MojunFloatingSwordRenderer {
             }
         }
         if (pierced) return;
+
+        // 御剑飞行：在脚下画水平飞剑（含起飞/降落弧线），并收起手持态的翼剑
+        Player rider = null;
+        double riderDist = 4.0;
+        for (Player candidate : mc.level.players()) {
+            if (!MojunFlightVisual.isVisualizing(candidate)) continue;
+            double d = candidate.distanceToSqr(state.x, state.y, state.z);
+            if (d < riderDist) {
+                riderDist = d;
+                rider = candidate;
+            }
+        }
+        if (rider != null) {
+            submitFlightSword(event, mc, rider, state.yRot);
+            return;
+        }
 
         Player owner = null;
         double best = 2.25;
@@ -142,5 +160,43 @@ public final class MojunFloatingSwordRenderer {
                     0.0, 0.02, 0.0);
             }
         }
+    }
+
+    /**
+     * 御剑飞行：一把水平横置于脚下的墨均，剑尖朝飞行方向。
+     * 起飞时自手中划弧落到脚下并拉平，降落时逆向回到手中；飞行中随速度前倾、轻微浮动与侧摆。
+     * 使用不带 custom_model_data 的干净 ItemStack，避免受手中透明帧影响。
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void submitFlightSword(RenderLivingEvent.Post event, Minecraft mc, Player player, float renderedYRot) {
+        ItemStackRenderState renderState = new ItemStackRenderState();
+        mc.getItemModelResolver().updateForNonLiving(
+            renderState, EndReverie.MOJUN.get().getDefaultInstance(),
+            ItemDisplayContext.FIXED, player);
+        if (renderState.isEmpty()) return;
+
+        float appear = MojunFlightVisual.appearProgress(player);
+        float ease = appear * appear * (3.0F - 2.0F * appear);
+        float age = event.getState().ageInTicks;
+        float bob = (float) Math.sin(age * 0.14F) * 0.045F * ease;
+        Vec3 vel = player.getDeltaMovement();
+        double speed = Math.hypot(vel.x, vel.z);
+        // 剑尖朝局部 -X；+45° 把贴图斜线拉成水平，负俯仰角使剑尖上扬
+        float pitchDeg = -Math.min(7.0F, (float) speed * 1.2F) * ease;
+
+        PoseStack ps = event.getPoseStack();
+        ps.pushPose();
+        float x = Mth.lerp(0.36F, 0.0F, ease);
+        float y = Mth.lerp(1.12F, -0.12F, ease)
+            + 0.22F * (float) Math.sin(ease * Math.PI) + bob;
+        float z = Mth.lerp(-0.22F, 0.0F, ease);
+        ps.translate(x, y, z);
+        ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(90.0F - renderedYRot) * ease));
+        ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F * ease + pitchDeg)));
+        ps.mulPose(new Quaternionf().rotateX((float) Math.sin(age * 0.10F) * 0.06F * ease));
+        float scale = 0.65F + 0.25F * ease;
+        ps.scale(scale, scale, scale);
+        renderState.submit(ps, event.getNodeCollector(), event.getState().lightCoords, 0, 0);
+        ps.popPose();
     }
 }

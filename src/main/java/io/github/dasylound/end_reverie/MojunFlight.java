@@ -84,6 +84,9 @@ public final class MojunFlight {
         abilities.flying = true;
         player.onUpdateAbilities();
         player.resetFallDistance();
+        if (player instanceof ServerPlayer serverPlayer) {
+            MojunNetwork.broadcastFlight(serverPlayer, true);
+        }
         return InteractionResult.SUCCESS;
     }
 
@@ -99,6 +102,9 @@ public final class MojunFlight {
         abilities.mayfly = state.savedMayfly;
         player.onUpdateAbilities();
         player.resetFallDistance();
+        if (player instanceof ServerPlayer serverPlayer) {
+            MojunNetwork.broadcastFlight(serverPlayer, false);
+        }
     }
 
     public static void onPlayerTick(TickEvent.PlayerTickEvent.Post event) {
@@ -144,6 +150,10 @@ public final class MojunFlight {
         // 飞行撞击：套用原版钻石长矛的KineticWeapon速度伤害公式
         if (player instanceof ServerPlayer serverPlayer) {
             checkFlightCollision(serverPlayer);
+            // 每 20 tick 续报飞行状态，让中途进入追踪范围的玩家也能看到脚下飞剑
+            if (player.level().getGameTime() % 20 == 0) {
+                MojunNetwork.broadcastFlight(serverPlayer, true);
+            }
         }
     }
 
@@ -200,6 +210,9 @@ public final class MojunFlight {
         abilities.flying = false;
         abilities.mayfly = state.savedMayfly;
         player.onUpdateAbilities();
+        if (player instanceof ServerPlayer serverPlayer) {
+            MojunNetwork.broadcastFlight(serverPlayer, false);
+        }
     }
 
     private static InteractionHand heldHand(Player player) {
