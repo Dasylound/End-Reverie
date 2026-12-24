@@ -193,6 +193,22 @@ public class OgnaEntity extends PathfinderMob {
 
     /** 与海怪图洛美罗互为敌对的追踪距离（与图洛美罗的 94 格对等） */
     private static final double TULOMERO_RANGE = 94.0D;
+    /** 4 倍模型头部中心距实体原点约 35 格；检索/攻击统一以龙身为起点，而非脚底原点 */
+    private static final double BODY_REACH = 34.0D;
+
+    /** 目标到龙身（而非脚底实体原点）的近似距离，消除巨型模型导致的贴身超距 */
+    private double distanceToBody(LivingEntity living) {
+        return Math.max(0.0D, living.distanceTo(this) - BODY_REACH);
+    }
+
+    /** 实际头部/口部位置：模型头部在原点上方 33 格、朝向前方 10 格 */
+    private Vec3 headPos() {
+        Vec3 look = this.getLookAngle();
+        double len = Math.sqrt(look.x * look.x + look.z * look.z);
+        double fx = len > 1.0E-4D ? look.x / len : 1.0D;
+        double fz = len > 1.0E-4D ? look.z / len : 0.0D;
+        return this.position().add(fx * 10.0D, 33.0D, fz * 10.0D);
+    }
 
     /** 所有非海洋生物均为敌对，另与海怪图洛美罗互为敌对；同等仇恨，按距离就近选择 */
     public boolean canPreyOn(LivingEntity living) {
@@ -201,10 +217,10 @@ public class OgnaEntity extends PathfinderMob {
         if (living.getType() == EndReverie.OGNA.get()) return false;
         // 海怪图洛美罗虽为海洋生物，仍与海龙互为敌对；对等使用 94 格追踪范围
         if (living.getType() == EndReverie.TULOMERO.get()) {
-            return living.distanceToSqr(this) <= TULOMERO_RANGE * TULOMERO_RANGE;
+            return distanceToBody(living) <= TULOMERO_RANGE;
         }
         if (living.getType().is(EntityTypeTags.AQUATIC)) return false;
-        return living.distanceToSqr(this) <= 30.0D * 30.0D;
+        return distanceToBody(living) <= 30.0D;
     }
 
     @Override
@@ -262,7 +278,7 @@ public class OgnaEntity extends PathfinderMob {
             case 1 -> { // 俯首张嘴撕咬
                 if (!this.attackHitDone && this.stateTicks == 15) {
                     this.attackHitDone = true;
-                    Vec3 mouth = this.position().add(this.getLookAngle().scale(12.0D)).add(0.0D, 10.0D, 0.0D);
+                    Vec3 mouth = headPos();
                     AoEDamage(serverLevel, mouth, 12.0D, 32.0D, 0.7D);
                     breakBlocksAround(serverLevel, mouth, 4.0D, 10);
                     serverLevel.sendParticles(ParticleTypes.SPLASH, mouth.x, mouth.y, mouth.z, 32,
@@ -272,7 +288,11 @@ public class OgnaEntity extends PathfinderMob {
             case 2 -> { // 转身抬尾拍下
                 if (!this.attackHitDone && this.stateTicks == 23) {
                     this.attackHitDone = true;
-                    Vec3 tail = this.position().add(this.getLookAngle().scale(-14.0D)).add(0.0D, 6.0D, 0.0D);
+                    Vec3 look = this.getLookAngle();
+                    double len = Math.sqrt(look.x * look.x + look.z * look.z);
+                    double fx = len > 1.0E-4D ? look.x / len : 1.0D;
+                    double fz = len > 1.0E-4D ? look.z / len : 0.0D;
+                    Vec3 tail = this.position().add(-fx * 30.0D, 10.0D, -fz * 30.0D);
                     AoEDamage(serverLevel, tail, 15.0D, 32.0D, 1.5D);
                     breakBlocksAround(serverLevel, tail, 5.0D, 12);
                     serverLevel.sendParticles(ParticleTypes.SPLASH, tail.x, tail.y, tail.z, 40,
@@ -280,7 +300,7 @@ public class OgnaEntity extends PathfinderMob {
                 }
             }
             case 3 -> { // 蓄力凝聚 + 发射有毒水炮
-                Vec3 mouth = this.position().add(this.getLookAngle().scale(10.0D)).add(0.0D, 14.0D, 0.0D);
+                Vec3 mouth = headPos();
                 if (this.stateTicks < 24) {
                     // 蓄力动画：水珠向口部汇聚
                     serverLevel.sendParticles(ParticleTypes.BUBBLE, mouth.x, mouth.y, mouth.z, 4,
@@ -427,7 +447,7 @@ public class OgnaEntity extends PathfinderMob {
         @Override
         public void start() {
             LivingEntity target = getTarget();
-            double dist = target.distanceTo(OgnaEntity.this);
+            double dist = distanceToBody(target);
             int[] pool = dist < 16.0D ? new int[]{1, 2, 3, 4} : new int[]{3, 4, 1, 2};
             int choice = pool[random.nextInt(pool.length)];
             if (choice == lastAttack && random.nextInt(3) == 0) {
@@ -492,17 +512,15 @@ public class OgnaEntity extends PathfinderMob {
         public boolean canUse() {
             if (getTarget() != null && getTarget().isAlive()) return false;
             if (level().getDifficulty() == Difficulty.PEACEFUL) return false;
-            int range = (int) getAttributeValue(Attributes.FOLLOW_RANGE);
-            int scan = (int) TULOMERO_RANGE;
+            int scan = (int) (TULOMERO_RANGE + BODY_REACH);
             AABB box = new AABB(getX(), getY(), getZ(), getX(), getY(), getZ()).inflate(scan);
             List<LivingEntity> candidates = level().getEntitiesOfClass(LivingEntity.class, box);
             LivingEntity best = null;
             double bestDist = Double.MAX_VALUE;
             for (LivingEntity living : candidates) {
                 if (!canPreyOn(living)) continue;
-                double limit = living.getType() == EndReverie.TULOMERO.get() ? TULOMERO_RANGE : range;
-                double d = living.distanceToSqr(OgnaEntity.this);
-                if (d > limit * limit || d >= bestDist) continue;
+                double d = distanceToBody(living);
+                if (d >= bestDist) continue;
                 best = living;
                 bestDist = d;
             }
@@ -514,10 +532,8 @@ public class OgnaEntity extends PathfinderMob {
         public boolean canContinueToUse() {
             LivingEntity target = getTarget();
             if (target == null || !target.isAlive()) return false;
-            // 父类默认按 FOLLOW_RANGE(30) 清除目标，会让 30 格外的图洛美罗一被锁定就被立刻清掉
-            double limit = target.getType() == EndReverie.TULOMERO.get()
-                ? TULOMERO_RANGE : getAttributeValue(Attributes.FOLLOW_RANGE);
-            return distanceToSqr(target) <= limit * limit;
+            // 父类默认按 FOLLOW_RANGE(30) 从脚底原点清目标，巨型模型会一锁定就被清掉
+            return canPreyOn(target);
         }
 
         @Override
@@ -544,7 +560,7 @@ public class OgnaEntity extends PathfinderMob {
                 return;
             }
             float speed = (float) (this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED) * this.speedModifier);
-            double accel = speed * 0.06D;
+            double accel = speed * 0.25D;
             this.mob.setDeltaMovement(this.mob.getDeltaMovement().add(
                 dx / dist * accel, dy / dist * accel, dz / dist * accel));
             this.mob.setYRot(Mth.lerp(0.06F, this.mob.getYRot(),
