@@ -280,7 +280,13 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("decayed_wood")))
     );
 
-    // 影化粉：末影风格的材料（神匠）
+    // 末影粉：末影珍珠在研钵中研磨的产物（1 珍珠 -> 1 末影粉），影化粉的前驱材料（神匠）
+    public static final RegistryObject<Item> ENDER_POWDER = ITEMS.register("ender_powder",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("ender_powder")))
+    );
+
+    // 影化粉：末影风格的材料（神匠）；工作台由末影粉 + 烈焰粉 + 萤石粉合成，
+    // 亦是苍蓝生命药水的酿造燃料，狂暴末影人有极低概率直接掉落。
     public static final RegistryObject<Item> SHADOW_POWDER = ITEMS.register("shadow_powder",
         () -> new Item(new Item.Properties().setId(ITEMS.key("shadow_powder")))
     );
@@ -482,7 +488,7 @@ public final class EndReverie {
         () -> new BlockItem(CAIN_SAPLING.get(), new Item.Properties().setId(ITEMS.key("cain_sapling")))
     );
 
-    // 研钵：工具定位。主手持银丝右键，消耗 1 银丝掉落 3 银粉（参考堆肥桶）。
+    // 研钵：工具定位。主手持银丝右键掉落 3 银粉，或手持末影珍珠右键掉落 1 末影粉（参考堆肥桶）。
     // 合成：上排居中 1 木棍，中排两端 + 下排整排紫水晶（原版工作台）。
     public static final RegistryObject<Block> MORTAR = BLOCKS.register("mortar",
         () -> new MortarBlock(BlockBehaviour.Properties.of()
@@ -1179,6 +1185,7 @@ public final class EndReverie {
                 output.accept(STONE_CRYSTAL.get());
                 output.accept(CRYSTAL_SHADOW_TEAR.get());
                 output.accept(DECAYED_WOOD.get());
+                output.accept(ENDER_POWDER.get());
                 output.accept(SHADOW_POWDER.get());
                 output.accept(OBSIDIAN_TEAR.get());
                 output.accept(LIVING_MARROW_HANDLE.get());
@@ -1356,6 +1363,9 @@ public final class EndReverie {
 
         // 狼人 / 石像鬼掉落：各项独立判定，可同时掉落多种
         LivingDropsEvent.BUS.addListener(WerewolfGargoyleDropEvents::onMonsterDrops);
+
+        // 狂暴末影人：2% 极低概率直接掉影化粉（主链路仍是研钵 + 工作台）
+        LivingDropsEvent.BUS.addListener(FrenziedEndermanDropEvents::onFrenziedEndermanDrops);
 
         // 宝石：挖砂岩掉托帕石（5%）
         BlockEvent.BreakEvent.BUS.addListener(ModEvents::onBreakSandstone);

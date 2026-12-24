@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "end_reverie:ender_powder",
+    "minecraft:blaze_powder",
+    "minecraft:glowstone_dust"
+  ],
+  "result": {
+    "id": "end_reverie:shadow_powder",
+    "count": 1
+  }
+}
