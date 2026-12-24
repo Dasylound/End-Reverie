@@ -172,33 +172,32 @@ public final class MojunFloatingSwordRenderer {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static void submitFlightSword(RenderLivingEvent.Post event, Minecraft mc, Player player, float renderedYRot) {
         ItemStackRenderState renderState = new ItemStackRenderState();
-        // 关键：必须用 NONE 而非 FIXED。item/generated 的 display.fixed 自带 rotation [0,180,0]，
-        // 在 [0,1] 模型空间绕原点旋转会产生 ~1 格位移、方向翻转并把偏移旋进高度；
-        // NONE 走 NO_TRANSFORM，只做 translate(-0.5,-0.5,-0.5) 把模型中心归零。
+        // 沿用上一版 FIXED 上下文与 180-yRot 朝向（display.fixed 的 [0,180,0] 是绕模型中心翻转，
+        // 不产生位移），只把竖直终点往下压，不要改动水平朝向与角度。
         mc.getItemModelResolver().updateForNonLiving(
             renderState, EndReverie.MOJUN.get().getDefaultInstance(),
-            ItemDisplayContext.NONE, player);
+            ItemDisplayContext.FIXED, player);
         if (renderState.isEmpty()) return;
 
         float appear = MojunFlightVisual.appearProgress(player);
         float ease = appear * appear * (3.0F - 2.0F * appear);
         float age = event.getState().ageInTicks;
-        float bob = (float) Math.sin(age * 0.14F) * 0.015F * ease;
+        float bob = (float) Math.sin(age * 0.14F) * 0.025F * ease;
         Vec3 vel = player.getDeltaMovement();
         double speed = Math.hypot(vel.x, vel.z);
-        // 剑尖在局部 (-X,+Y)：rotateZ(+45°) 拉平到 -X，rotateX(-90°) 让剑面水平平躺，
-        // rotateY(90 - yRot) 把 -X 旋到玩家头部朝向 (-sin yRot, 0, cos yRot)。
+        // 剑面水平平躺（rotateX -90°），贴图斜线拉平（rotateZ +45°）；
+        // 朝向保持上一版的 (180 - yRot)，只调整上下高度。
         float pitchDeg = -Math.min(4.0F, (float) speed * 0.6F) * ease;
 
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
-        // 姿态栈原点已是当前实体插值后的脚底位置，直接相对它定位即可
+        // 姿态栈原点已是当前实体插值后的脚底位置；在上一版 -0.35 基础上再往下压 0.80 格
         double x = Mth.lerp(0.36F, 0.0F, ease);
-        double y = Mth.lerp(0.90F, -0.10F, ease)
+        double y = Mth.lerp(0.90F, -1.15F, ease)
             + 0.12F * (float) Math.sin(ease * Math.PI) + bob;
         double z = Mth.lerp(-0.22F, 0.0F, ease);
         ps.translate(x, y, z);
-        ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(90.0F - renderedYRot) * ease));
+        ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(180.0F - renderedYRot) * ease));
         ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-90.0F + pitchDeg) * ease));
         ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F * ease)));
         float scale = 0.80F + 0.35F * ease;
