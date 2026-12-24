@@ -190,6 +190,11 @@ public final class MojunCombat {
         if (event.getSource().getEntity() instanceof ServerPlayer killer) {
             killer.sendSystemMessage(Component.literal(
                 event.getEntity().getDisplayName().getString() + " 被【墨均】裁决了"));
+            // 成功裁决怪物后，墨均回复 3 点耐久
+            ItemStack sword = killer.getMainHandItem();
+            if (sword.getItem() instanceof MojunItem) {
+                sword.setDamageValue(Math.max(0, sword.getDamageValue() - 3));
+            }
         }
     }
 

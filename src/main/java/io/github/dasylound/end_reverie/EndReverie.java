@@ -1146,6 +1146,10 @@ public final class EndReverie {
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MojunCombat::onPlayerTick);
         LivingHurtEvent.BUS.addListener(MojunCombat::onHurt);
         LivingDeathEvent.BUS.addListener(MojunCombat::onDeath);
+        // 墨均：右键御剑飞行（惯性、每 10 格耗 1 耐久、退出免摔落、撞击套钻石长矛速度伤害）
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MojunFlight::onPlayerTick);
+        net.minecraftforge.event.entity.living.LivingFallEvent.BUS.addListener(MojunFlight::onLivingFall);
+        LivingDeathEvent.BUS.addListener(MojunFlight::onDeath);
         // 血封眼眸：嗜血攻击回血 + 溢出补饱食度/饱和度
         LivingHurtEvent.BUS.addListener(BloodLustEvents::onLivingHurt);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
