@@ -183,22 +183,21 @@ public final class MojunFloatingSwordRenderer {
         float bob = (float) Math.sin(age * 0.14F) * 0.025F * ease;
         Vec3 vel = player.getDeltaMovement();
         double speed = Math.hypot(vel.x, vel.z);
-        // 剑尖在贴图局部 (-X,+Y)：先 +45° 拉平到 -X，再绕 X 转 -90° 放平剑面（水平踏板），
-        // 最后绕 Y 转 (90 - yRot) 让剑尖严格指向玩家朝向。
+        // 剑面水平平躺（rotateX -90°），贴图斜线拉平（rotateZ +45°）；
+        // 朝向按实机反馈在 (90 - yRot) 基础上偏转 90° 到 (180 - yRot)，使剑尖对准头部朝向。
         float pitchDeg = -Math.min(4.0F, (float) speed * 0.6F) * ease;
 
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
-        // 显式锚到玩家脚底世界坐标：先抵消当前姿态栈的实体原点，再落到脚掌下方。
-        var state = event.getState();
-        Vec3 foot = player.position();
+        // 姿态栈原点已是当前实体插值后的脚底位置；不再用 player.position() 抵消，
+        // 否则飞行时的插值差会把剑甩到脚前一格多。
         double x = Mth.lerp(0.36F, 0.0F, ease);
-        // 按实机反馈整体下压：飞行终点在脚底下方 1.65 格，起落弧线也同步压低，不再扫过胸口
-        double y = Mth.lerp(0.35F, -1.65F, ease)
-            + 0.08F * (float) Math.sin(ease * Math.PI) + bob;
+        double y = Mth.lerp(0.90F, -0.35F, ease)
+            + 0.12F * (float) Math.sin(ease * Math.PI) + bob;
         double z = Mth.lerp(-0.22F, 0.0F, ease);
-        ps.translate(foot.x - state.x + x, foot.y - state.y + y, foot.z - state.z + z);
-        ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(90.0F - renderedYRot) * ease));
+        ps.translate(x, y, z);
+        // 按实机反馈偏转 90°：与 1.21.11 实体 setupRotations 一致，剑尖指向头部朝向
+        ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(180.0F - renderedYRot) * ease));
         ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-90.0F + pitchDeg) * ease));
         ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F * ease)));
         float scale = 0.80F + 0.35F * ease;
