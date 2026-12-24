@@ -141,5 +141,9 @@
   "death.attack.frail_grasp.player": "%1$s 在 %2$s 的晶胞能量中破碎",
   "death.attack.frail_grasp.item": "%1$s 被 %2$s 用 %3$s 炸碎了",
   "entity.end_reverie.tulomero": "海怪图洛美罗",
-  "item.end_reverie.tulomero_spawn_egg": "海怪图洛美罗刷怪蛋"
+  "item.end_reverie.tulomero_spawn_egg": "海怪图洛美罗刷怪蛋",
+  "gui.end_reverie.reverie_terminal.unpowered": "需红石块供能",
+  "gui.end_reverie.reverie_terminal.powered": "已供能",
+  "tooltip.end_reverie.reverie_terminal_power": "放入红石块为终端供能，才能合成物品",
+  "message.end_reverie.reverie_terminal_no_power": "终极工作台需要红石块供能才能合成"
 }

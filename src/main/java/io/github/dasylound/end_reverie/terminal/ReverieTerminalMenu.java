@@ -23,6 +23,7 @@ import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 
 import java.util.List;
@@ -74,6 +75,10 @@ public class ReverieTerminalMenu extends AbstractCraftingMenu {
         }
         this.powerState.set(isPowered() ? 1 : 0);
         this.addDataSlot(this.powerState);
+        if (blockEntity != null && player instanceof ServerPlayer serverPlayer && !isPowered()) {
+            serverPlayer.displayClientMessage(
+                Component.translatable("message.end_reverie.reverie_terminal_no_power"), true);
+        }
 
         // 输出槽：箭头右侧的大槽（内容区 169..192 × 50..73，16×16 物品居中）
         this.addResultSlot(player, 173, 54);
@@ -176,7 +181,11 @@ public class ReverieTerminalMenu extends AbstractCraftingMenu {
         return this.addSlot(new ResultSlot(player, this.craftSlots, this.resultSlots, 0, x, y) {
             @Override
             public void onTake(Player player, ItemStack stack) {
-                if (!isPowered()) return;
+                if (!isPowered()) {
+                    player.displayClientMessage(
+                        Component.translatable("message.end_reverie.reverie_terminal_no_power"), true);
+                    return;
+                }
                 if (!(player.level() instanceof ServerLevel serverLevel)) return;
                 CraftingContainer grid = ReverieTerminalMenu.this.craftSlots;
                 CraftingInput input = grid.asCraftInput();

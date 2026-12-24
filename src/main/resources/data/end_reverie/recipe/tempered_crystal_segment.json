@@ -10,7 +10,7 @@
     "B": "end_reverie:frail_crystal_grasp",
     "C": "end_reverie:stone_crystal",
     "D": "minecraft:budding_amethyst",
-    "E": "minecraft:nether_quartz"
+    "E": "minecraft:quartz"
   },
   "result": {
     "id": "end_reverie:tempered_crystal_segment",
