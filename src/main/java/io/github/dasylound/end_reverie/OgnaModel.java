@@ -22,7 +22,8 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  * 按用户指定的运动分组：
  * - head_neck：上颚、下颚、角、颈及该段鬃毛（38 cube），绕身体弧底枢轴俯首撕咬 / 昂首长嚎；
  * - tail_body：腹部、尾部及该段鬃毛（27 cube），绕同一枢轴抬尾拍下。
- * 两组共享枢轴 PIVOT，保证摆动时躯干不断裂。
+ * 两组共享枢轴 PIVOT，保证摆动时躯干不断裂；jaw 子组绕真实下颌关节开合，
+ * 全部 cube 的 Blockbench inflate 膨胀/收缩值以 CubeDeformation 精确还原。
  */
 @OnlyIn(Dist.CLIENT)
 public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
@@ -59,7 +60,7 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         PartDefinition tailBody = bbMain.addOrReplaceChild("tail_body", CubeListBuilder.create(),
             PartPose.offset(PIVOT_X, PIVOT_Y, PIVOT_Z));
         PartDefinition jaw = headNeck.addOrReplaceChild("jaw", CubeListBuilder.create(),
-            PartPose.offset(0.0F, 0.0F, 0.0F));
+            PartPose.offset(48.0F, -115.0F, 0.0F));
 
         headNeck.addOrReplaceChild("c_00", CubeListBuilder.create()
         .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
@@ -68,7 +69,7 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
         PartPose.offsetAndRotation(36.0F, -79.0F, -3.0F, 0.0F, 0.0F, 0.0436F));
         headNeck.addOrReplaceChild("c_02", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(-1.0F)),
         PartPose.offsetAndRotation(32.0F, -88.0F, -3.0F, 0.0F, 0.0F, 0.7854F));
         headNeck.addOrReplaceChild("c_03", CubeListBuilder.create()
         .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
@@ -80,31 +81,31 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
         PartPose.offsetAndRotation(77.0F, -38.0F, -3.0F, 0.0F, 0.0F, -0.6545F));
         headNeck.addOrReplaceChild("c_06", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(1.0F)),
         PartPose.offsetAndRotation(78.0F, -22.0F, -3.0F, 0.0F, 0.0F, -0.1745F));
         headNeck.addOrReplaceChild("c_07", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(-1.0F)),
         PartPose.offsetAndRotation(41.0F, -97.0F, -3.0F, 0.0F, 0.0F, 1.1345F));
         headNeck.addOrReplaceChild("c_08", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(1.0F)),
         PartPose.offsetAndRotation(72.0F, -4.0F, -3.0F, 0.0F, 0.0F, 0.3054F));
         headNeck.addOrReplaceChild("c_09", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(2.0F)),
         PartPose.offsetAndRotation(57.0F, 9.0F, -3.0F, 0.0F, 0.0F, 0.829F));
         headNeck.addOrReplaceChild("c_10", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(-1.0F)),
         PartPose.offsetAndRotation(53.0F, -104.0F, -3.0F, 0.0F, 0.0F, 1.4399F));
         headNeck.addOrReplaceChild("c_11", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(3.0F)),
         PartPose.offsetAndRotation(37.0F, 16.0F, -3.0F, 0.0F, 0.0F, 1.1781F));
         headNeck.addOrReplaceChild("c_12", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(2.0F)),
         PartPose.offsetAndRotation(15.0F, 19.0F, -3.0F, 0.0F, 0.0F, 1.4399F));
         headNeck.addOrReplaceChild("c_13", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(2.0F)),
         PartPose.offsetAndRotation(-7.0F, 18.0F, -3.0F, 0.0F, 0.0F, 1.6144F));
         tailBody.addOrReplaceChild("c_14", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(1.0F)),
         PartPose.offsetAndRotation(-26.0F, 12.0F, -3.0F, 0.0F, 0.0F, 1.9199F));
         tailBody.addOrReplaceChild("c_15", CubeListBuilder.create()
         .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
@@ -113,36 +114,36 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
         PartPose.offsetAndRotation(-46.0F, -14.0F, -3.0F, 0.0F, 0.0F, 2.618F));
         tailBody.addOrReplaceChild("c_17", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(-1.0F)),
         PartPose.offsetAndRotation(-52.0F, -30.0F, -3.0F, 0.0F, 0.0F, 2.7925F));
         tailBody.addOrReplaceChild("c_18", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(-1.0F)),
         PartPose.offsetAndRotation(-63.0F, -37.0F, -3.0F, 0.0F, 0.0F, 2.3562F));
         tailBody.addOrReplaceChild("c_19", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(-2.0F)),
         PartPose.offsetAndRotation(-75.0F, -41.0F, -3.0F, 0.0F, 0.0F, 1.9635F));
         tailBody.addOrReplaceChild("c_20", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(-2.0F)),
         PartPose.offsetAndRotation(-85.0F, -38.0F, -3.0F, 0.0F, 0.0F, 1.5708F));
         tailBody.addOrReplaceChild("c_21", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(-2.0F)),
         PartPose.offsetAndRotation(-93.0F, -34.0F, -3.0F, 0.0F, 0.0F, 1.2217F));
         tailBody.addOrReplaceChild("c_22", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(-3.0F)),
         PartPose.offsetAndRotation(-104.0F, -28.0F, -3.0F, 0.0F, 0.0F, 1.0472F));
         tailBody.addOrReplaceChild("c_23", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(-3.0F)),
         PartPose.offsetAndRotation(-116.0F, -25.0F, -3.0F, 0.0F, 0.0F, 1.2654F));
         tailBody.addOrReplaceChild("c_24", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-11.0F, -18.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(-4.0F)),
         PartPose.offsetAndRotation(-128.0F, -27.0F, -3.0F, 0.0F, 0.0F, 1.7017F));
         tailBody.addOrReplaceChild("c_25", CubeListBuilder.create()
-        .texOffs(0, 65).addBox(-9.0F, -12.0F, -1.0F, 10.0F, 12.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(0, 65).addBox(-9.0F, -12.0F, -1.0F, 10.0F, 12.0F, 8.0F, new CubeDeformation(-4.0F)),
         PartPose.offsetAndRotation(-132.0F, -28.0F, -3.0F, 0.0F, 0.0F, 1.7017F));
         headNeck.addOrReplaceChild("c_26", CubeListBuilder.create()
-        .texOffs(56, 51).addBox(-13.0F, -17.0F, -1.0F, 12.0F, 18.0F, 8.0F, CubeDeformation.NONE),
+        .texOffs(56, 51).addBox(-13.0F, -17.0F, -1.0F, 12.0F, 18.0F, 8.0F, new CubeDeformation(-1.0F)),
         PartPose.offsetAndRotation(64.0F, -106.0F, -3.0F, 0.0F, 0.0F, 1.9199F));
-        jaw.addOrReplaceChild("c_27", CubeListBuilder.create()
+        headNeck.addOrReplaceChild("c_27", CubeListBuilder.create()
         .texOffs(0, 0).addBox(5.0F, -141.0F, -3.0F, 28.0F, 10.0F, 12.0F, CubeDeformation.NONE),
         PartPose.offsetAndRotation(45.0F, 25.0F, -3.0F, 0.0F, 0.0F, 0.2182F));
         tailBody.addOrReplaceChild("c_28", CubeListBuilder.create()
@@ -167,34 +168,34 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         .texOffs(80, 0).addBox(-8.3401F, -2.1975F, -10.0F, 4.0F, 11.0F, 4.0F, CubeDeformation.NONE),
         PartPose.offsetAndRotation(63.0F, -138.0F, 4.0F, 0.0F, 0.0F, -1.309F));
         jaw.addOrReplaceChild("c_35", CubeListBuilder.create()
-        .texOffs(0, 37).addBox(-18.0F, 2.0F, -1.0F, 30.0F, 12.0F, 2.0F, CubeDeformation.NONE),
-        PartPose.offsetAndRotation(85.0F, -123.0F, 0.0F, 0.0F, 0.0F, 0.1745F));
+        .texOffs(0, 37).addBox(19.0F, -6.0F, -1.0F, 30.0F, 12.0F, 2.0F, CubeDeformation.NONE),
+        PartPose.offsetAndRotation(37.0F, -8.0F, 0.0F, 0.0F, 0.0F, 0.1745F));
         jaw.addOrReplaceChild("c_36", CubeListBuilder.create()
-        .texOffs(0, 37).addBox(3.0F, -10.0F, -1.0F, 30.0F, 12.0F, 2.0F, CubeDeformation.NONE),
-        PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, -0.3927F));
+        .texOffs(0, 37).addBox(0.0F, -4.0F, -1.0F, 30.0F, 12.0F, 2.0F, CubeDeformation.NONE),
+        PartPose.offsetAndRotation(-3.0F, 6.0F, 0.0F, 0.0F, 0.0F, -0.3927F));
         headNeck.addOrReplaceChild("c_37", CubeListBuilder.create()
-        .texOffs(0, 37).addBox(-25.0F, -15.0F, -1.0F, 30.0F, 12.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(0, 37).addBox(-25.0F, -15.0F, -1.0F, 30.0F, 12.0F, 2.0F, new CubeDeformation(2.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, -0.6109F));
         headNeck.addOrReplaceChild("c_38", CubeListBuilder.create()
-        .texOffs(64, 37).addBox(-30.0F, -29.0F, -1.0F, 16.0F, 12.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(64, 37).addBox(-30.0F, -29.0F, -1.0F, 16.0F, 12.0F, 2.0F, new CubeDeformation(4.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, -1.2654F));
         headNeck.addOrReplaceChild("c_39", CubeListBuilder.create()
-        .texOffs(0, 51).addBox(12.0F, 30.0F, -1.0F, 26.0F, 12.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(0, 51).addBox(12.0F, 30.0F, -1.0F, 26.0F, 12.0F, 2.0F, new CubeDeformation(3.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, 1.2654F));
         headNeck.addOrReplaceChild("c_40", CubeListBuilder.create()
-        .texOffs(0, 51).addBox(15.0F, 41.0F, -1.0F, 26.0F, 12.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(0, 51).addBox(15.0F, 41.0F, -1.0F, 26.0F, 12.0F, 2.0F, new CubeDeformation(1.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, 0.7418F));
         headNeck.addOrReplaceChild("c_41", CubeListBuilder.create()
-        .texOffs(0, 51).addBox(43.0F, 36.0F, -1.0F, 26.0F, 12.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(0, 51).addBox(43.0F, 36.0F, -1.0F, 26.0F, 12.0F, 2.0F, new CubeDeformation(1.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, 0.829F));
         headNeck.addOrReplaceChild("c_42", CubeListBuilder.create()
-        .texOffs(76, 22).addBox(65.0F, 37.0F, -1.0F, 14.0F, 12.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(76, 22).addBox(65.0F, 37.0F, -1.0F, 14.0F, 12.0F, 2.0F, new CubeDeformation(1.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, 0.8727F));
         headNeck.addOrReplaceChild("c_43", CubeListBuilder.create()
-        .texOffs(76, 22).addBox(59.0F, -67.0F, -1.0F, 14.0F, 12.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(76, 22).addBox(59.0F, -67.0F, -1.0F, 14.0F, 12.0F, 2.0F, new CubeDeformation(1.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, 2.1817F));
         headNeck.addOrReplaceChild("c_44", CubeListBuilder.create()
-        .texOffs(0, 51).addBox(-48.0F, 86.0F, -1.0F, 26.0F, 12.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(0, 51).addBox(-48.0F, 86.0F, -1.0F, 26.0F, 12.0F, 2.0F, new CubeDeformation(1.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, -0.3491F));
         headNeck.addOrReplaceChild("c_45", CubeListBuilder.create()
         .texOffs(0, 51).addBox(-56.0F, 96.0F, -1.0F, 26.0F, 12.0F, 2.0F, CubeDeformation.NONE),
@@ -227,19 +228,19 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         .texOffs(36, 77).addBox(147.0F, 4.0F, -1.0F, 14.0F, 6.0F, 2.0F, CubeDeformation.NONE),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, 2.6616F));
         tailBody.addOrReplaceChild("c_55", CubeListBuilder.create()
-        .texOffs(36, 77).addBox(160.0F, 4.0F, -1.0F, 14.0F, 6.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(36, 77).addBox(160.0F, 4.0F, -1.0F, 14.0F, 6.0F, 2.0F, new CubeDeformation(-1.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, 2.6616F));
         tailBody.addOrReplaceChild("c_56", CubeListBuilder.create()
-        .texOffs(0, 85).addBox(172.0F, 4.0F, -1.0F, 7.0F, 6.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(0, 85).addBox(172.0F, 4.0F, -1.0F, 7.0F, 6.0F, 2.0F, new CubeDeformation(-1.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, 2.6616F));
         tailBody.addOrReplaceChild("c_57", CubeListBuilder.create()
-        .texOffs(0, 85).addBox(152.0F, -93.0F, -1.0F, 7.0F, 6.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(0, 85).addBox(152.0F, -93.0F, -1.0F, 7.0F, 6.0F, 2.0F, new CubeDeformation(-1.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, -3.0543F));
         tailBody.addOrReplaceChild("c_58", CubeListBuilder.create()
-        .texOffs(0, 85).addBox(155.0F, -94.0F, -1.0F, 7.0F, 6.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(0, 85).addBox(155.0F, -94.0F, -1.0F, 7.0F, 6.0F, 2.0F, new CubeDeformation(-1.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, -3.0543F));
         tailBody.addOrReplaceChild("c_59", CubeListBuilder.create()
-        .texOffs(18, 85).addBox(160.0F, -94.0F, -1.0F, 6.0F, 6.0F, 2.0F, CubeDeformation.NONE),
+        .texOffs(18, 85).addBox(160.0F, -94.0F, -1.0F, 6.0F, 6.0F, 2.0F, new CubeDeformation(-1.0F)),
         PartPose.offsetAndRotation(45.0F, -109.0F, 0.0F, 0.0F, 0.0F, -3.0543F));
         headNeck.addOrReplaceChild("c_60", CubeListBuilder.create()
         .texOffs(36, 77).addBox(-6.0F, 10.0F, -1.0F, 14.0F, 6.0F, 2.0F, CubeDeformation.NONE),
