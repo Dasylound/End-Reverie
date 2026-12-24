@@ -191,9 +191,9 @@ public final class MojunFloatingSwordRenderer {
 
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
-        // 姿态栈原点已是当前实体插值后的脚底位置；在上一版 -0.35 基础上再往下压 0.80 格
+        // 姿态栈原点已是当前实体插值后的脚底位置；在 -1.15 基础上再往下压 0.40 格到脚掌下
         double x = Mth.lerp(0.36F, 0.0F, ease);
-        double y = Mth.lerp(0.90F, -1.15F, ease)
+        double y = Mth.lerp(0.90F, -1.55F, ease)
             + 0.12F * (float) Math.sin(ease * Math.PI) + bob;
         double z = Mth.lerp(-0.22F, 0.0F, ease);
         ps.translate(x, y, z);
