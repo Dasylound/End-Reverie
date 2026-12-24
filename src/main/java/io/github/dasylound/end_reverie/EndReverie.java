@@ -1061,7 +1061,7 @@ public final class EndReverie {
         ENTITY_TYPES.register("end_portal_guardian",
             () -> EntityType.Builder.<EndPortalGuardianEntity>of(EndPortalGuardianEntity::new, MobCategory.MONSTER)
                 .sized(2.0F, 4.0F)
-                .clientTrackingRange(10)
+                .clientTrackingRange(16)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_portal_guardian")))
         );
     public static final RegistryObject<Item> END_PORTAL_GUARDIAN_SPAWN_EGG = ITEMS.register("end_portal_guardian_spawn_egg",
