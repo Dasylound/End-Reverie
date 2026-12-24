@@ -4,12 +4,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.RenderLivingEvent;
 import org.joml.Quaternionf;
 
@@ -63,13 +61,6 @@ public final class MojunFloatingSwordRenderer {
         }
         if (pierced) return;
 
-        // 御剑飞行：按渲染状态对象锁定御剑玩家（不再靠 0.5 格内坐标匹配，飞行插值会漏判）
-        Player rider = MojunFlightVisual.renderedPlayerFor(event.getState());
-        if (rider != null && MojunFlightVisual.isVisualizing(rider)) {
-            submitFlightSword(event, mc, rider, rider.getYRot());
-            return;
-        }
-
         Player owner = null;
         double best = 2.25;
         for (Player p : mc.level.players()) {
@@ -80,8 +71,6 @@ public final class MojunFloatingSwordRenderer {
             }
         }
         if (owner == null || !(owner.getMainHandItem().getItem() instanceof MojunItem)) return;
-        // 御剑期间绝不渲染旧的背侧三把翼剑，避免和脚下飞剑混淆
-        if (MojunFlightVisual.isVisualizing(owner)) return;
 
         ItemStackRenderState renderState = new ItemStackRenderState();
         mc.getItemModelResolver().updateForNonLiving(
@@ -155,46 +144,4 @@ public final class MojunFloatingSwordRenderer {
         }
     }
 
-    /**
-     * 御剑飞行：一把水平横置于脚下的墨均，剑尖朝飞行方向。
-     * 起飞时自手中划弧落到脚下并拉平，降落时逆向回到手中；飞行中随速度前倾、轻微浮动与侧摆。
-     * 使用不带 custom_model_data 的干净 ItemStack，且抬高最低亮度，保证暗处也能看出是剑。
-     */
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private static void submitFlightSword(RenderLivingEvent.Post event, Minecraft mc, Player player, float renderedYRot) {
-        ItemStackRenderState renderState = new ItemStackRenderState();
-        // 沿用上一版 FIXED 上下文与 180-yRot 朝向（display.fixed 的 [0,180,0] 是绕模型中心翻转，
-        // 不产生位移），只把竖直终点往下压，不要改动水平朝向与角度。
-        mc.getItemModelResolver().updateForNonLiving(
-            renderState, EndReverie.MOJUN.get().getDefaultInstance(),
-            ItemDisplayContext.FIXED, player);
-        if (renderState.isEmpty()) return;
-
-        float appear = MojunFlightVisual.appearProgress(player);
-        float ease = appear * appear * (3.0F - 2.0F * appear);
-        float age = event.getState().ageInTicks;
-        float bob = (float) Math.sin(age * 0.14F) * 0.025F * ease;
-        Vec3 vel = player.getDeltaMovement();
-        double speed = Math.hypot(vel.x, vel.z);
-        // 剑面水平平躺（rotateX -90°），贴图斜线拉平（rotateZ +45°）；
-        // 朝向保持上一版的 (180 - yRot)，只调整上下高度。
-        float pitchDeg = -Math.min(4.0F, (float) speed * 0.6F) * ease;
-
-        PoseStack ps = event.getPoseStack();
-        ps.pushPose();
-        // 姿态栈原点已是当前实体插值后的脚底位置；剑停在脚掌正下方一点，贴合脚底
-        double x = Mth.lerp(0.36F, 0.0F, ease);
-        double y = Mth.lerp(0.90F, -0.15F, ease)
-            + 0.12F * (float) Math.sin(ease * Math.PI) + bob;
-        double z = Mth.lerp(-0.22F, 0.0F, ease);
-        ps.translate(x, y, z);
-        ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(180.0F - renderedYRot) * ease));
-        ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-90.0F + pitchDeg) * ease));
-        ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F * ease)));
-        float scale = 0.80F + 0.35F * ease;
-        ps.scale(scale, scale, scale);
-        int light = Math.max(event.getState().lightCoords, 0xD000D0);
-        renderState.submit(ps, event.getNodeCollector(), light, 0, 0);
-        ps.popPose();
-    }
 }

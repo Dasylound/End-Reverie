@@ -1,96 +1,39 @@
 package io.github.dasylound.end_reverie;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.client.event.RenderHandEvent;
-import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.event.TickEvent;
-import org.joml.Quaternionf;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * 御剑飞行的客户端视觉同步（所有旁观者可见）：
- * 1) 接收服务端按 UUID 广播的飞行状态，并用本机 abilities 兜底，记录起飞/降落过渡时间；
- * 2) 不生成任何粒子，脚下剑身与轮廓始终清晰可见；
- * 3) 第一人称在视野下方补画一截脚踏的飞剑；
- * 4) 手持墨均的隐藏由 MojunFlightHandMixin 在渲染层完成，背包图标不受影响。
- * 脚下水平飞剑本体与起落弧线动画由 MojunFloatingSwordRenderer 在实体渲染时绘制。
+ * 墨均御剑飞行的客户端视觉：不再渲染脚下飞剑或隐藏手持剑，
+ * 仅在脚下升腾起白色粒子表示腾空；翼剑、抚剑动画、裁决穿刺等原有特效完全不受影响。
+ * 飞行状态由服务端按 UUID 广播，并用本机 abilities 兜底，因此旁观者视角同样能看到粒子。
  */
 public final class MojunFlightVisual {
-    /** 起飞 / 降落弧线动画时长（纳秒）。 */
-    public static final long TRANSITION_NANOS = 380_000_000L;
+    /** 起飞瞬间的白雾爆发窗口。 */
+    private static final long TAKEOFF_BURST_NANOS = 250_000_000L;
+    /** 白色升腾尘粒：尺寸偏小，避免糊成一团雾遮住人物。 */
+    private static final DustParticleOptions ASCEND_DUST = new DustParticleOptions(0xF4F7FF, 0.55F);
 
     private record Mark(boolean flying, long changedAt) {}
 
     /** 按 UUID 索引，避免客户端/服务端实体 ID 不一致导致标记被误清。 */
     private static final Map<UUID, Mark> MARKS = new HashMap<>();
 
-    /** 当前正在渲染的实体状态与玩家，供第三人称手持层精准隐藏御剑者的墨均。 */
-    private static Object renderedState;
-    private static Player renderedEntity;
-
     private MojunFlightVisual() {}
 
-    /** 在实体渲染开始前锁定当前渲染状态与御剑玩家，供手持层与脚下飞剑使用。 */
-    public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?, ?> event) {
-        renderedState = event.getState();
-        renderedEntity = null;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return;
-        var state = event.getState();
-        Player nearest = null;
-        double best = 4.0; // 2 格内，容忍飞行插值差
-        for (Player player : mc.level.players()) {
-            if (!isVisualizing(player)) continue;
-            double d = player.distanceToSqr(state.x, state.y, state.z);
-            if (d < best) {
-                best = d;
-                nearest = player;
-            }
-        }
-        renderedEntity = nearest;
-    }
-
-    /** 当前 RenderLivingEvent.Post 对应的御剑玩家（按渲染状态对象比对）。 */
-    public static Player renderedPlayerFor(Object state) {
-        return state == renderedState ? renderedEntity : null;
-    }
-
-    /** 世界里是否有玩家正在御剑（含起落过渡）。 */
-    public static boolean isAnyVisualizing() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return false;
-        for (Player player : mc.level.players()) {
-            if (isVisualizing(player)) return true;
-        }
-        return false;
-    }
-
-    /** 第三人称手持层是否应隐藏当前正在渲染的墨均。 */
-    public static boolean shouldHideHeldForRendered(Object state) {
-        return state == renderedState && isAnyVisualizing();
-    }
-
     public static void onFlightState(MojunNetwork.FlightState msg) {
-        // 服务端每 20 tick 续报一次，只有状态真正变化时才重置过渡时间，避免起飞动画反复重播
+        // 服务端每 20 tick 续报一次，只有状态真正变化时才重置过渡时间
         Mark prev = MARKS.get(msg.playerId());
         if (prev == null || prev.flying() != msg.flying()) {
             MARKS.put(msg.playerId(), new Mark(msg.flying(), System.nanoTime()));
         }
-    }
-
-    public static Mark mark(Player player) {
-        return MARKS.get(player.getUUID());
     }
 
     public static boolean isFlying(Player player) {
@@ -106,22 +49,6 @@ public final class MojunFlightVisual {
         return mark != null && mark.flying();
     }
 
-    /** 是否处于飞行或降落的过渡动画中（此时手中剑保持隐藏、脚下剑仍可见）。 */
-    public static boolean isVisualizing(Player player) {
-        if (isFlying(player)) return true;
-        Mark mark = MARKS.get(player.getUUID());
-        return mark != null && System.nanoTime() - mark.changedAt() < TRANSITION_NANOS;
-    }
-
-    /** 脚下飞剑的显现程度 0..1：起飞时 0→1，降落时 1→0。 */
-    public static float appearProgress(Player player) {
-        Mark mark = MARKS.get(player.getUUID());
-        if (isFlying(player) && (mark == null || !mark.flying())) return 1.0F;
-        if (mark == null) return 0.0F;
-        float t = clamp((float) ((System.nanoTime() - mark.changedAt()) / (double) TRANSITION_NANOS), 0.0F, 1.0F);
-        return mark.flying() ? t : 1.0F - t;
-    }
-
     public static void onClientTick(TickEvent.ClientTickEvent.Post event) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
@@ -131,42 +58,32 @@ public final class MojunFlightVisual {
         long now = System.nanoTime();
         MARKS.entrySet().removeIf(e ->
             level.getPlayerByUUID(e.getKey()) == null
-                || (!e.getValue().flying() && now - e.getValue().changedAt() >= TRANSITION_NANOS));
+                || (!e.getValue().flying() && now - e.getValue().changedAt() >= TAKEOFF_BURST_NANOS));
+
+        boolean idleTick = level.getGameTime() % 2 == 0;
+        for (Player player : level.players()) {
+            if (!isFlying(player)) continue;
+            Mark mark = MARKS.get(player.getUUID());
+            boolean takeoff = mark != null && mark.flying()
+                && now - mark.changedAt() < TAKEOFF_BURST_NANOS;
+            // 起飞瞬间一簇白雾托起，飞行中脚下持续少量升腾
+            int count = takeoff ? 6 : (idleTick ? 2 : 0);
+            spawnAscending(level, player, count);
+        }
     }
 
-    /** 第一人称：手中墨均已由 Mixin 摘掉，在视野下方补画一截水平飞剑表示脚下踏剑。 */
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    public static void onRenderHand(RenderHandEvent event) {
-        if (event.getHand() != InteractionHand.MAIN_HAND) return;
-        if (!(event.getItemStack().getItem() instanceof MojunItem)) return;
-        Minecraft mc = Minecraft.getInstance();
-        LocalPlayer player = mc.player;
-        if (player == null || !isFlying(player)) return;
-        float appear = appearProgress(player);
-        if (appear <= 0.0F) return;
-
-        ItemStackRenderState renderState = new ItemStackRenderState();
-        // 与脚下飞剑保持同一套 FIXED 上下文与朝向，仅恢复上一版数值
-        mc.getItemModelResolver().updateForNonLiving(
-            renderState, EndReverie.MOJUN.get().getDefaultInstance(),
-            ItemDisplayContext.FIXED, player);
-        if (renderState.isEmpty()) return;
-
-        float age = (float) (System.nanoTime() / 1_000_000_000.0) * 20.0F;
-        float bob = (float) Math.sin(age * 0.14F) * 0.012F;
-        PoseStack ps = event.getPoseStack();
-        ps.pushPose();
-        ps.translate(0.18F, -0.75F + bob * appear, -0.55F);
-        ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(-20.0F)));
-        ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F)));
-        ps.mulPose(new Quaternionf().rotateX((float) Math.sin(age * 0.10F) * 0.05F));
-        float scale = 0.80F * appear;
-        ps.scale(scale, scale, scale);
-        renderState.submit(ps, event.getNodeCollector(), event.getPackedLight(), 0, 0);
-        ps.popPose();
-    }
-
-    private static float clamp(float v, float lo, float hi) {
-        return Math.max(lo, Math.min(hi, v));
+    /** 从脚底小范围随机撒出竖直上升的白色粒子，不做任何拖尾。 */
+    private static void spawnAscending(ClientLevel level, Player player, int count) {
+        for (int i = 0; i < count; i++) {
+            double angle = Math.random() * Math.PI * 2.0;
+            double radius = Math.sqrt(Math.random()) * 0.38;
+            level.addParticle(ASCEND_DUST,
+                player.getX() + Math.cos(angle) * radius,
+                player.getY() - 0.05 + Math.random() * 0.10,
+                player.getZ() + Math.sin(angle) * radius,
+                (Math.random() - 0.5) * 0.02,
+                0.06 + Math.random() * 0.05,
+                (Math.random() - 0.5) * 0.02);
+        }
     }
 }

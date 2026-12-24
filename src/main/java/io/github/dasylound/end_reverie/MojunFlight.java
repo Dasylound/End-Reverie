@@ -150,7 +150,7 @@ public final class MojunFlight {
         // 飞行撞击：套用原版钻石长矛的KineticWeapon速度伤害公式
         if (player instanceof ServerPlayer serverPlayer) {
             checkFlightCollision(serverPlayer);
-            // 每 20 tick 续报飞行状态，让中途进入追踪范围的玩家也能看到脚下飞剑
+            // 每 20 tick 续报飞行状态，让中途进入追踪范围的玩家也能看到脚下升腾的白色粒子
             if (player.level().getGameTime() % 20 == 0) {
                 MojunNetwork.broadcastFlight(serverPlayer, true);
             }

@@ -5,7 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "refmap": "end_reverie.refmap.json",
   "mixins": ["CropBlockMixin", "GrindstoneSlotMixin", "RedstoneBlockerMixin", "RedstoneWireEvaluatorMixin", "OverworldBiomeBuilderMixin", "SurfaceRuleMixin"],
-  "client": ["SilverFoilMixin", "SilverSpecialFoilMixin", "SilverGlintBufferMixin", "MojunFlightHandMixin", "MojunFlightThirdPersonHandMixin"],
+  "client": ["SilverFoilMixin", "SilverSpecialFoilMixin", "SilverGlintBufferMixin"],
   "server": [],
   "injectors": {
     "defaultRequire": 1
