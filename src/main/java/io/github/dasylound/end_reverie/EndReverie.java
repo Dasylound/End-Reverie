@@ -32,6 +32,7 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.EitherHolder;
 import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.item.SmithingTemplateItem;
 import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.component.TypedEntityData;
@@ -572,6 +573,81 @@ public final class EndReverie {
             .humanoidArmor(SILVER_ARMOR_MATERIAL, ArmorType.BOOTS).durability(135))
     );
 
+    // ==================== 百灵合金 + 超越模板 + 百灵套（下界合金打底，核心镶嵌带金纹路的山黛青） ====================
+    // 百灵合金：下界合金锭与山黛青熔合所得的合金锭（带金纹路），用于打造超越模板与修复百灵套
+    public static final RegistryObject<Item> BAILING_ALLOY = ITEMS.register("bailing_alloy",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("bailing_alloy")).fireResistant())
+    );
+
+    // 超越模板：锻造台升级模板，模板 + 下界合金盔甲 + 山黛青 -> 百灵套
+    public static final RegistryObject<Item> TRANSCENDENCE_TEMPLATE = ITEMS.register("transcendence_template",
+        () -> new SmithingTemplateItem(
+            Component.translatable("item.end_reverie.transcendence_template.applies_to"),
+            Component.translatable("item.end_reverie.transcendence_template.ingredients"),
+            Component.translatable("item.end_reverie.transcendence_template.base_slot_description"),
+            Component.translatable("item.end_reverie.transcendence_template.additions_slot_description"),
+            List.of(
+                Identifier.withDefaultNamespace("container/slot/helmet"),
+                Identifier.withDefaultNamespace("container/slot/chestplate"),
+                Identifier.withDefaultNamespace("container/slot/leggings"),
+                Identifier.withDefaultNamespace("container/slot/boots")
+            ),
+            List.of(Identifier.withDefaultNamespace("container/slot/ingot")),
+            new Item.Properties().setId(ITEMS.key("transcendence_template"))
+        )
+    );
+
+    // 百灵套修复材料：山黛青
+    public static final TagKey<Item> BAILING_ARMOR_REPAIR =
+        TagKey.create(Registries.ITEM, id("bailing_armor_repair"));
+    public static final ResourceKey<EquipmentAsset> BAILING_EQUIPMENT_ASSET =
+        ResourceKey.create(EquipmentAssets.ROOT_ID, id("bailing"));
+
+    // 下界合金材料基数 37 × 2 = 74（每件耐久直接翻倍）；护甲值每件 +2；
+    // 附魔亲和 15 × 2 = 30；韧性 3.0 × 2 = 6.0；击退抗性 0.1 × 2 = 0.2
+    public static final ArmorMaterial BAILING_ARMOR_MATERIAL = new ArmorMaterial(
+        74,
+        Map.of(
+            ArmorType.BOOTS, 5,
+            ArmorType.LEGGINGS, 8,
+            ArmorType.CHESTPLATE, 10,
+            ArmorType.HELMET, 5,
+            ArmorType.BODY, 21
+        ),
+        30,
+        SoundEvents.ARMOR_EQUIP_NETHERITE,
+        6.0F,
+        0.2F,
+        BAILING_ARMOR_REPAIR,
+        BAILING_EQUIPMENT_ASSET
+    );
+
+    // 每件额外提供 0.5 点亡灵属性抗性（四件齐全 2 点 = 减免 40% 亡灵伤害）
+    public static final RegistryObject<Item> BAILING_HELMET = ITEMS.register("bailing_helmet",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("bailing_helmet"))
+            .humanoidArmor(BAILING_ARMOR_MATERIAL, ArmorType.HELMET)
+            .attributes(UndeadResistance.armorAttributes(ArmorType.HELMET, 5, 6.0, 0.2))
+            .fireResistant())
+    );
+    public static final RegistryObject<Item> BAILING_CHESTPLATE = ITEMS.register("bailing_chestplate",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("bailing_chestplate"))
+            .humanoidArmor(BAILING_ARMOR_MATERIAL, ArmorType.CHESTPLATE)
+            .attributes(UndeadResistance.armorAttributes(ArmorType.CHESTPLATE, 10, 6.0, 0.2))
+            .fireResistant())
+    );
+    public static final RegistryObject<Item> BAILING_LEGGINGS = ITEMS.register("bailing_leggings",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("bailing_leggings"))
+            .humanoidArmor(BAILING_ARMOR_MATERIAL, ArmorType.LEGGINGS)
+            .attributes(UndeadResistance.armorAttributes(ArmorType.LEGGINGS, 8, 6.0, 0.2))
+            .fireResistant())
+    );
+    public static final RegistryObject<Item> BAILING_BOOTS = ITEMS.register("bailing_boots",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("bailing_boots"))
+            .humanoidArmor(BAILING_ARMOR_MATERIAL, ArmorType.BOOTS)
+            .attributes(UndeadResistance.armorAttributes(ArmorType.BOOTS, 5, 6.0, 0.2))
+            .fireResistant())
+    );
+
     // ==================== 银系材料与方块 ====================
     // 银锭、粗银：属性照搬原版金锭/粗金（可堆叠64），仅换贴图
     public static final RegistryObject<Item> SILVER_INGOT = ITEMS.register("silver_ingot",
@@ -1068,6 +1144,13 @@ public final class EndReverie {
                 output.accept(SILVER_CHESTPLATE.get());
                 output.accept(SILVER_LEGGINGS.get());
                 output.accept(SILVER_BOOTS.get());
+                // 百灵合金、超越模板与百灵套
+                output.accept(BAILING_ALLOY.get());
+                output.accept(TRANSCENDENCE_TEMPLATE.get());
+                output.accept(BAILING_HELMET.get());
+                output.accept(BAILING_CHESTPLATE.get());
+                output.accept(BAILING_LEGGINGS.get());
+                output.accept(BAILING_BOOTS.get());
             }).build());
 
     // 新末自然：各种矿石与怪物蛋
@@ -1105,6 +1188,8 @@ public final class EndReverie {
 
         // Register the Deferred Register to the mod event bus so blocks get registered
         BLOCKS.register(modBusGroup);
+        // 亡灵属性抗性必须先于物品注册，供百灵套属性修饰器引用
+        UndeadResistance.ATTRIBUTES.register(modBusGroup);
         // Register the Deferred Register to the mod event bus so items get registered
         ITEMS.register(modBusGroup);
         // Register the Deferred Register to the mod event bus so tabs get registered
@@ -1152,6 +1237,8 @@ public final class EndReverie {
         LivingDeathEvent.BUS.addListener(MojunFlight::onDeath);
         // 血封眼眸：嗜血攻击回血 + 溢出补饱食度/饱和度
         LivingHurtEvent.BUS.addListener(BloodLustEvents::onLivingHurt);
+        // 亡灵属性抗性：原版亡灵 + 吸血鬼/石像鬼伤害按抗性点数减免
+        LivingHurtEvent.BUS.addListener(UndeadResistance::onLivingHurt);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 银十字架与高级吸血鬼交易 / 友方输血与治疗

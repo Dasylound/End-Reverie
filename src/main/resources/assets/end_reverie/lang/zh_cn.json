@@ -145,5 +145,16 @@
   "gui.end_reverie.reverie_terminal.unpowered": "需红石块供能",
   "gui.end_reverie.reverie_terminal.powered": "已供能",
   "tooltip.end_reverie.reverie_terminal_power": "放入红石块为终端供能，才能合成物品",
-  "message.end_reverie.reverie_terminal_no_power": "终极工作台需要红石块供能才能合成"
+  "message.end_reverie.reverie_terminal_no_power": "终极工作台需要红石块供能才能合成",
+  "item.end_reverie.bailing_alloy": "百灵合金",
+  "item.end_reverie.transcendence_template": "超越模板",
+  "item.end_reverie.transcendence_template.applies_to": "下界合金盔甲",
+  "item.end_reverie.transcendence_template.ingredients": "山黛青",
+  "item.end_reverie.transcendence_template.base_slot_description": "放入一件下界合金盔甲",
+  "item.end_reverie.transcendence_template.additions_slot_description": "放入山黛青",
+  "item.end_reverie.bailing_helmet": "百灵头盔",
+  "item.end_reverie.bailing_chestplate": "百灵胸甲",
+  "item.end_reverie.bailing_leggings": "百灵护腿",
+  "item.end_reverie.bailing_boots": "百灵靴子",
+  "attribute.end_reverie.undead_resistance": "亡灵属性抗性"
 }

@@ -1,0 +1,19 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "misc",
+  "pattern": [
+    ".....",
+    "..Q..",
+    ".QNQ.",
+    "..Q..",
+    "....."
+  ],
+  "key": {
+    "Q": "end_reverie:shan_dai_qing",
+    "N": "minecraft:netherite_ingot"
+  },
+  "result": {
+    "id": "end_reverie:bailing_alloy",
+    "count": 4
+  }
+}

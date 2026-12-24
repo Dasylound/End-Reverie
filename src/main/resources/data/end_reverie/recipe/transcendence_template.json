@@ -1,0 +1,19 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "misc",
+  "pattern": [
+    ".....",
+    ".QQQ.",
+    ".QBQ.",
+    ".QQQ.",
+    "....."
+  ],
+  "key": {
+    "Q": "end_reverie:shan_dai_qing",
+    "B": "end_reverie:bailing_alloy"
+  },
+  "result": {
+    "id": "end_reverie:transcendence_template",
+    "count": 2
+  }
+}
