@@ -285,8 +285,14 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("ender_powder")))
     );
 
+    // 影化粉专属酿造材料白名单：只有这些材料才认影化粉作燃料，
+    // 且它们也只认影化粉。以后新增本模组药水，只需把新酿造材料加进这个标签。
+    // 数据文件：data/end_reverie/tags/item/shadow_fuel_ingredients.json
+    public static final TagKey<Item> SHADOW_FUEL_INGREDIENTS =
+        TagKey.create(Registries.ITEM, id("shadow_fuel_ingredients"));
+
     // 影化粉：末影风格的材料（神匠）；工作台由末影粉 + 烈焰粉 + 萤石粉合成，
-    // 亦是苍蓝生命药水的酿造燃料，狂暴末影人有极低概率直接掉落。
+    // 是本模组药水的专属酿造燃料（不能炼原版药水），狂暴末影人有极低概率直接掉落。
     public static final RegistryObject<Item> SHADOW_POWDER = ITEMS.register("shadow_powder",
         () -> new Item(new Item.Properties().setId(ITEMS.key("shadow_powder")))
     );
