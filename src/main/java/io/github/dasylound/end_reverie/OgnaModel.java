@@ -35,7 +35,7 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
     private static final float PIVOT_Y = -25.0F;
     private static final float PIVOT_Z = 3.0F;
     /** 常态闭嘴角度（下颚板贴合上颚下沿）；攻击时归零即还原 Blockbench 的张嘴姿态 */
-    private static final float JAW_CLOSED = 0.6981F;
+    private static final float JAW_CLOSED = -0.6981F;
 
     private final ModelPart root;
     private final ModelPart headNeck;

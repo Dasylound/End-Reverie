@@ -17,6 +17,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
@@ -196,6 +197,7 @@ public class OgnaEntity extends PathfinderMob {
     /** 所有非海洋生物均为敌对，另与海怪图洛美罗互为敌对；同等仇恨，按距离就近选择 */
     public boolean canPreyOn(LivingEntity living) {
         if (living == null || living == this || !living.isAlive()) return false;
+        if (living instanceof Player player && (player.isCreative() || player.isSpectator())) return false;
         if (living.getType() == EndReverie.OGNA.get()) return false;
         // 海怪图洛美罗虽为海洋生物，仍与海龙互为敌对；对等使用 94 格追踪范围
         if (living.getType() == EndReverie.TULOMERO.get()) {
@@ -506,6 +508,16 @@ public class OgnaEntity extends PathfinderMob {
             }
             this.found = best;
             return best != null;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            LivingEntity target = getTarget();
+            if (target == null || !target.isAlive()) return false;
+            // 父类默认按 FOLLOW_RANGE(30) 清除目标，会让 30 格外的图洛美罗一被锁定就被立刻清掉
+            double limit = target.getType() == EndReverie.TULOMERO.get()
+                ? TULOMERO_RANGE : getAttributeValue(Attributes.FOLLOW_RANGE);
+            return distanceToSqr(target) <= limit * limit;
         }
 
         @Override

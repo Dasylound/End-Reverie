@@ -177,7 +177,7 @@ public class TulomeroEntity extends PathfinderMob {
 
     /** 远离陆地的玩家、村民、吸血鬼、狼人（泡在海里，或站在海面上的方块/平台/船上） */
     public static boolean isSeaPrey(LivingEntity living) {
-        boolean typeOk = living instanceof Player
+        boolean typeOk = (living instanceof Player player && !player.isCreative() && !player.isSpectator())
             || living instanceof Villager
             || living.getType() == EndReverie.LOWER_VAMPIRE.get()
             || living.getType() == EndReverie.ADVANCED_VAMPIRE.get()
