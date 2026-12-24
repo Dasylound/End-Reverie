@@ -131,5 +131,7 @@
   "item.end_reverie.mighty_brew_base": "Mighty Brew Base",
   "effect.end_reverie.mighty_grip": "Mighty Grip",
   "item.minecraft.potion.effect.end_reverie.mighty_potion": "Potion of Mighty Grip",
-  "potion.end_reverie.mighty_potion": "Potion of Mighty Grip"
+  "potion.end_reverie.mighty_potion": "Potion of Mighty Grip",
+  "entity.end_reverie.ogna": "Ogna Gushifarusha the Sea Dragon",
+  "item.end_reverie.ogna_spawn_egg": "Ogna Spawn Egg"
 }

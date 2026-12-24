@@ -1,0 +1,532 @@
+package io.github.dasylound.end_reverie;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.control.MoveControl;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.target.TargetGoal;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 海龙欧格娜·古希法路莎：远海巨兽，4 倍体积模型 {@link OgnaModel}。
+ *
+ * 数值：500 血 / 32 攻 / 0.6 移速 / 0.3 攻速 / 30 追踪 / 10 护甲 / 1.0 击退抗性。
+ * 将所有非海洋生物（不在 {@link EntityTypeTags#AQUATIC} 内）视作敌对目标，同等仇恨就近攻击。
+ * 自然生成在远海，任意两只水平间隔不小于 {@link OgnaRegistry#MIN_SPACING} 格。
+ *
+ * 四种攻击随机释放：
+ * 1. 俯首张嘴撕咬（头颈组整体俯首 + 下颚开合，前方范围伤害并击碎方块）；
+ * 2. 转身抬尾拍下（腹尾组高举猛拍，后方/周围范围伤害与强击退）；
+ * 3. 蓄力吐出有毒水炮（放大版雪球 {@link OgnaWaterCannon}，命中实体或方块爆炸）；
+ * 4. 昂首长嚎掀起巨浪（前方生成 30~40 格长的水方块带推进，破坏方块、伤害碰到的生物，攻击结束清除）。
+ */
+public class OgnaEntity extends PathfinderMob {
+
+    private static final EntityDataAccessor<Integer> DATA_ATTACK_STATE =
+        SynchedEntityData.defineId(OgnaEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_STATE_TICKS =
+        SynchedEntityData.defineId(OgnaEntity.class, EntityDataSerializers.INT);
+
+    private static final int BITE_DURATION = 34;
+    private static final int TAIL_DURATION = 38;
+    private static final int CANNON_DURATION = 46;
+    private static final int WAVE_DURATION = 60;
+    private static final int ATTACK_INTERVAL = 67; // 攻速 0.3 ≈ 3.3 秒一次
+
+    private int attackCooldown = 60;
+    private int stateTicks = 0;
+    private int lastAttack = 0;
+    private boolean attackHitDone = false;
+    private int cannonFired = 0;
+    private int waveStarted = 0;
+
+    // 巨浪状态（仅服务端）
+    private final List<BlockPos> wavePlaced = new ArrayList<>();
+    private final Map<BlockPos, BlockState> waveOriginal = new HashMap<>();
+    private int waveTraveled = 0;
+    private int waveLength = 36;
+    private Vec3 waveDirection = Vec3.ZERO;
+    private double waveX = 0.0D, waveY = 0.0D, waveZ = 0.0D;
+
+    public OgnaEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
+        super(entityType, level);
+        this.moveControl = new OgnaMoveControl(this);
+        this.setPersistenceRequired();
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return Mob.createMobAttributes()
+            .add(Attributes.MAX_HEALTH, 500.0D)
+            .add(Attributes.ATTACK_DAMAGE, 32.0D)
+            .add(Attributes.MOVEMENT_SPEED, 0.6D)
+            .add(Attributes.ATTACK_SPEED, 0.3D)
+            .add(Attributes.FOLLOW_RANGE, 30.0D)
+            .add(Attributes.ARMOR, 10.0D)
+            .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_ATTACK_STATE, 0);
+        builder.define(DATA_STATE_TICKS, 0);
+    }
+
+    @Override
+    protected void registerGoals() {
+        this.goalSelector.addGoal(0, new OgnaAttackGoal());
+        this.goalSelector.addGoal(1, new OgnaSwimGoal());
+        this.targetSelector.addGoal(0, new OgnaTargetGoal());
+    }
+
+    @Override
+    public boolean canBreatheUnderwater() {
+        return true;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distanceToClosestPlayer) {
+        return false; // 2000 格间隔的远海巨兽常驻
+    }
+
+    @Override
+    public int getMaxSpawnClusterSize() {
+        return 1;
+    }
+
+    /** 远海自然生成规则：水深 ≥16、远离陆地、与任意同类水平间隔 ≥2000 格 */
+    public static boolean checkOgnaSpawnRules(EntityType<OgnaEntity> type,
+                                              net.minecraft.world.level.ServerLevelAccessor level,
+                                              EntitySpawnReason reason, BlockPos pos, RandomSource random) {
+        if (reason != EntitySpawnReason.NATURAL) return true;
+        if (!isOpenDeepSea(level, pos, 16)) return false;
+        if (level instanceof ServerLevel serverLevel) {
+            return OgnaRegistry.hasSpacing(serverLevel, pos.getX(), pos.getZ());
+        }
+        return true;
+    }
+
+    /** 判断是否为远海：水深至少 minDepth 格，且周围 32 格内没有干燥陆地列 */
+    public static boolean isOpenDeepSea(net.minecraft.world.level.ServerLevelAccessor level,
+                                        BlockPos pos, int minDepth) {
+        for (int y = pos.getY(); y < pos.getY() + minDepth && y < level.getHeight(); y++) {
+            if (!level.getFluidState(pos.atY(y)).is(FluidTags.WATER)) return false;
+        }
+        int sea = level.getSeaLevel();
+        for (int dx = -32; dx <= 32; dx += 16) {
+            for (int dz = -32; dz <= 32; dz += 16) {
+                if (isDryLandColumn(level, pos.getX() + dx, pos.getZ() + dz, sea)) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isDryLandColumn(net.minecraft.world.level.ServerLevelAccessor level,
+                                           int x, int z, int seaLevel) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int y = seaLevel + 2; y >= seaLevel - 6; y--) {
+            BlockState state = level.getBlockState(cursor.set(x, y, z));
+            if (!state.getFluidState().isEmpty()) return false;
+            if (state.is(BlockTags.ICE)) continue;
+            if (state.blocksMotion()) return true;
+        }
+        return false;
+    }
+
+    /** 不可破坏的方块（巨浪与水炮避让） */
+    public static boolean isIndestructible(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.is(Blocks.BEDROCK) || state.is(Blocks.BARRIER)
+            || state.is(Blocks.COMMAND_BLOCK) || state.is(Blocks.CHAIN_COMMAND_BLOCK)
+            || state.is(Blocks.REPEATING_COMMAND_BLOCK)
+            || state.is(Blocks.STRUCTURE_BLOCK) || state.is(Blocks.JIGSAW)
+            || state.is(Blocks.END_PORTAL_FRAME) || state.is(Blocks.END_PORTAL)
+            || state.is(Blocks.NETHER_PORTAL) || state.is(Blocks.LIGHT)
+            || state.hasBlockEntity();
+    }
+
+    // ==================== 客户端动画状态 ====================
+
+    public int getAttackState() {
+        return this.entityData.get(DATA_ATTACK_STATE);
+    }
+
+    public float getAnimTick(float partialTick) {
+        int ticks = this.entityData.get(DATA_STATE_TICKS);
+        int duration = switch (getAttackState()) {
+            case 1 -> BITE_DURATION;
+            case 2 -> TAIL_DURATION;
+            case 3 -> CANNON_DURATION;
+            case 4 -> WAVE_DURATION;
+            default -> 1;
+        };
+        return Mth.clamp(duration - ticks + partialTick, 0.0F, duration);
+    }
+
+    /** 所有非海洋生物均为敌对；同等仇恨，按距离就近选择 */
+    public boolean canPreyOn(LivingEntity living) {
+        if (living == null || living == this || !living.isAlive()) return false;
+        if (living.getType() == EndReverie.OGNA.get()) return false;
+        if (living.getType().is(EntityTypeTags.AQUATIC)) return false;
+        return living.distanceToSqr(this) <= 30.0D * 30.0D;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide()) return;
+
+        int state = getAttackState();
+        if (state != 0) {
+            this.stateTicks++;
+            this.entityData.set(DATA_STATE_TICKS, Math.max(0, getDuration(state) - this.stateTicks));
+            tickAttack(state);
+            if (this.stateTicks >= getDuration(state)) {
+                finishAttack(state);
+            }
+        } else if (--this.attackCooldown <= 0) {
+            this.attackCooldown = ATTACK_INTERVAL;
+        }
+    }
+
+    private static int getDuration(int state) {
+        return switch (state) {
+            case 1 -> BITE_DURATION;
+            case 2 -> TAIL_DURATION;
+            case 3 -> CANNON_DURATION;
+            case 4 -> WAVE_DURATION;
+            default -> 0;
+        };
+    }
+
+    private void startAttack(int state) {
+        this.entityData.set(DATA_ATTACK_STATE, state);
+        this.stateTicks = 0;
+        this.entityData.set(DATA_STATE_TICKS, getDuration(state));
+        this.attackHitDone = false;
+        this.cannonFired = 0;
+        this.waveStarted = 0;
+        this.lastAttack = state;
+    }
+
+    private void finishAttack(int state) {
+        if (state == 4) {
+            clearWave();
+        }
+        this.entityData.set(DATA_ATTACK_STATE, 0);
+        this.entityData.set(DATA_STATE_TICKS, 0);
+        this.stateTicks = 0;
+        this.attackCooldown = ATTACK_INTERVAL;
+    }
+
+    private void tickAttack(int state) {
+        ServerLevel serverLevel = (ServerLevel) this.level();
+        LivingEntity target = getTarget();
+        switch (state) {
+            case 1 -> { // 俯首张嘴撕咬
+                if (!this.attackHitDone && this.stateTicks == 15) {
+                    this.attackHitDone = true;
+                    Vec3 mouth = this.position().add(this.getLookAngle().scale(12.0D)).add(0.0D, 10.0D, 0.0D);
+                    AoEDamage(serverLevel, mouth, 12.0D, 32.0D, 0.7D);
+                    breakBlocksAround(serverLevel, mouth, 4.0D, 10);
+                    serverLevel.sendParticles(ParticleTypes.SPLASH, mouth.x, mouth.y, mouth.z, 32,
+                        3.0D, 2.0D, 3.0D, 0.15D);
+                }
+            }
+            case 2 -> { // 转身抬尾拍下
+                if (!this.attackHitDone && this.stateTicks == 23) {
+                    this.attackHitDone = true;
+                    Vec3 tail = this.position().add(this.getLookAngle().scale(-14.0D)).add(0.0D, 6.0D, 0.0D);
+                    AoEDamage(serverLevel, tail, 15.0D, 32.0D, 1.5D);
+                    breakBlocksAround(serverLevel, tail, 5.0D, 12);
+                    serverLevel.sendParticles(ParticleTypes.SPLASH, tail.x, tail.y, tail.z, 40,
+                        4.0D, 2.5D, 4.0D, 0.20D);
+                }
+            }
+            case 3 -> { // 蓄力凝聚 + 发射有毒水炮
+                Vec3 mouth = this.position().add(this.getLookAngle().scale(10.0D)).add(0.0D, 14.0D, 0.0D);
+                if (this.stateTicks < 24) {
+                    // 蓄力动画：水珠向口部汇聚
+                    serverLevel.sendParticles(ParticleTypes.BUBBLE, mouth.x, mouth.y, mouth.z, 4,
+                        2.5D, 2.5D, 2.5D, -0.08D);
+                    serverLevel.sendParticles(ParticleTypes.SPLASH, mouth.x, mouth.y, mouth.z, 2,
+                        1.5D, 1.5D, 1.5D, 0.02D);
+                } else if (this.cannonFired == 0) {
+                    this.cannonFired = 1;
+                    Vec3 dir = target != null
+                        ? new Vec3(target.getX() - mouth.x, (target.getY() + 1.0D) - mouth.y,
+                            target.getZ() - mouth.z).normalize()
+                        : this.getLookAngle().normalize();
+                    OgnaWaterCannon cannon = new OgnaWaterCannon(serverLevel, this, dir);
+                    cannon.setPos(mouth);
+                    serverLevel.addFreshEntity(cannon);
+                    serverLevel.sendParticles(ParticleTypes.SPLASH, mouth.x, mouth.y, mouth.z, 30,
+                        3.0D, 3.0D, 3.0D, 0.3D);
+                }
+            }
+            case 4 -> { // 昂首长嚎 → 在身前掀起巨浪
+                if (this.waveStarted == 0 && this.stateTicks == 24) {
+                    this.waveStarted = 1;
+                    Vec3 dir = target != null
+                        ? new Vec3(target.getX() - this.getX(), 0.0D, target.getZ() - this.getZ())
+                        : this.getLookAngle().multiply(1.0D, 0.0D, 1.0D);
+                    if (dir.lengthSqr() < 0.01D) dir = new Vec3(1.0D, 0.0D, 0.0D);
+                    this.waveDirection = dir.normalize();
+                    this.waveLength = 30 + this.random.nextInt(11); // 30~40 格
+                    this.waveTraveled = 0;
+                    this.waveX = this.getX() + this.waveDirection.x * 10.0D;
+                    this.waveZ = this.getZ() + this.waveDirection.z * 10.0D;
+                    this.waveY = serverLevel.getSeaLevel();
+                }
+                if (this.waveStarted == 1) {
+                    advanceWave(serverLevel);
+                }
+            }
+            default -> {}
+        }
+    }
+
+    /** 推进巨浪：每 tick 前进 3 格，铺设 7 格宽水带、破坏方块并伤害碰到的非海洋生物 */
+    private void advanceWave(ServerLevel level) {
+        int sea = level.getSeaLevel();
+        Vec3 right = new Vec3(-this.waveDirection.z, 0.0D, this.waveDirection.x);
+        for (int step = 0; step < 3 && this.waveTraveled < this.waveLength; step++) {
+            this.waveTraveled += 1;
+            this.waveX += this.waveDirection.x;
+            this.waveZ += this.waveDirection.z;
+            for (int w = -3; w <= 3; w++) {
+                int bx = Mth.floor(this.waveX + right.x * w);
+                int bz = Mth.floor(this.waveZ + right.z * w);
+                for (int by = sea; by <= sea + 1; by++) {
+                    BlockPos p = new BlockPos(bx, by, bz);
+                    BlockState original = level.getBlockState(p);
+                    if (isIndestructible(level, p)) continue;
+                    if (original.isAir() || original.is(Blocks.WATER)) {
+                        level.setBlock(p, Blocks.WATER.defaultBlockState(), 3);
+                        if (!this.wavePlaced.contains(p)) {
+                            this.wavePlaced.add(p);
+                            this.waveOriginal.put(p, original);
+                        }
+                    } else {
+                        level.destroyBlock(p, false);
+                        level.setBlock(p, Blocks.WATER.defaultBlockState(), 3);
+                        this.wavePlaced.add(p);
+                        this.waveOriginal.put(p, Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+            Vec3 crest = new Vec3(this.waveX, sea + 1.0D, this.waveZ);
+            AoEDamage(level, crest, 6.5D, 32.0D, 1.2D);
+            level.sendParticles(ParticleTypes.SPLASH, crest.x, crest.y, crest.z, 18,
+                4.0D, 2.5D, 4.0D, 0.25D);
+        }
+    }
+
+    /** 攻击结束清除巨浪水方块：原本是水则恢复水，其余清空 */
+    private void clearWave() {
+        if (this.level().isClientSide()) return;
+        ServerLevel level = (ServerLevel) this.level();
+        for (BlockPos p : this.wavePlaced) {
+            BlockState original = this.waveOriginal.getOrDefault(p, Blocks.AIR.defaultBlockState());
+            BlockState current = level.getBlockState(p);
+            if (current.is(Blocks.WATER) || current.is(Blocks.AIR)) {
+                level.setBlock(p, original.is(Blocks.WATER) ? Blocks.WATER.defaultBlockState()
+                    : Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+        this.wavePlaced.clear();
+        this.waveOriginal.clear();
+    }
+
+    private void AoEDamage(ServerLevel level, Vec3 center, double radius,
+                           double damage, double knockback) {
+        var source = level.damageSources().mobAttack(this);
+        AABB box = new AABB(center.x - radius, center.y - radius, center.z - radius,
+            center.x + radius, center.y + radius, center.z + radius);
+        for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, box)) {
+            if (!canPreyOn(living)) continue;
+            if (living.position().distanceToSqr(center) > radius * radius + 1.0D) continue;
+            living.hurt(source, (float) damage);
+            living.knockback(knockback, living.getX() - center.x, living.getZ() - center.z);
+        }
+    }
+
+    private void breakBlocksAround(ServerLevel level, Vec3 center, double radius, int maxBlocks) {
+        BlockPos bp = BlockPos.containing(center);
+        int r = Mth.ceil(radius);
+        int broken = 0;
+        for (int dx = -r; dx <= r && broken < maxBlocks; dx++) {
+            for (int dy = -r; dy <= r && broken < maxBlocks; dy++) {
+                for (int dz = -r; dz <= r && broken < maxBlocks; dz++) {
+                    if (dx * dx + dy * dy + dz * dz > radius * radius) continue;
+                    BlockPos p = bp.offset(dx, dy, dz);
+                    if (isIndestructible(level, p)) continue;
+                    if (level.getBlockState(p).isAir() || level.getBlockState(p).is(Blocks.WATER)) continue;
+                    level.destroyBlock(p, false);
+                    broken++;
+                }
+            }
+        }
+    }
+
+    // ==================== AI ====================
+
+    private class OgnaAttackGoal extends Goal {
+        OgnaAttackGoal() {
+            this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
+        }
+
+        @Override
+        public boolean canUse() {
+            return getTarget() != null && getTarget().isAlive()
+                && getAttackState() == 0 && attackCooldown <= 0;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return getAttackState() != 0;
+        }
+
+        @Override
+        public void start() {
+            LivingEntity target = getTarget();
+            double dist = target.distanceTo(OgnaEntity.this);
+            int[] pool = dist < 16.0D ? new int[]{1, 2, 3, 4} : new int[]{3, 4, 1, 2};
+            int choice = pool[random.nextInt(pool.length)];
+            if (choice == lastAttack && random.nextInt(3) == 0) {
+                choice = pool[random.nextInt(pool.length)];
+            }
+            startAttack(choice);
+        }
+
+        @Override
+        public void tick() {
+            LivingEntity target = getTarget();
+            if (target != null && target.isAlive()) {
+                getLookControl().setLookAt(target, 10.0F, 10.0F);
+            }
+        }
+    }
+
+    /** 追击猎物或远海巡游 */
+    private class OgnaSwimGoal extends Goal {
+        private int wanderTicks = 0;
+        private double wanderX, wanderY, wanderZ;
+
+        OgnaSwimGoal() {
+            this.setFlags(EnumSet.of(Goal.Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            return getAttackState() == 0;
+        }
+
+        @Override
+        public void tick() {
+            LivingEntity target = getTarget();
+            if (target != null && target.isAlive()) {
+                double desiredY = target.getY() > level().getSeaLevel() - 2.0D
+                    ? level().getSeaLevel() - 1.5D : target.getY();
+                moveControl.setWantedPosition(target.getX(), desiredY, target.getZ(), 1.0D);
+                return;
+            }
+            if (wanderTicks-- <= 0) {
+                wanderTicks = 120 + random.nextInt(140);
+                wanderX = getX() + (random.nextDouble() - 0.5D) * 64.0D;
+                wanderZ = getZ() + (random.nextDouble() - 0.5D) * 64.0D;
+                wanderY = Mth.clamp(getY() + (random.nextDouble() - 0.5D) * 10.0D,
+                    level().getMinY() + 12, level().getSeaLevel() - 2);
+            }
+            moveControl.setWantedPosition(wanderX, wanderY, wanderZ, 0.7D);
+        }
+    }
+
+    /** 所有非海洋生物同等仇恨，就近选择；追踪范围 30 格 */
+    private class OgnaTargetGoal extends TargetGoal {
+        private LivingEntity found;
+
+        OgnaTargetGoal() {
+            super(OgnaEntity.this, false, true);
+            this.setFlags(EnumSet.of(Goal.Flag.TARGET));
+        }
+
+        @Override
+        public boolean canUse() {
+            if (getTarget() != null && getTarget().isAlive()) return false;
+            if (level().getDifficulty() == Difficulty.PEACEFUL) return false;
+            int range = (int) getAttributeValue(Attributes.FOLLOW_RANGE);
+            AABB box = new AABB(getX(), getY(), getZ(), getX(), getY(), getZ()).inflate(range);
+            List<LivingEntity> candidates = level().getEntitiesOfClass(LivingEntity.class, box);
+            LivingEntity best = null;
+            double bestDist = Double.MAX_VALUE;
+            for (LivingEntity living : candidates) {
+                if (!canPreyOn(living)) continue;
+                double d = living.distanceToSqr(OgnaEntity.this);
+                if (d > (double) range * range || d >= bestDist) continue;
+                best = living;
+                bestDist = d;
+            }
+            this.found = best;
+            return best != null;
+        }
+
+        @Override
+        public void start() {
+            setTarget(this.found);
+        }
+    }
+
+    /** 不依赖地面可走判定的水中移动控制 */
+    private static class OgnaMoveControl extends MoveControl {
+        OgnaMoveControl(PathfinderMob mob) {
+            super(mob);
+        }
+
+        @Override
+        public void tick() {
+            if (this.operation != Operation.MOVE_TO) return;
+            double dx = this.wantedX - this.mob.getX();
+            double dy = this.wantedY - this.mob.getY();
+            double dz = this.wantedZ - this.mob.getZ();
+            double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dist < 0.5D) {
+                this.operation = Operation.WAIT;
+                return;
+            }
+            float speed = (float) (this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED) * this.speedModifier);
+            double accel = speed * 0.06D;
+            this.mob.setDeltaMovement(this.mob.getDeltaMovement().add(
+                dx / dist * accel, dy / dist * accel, dz / dist * accel));
+            this.mob.setYRot(Mth.lerp(0.06F, this.mob.getYRot(),
+                (float) (Mth.atan2(dz, dx) * 180.0D / Math.PI) - 90.0F));
+        }
+    }
+}
