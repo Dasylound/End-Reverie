@@ -190,13 +190,16 @@ public class OgnaEntity extends PathfinderMob {
         return Mth.clamp(duration - ticks + partialTick, 0.0F, duration);
     }
 
+    /** 与海怪图洛美罗互为敌对的追踪距离（与图洛美罗的 94 格对等） */
+    private static final double TULOMERO_RANGE = 94.0D;
+
     /** 所有非海洋生物均为敌对，另与海怪图洛美罗互为敌对；同等仇恨，按距离就近选择 */
     public boolean canPreyOn(LivingEntity living) {
         if (living == null || living == this || !living.isAlive()) return false;
         if (living.getType() == EndReverie.OGNA.get()) return false;
-        // 海怪图洛美罗虽为海洋生物，仍与海龙互为敌对
+        // 海怪图洛美罗虽为海洋生物，仍与海龙互为敌对；对等使用 94 格追踪范围
         if (living.getType() == EndReverie.TULOMERO.get()) {
-            return living.distanceToSqr(this) <= 30.0D * 30.0D;
+            return living.distanceToSqr(this) <= TULOMERO_RANGE * TULOMERO_RANGE;
         }
         if (living.getType().is(EntityTypeTags.AQUATIC)) return false;
         return living.distanceToSqr(this) <= 30.0D * 30.0D;
@@ -376,7 +379,8 @@ public class OgnaEntity extends PathfinderMob {
             center.x + radius, center.y + radius, center.z + radius);
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, box)) {
             if (!canPreyOn(living)) continue;
-            if (living.position().distanceToSqr(center) > radius * radius + 1.0D) continue;
+            // 巨型目标按碰撞箱边缘判定命中，避免中心点过远导致打不到
+            if (living.getBoundingBox().distanceToSqr(center) > radius * radius + 1.0D) continue;
             living.hurt(source, (float) damage);
             living.knockback(knockback, living.getX() - center.x, living.getZ() - center.z);
         }
@@ -473,7 +477,7 @@ public class OgnaEntity extends PathfinderMob {
         }
     }
 
-    /** 所有非海洋生物与海怪图洛美罗同等仇恨，就近选择；追踪范围 30 格 */
+    /** 所有非海洋生物与海怪图洛美罗同等仇恨，就近选择；普通目标 30 格、图洛美罗 94 格 */
     private class OgnaTargetGoal extends TargetGoal {
         private LivingEntity found;
 
@@ -487,14 +491,16 @@ public class OgnaEntity extends PathfinderMob {
             if (getTarget() != null && getTarget().isAlive()) return false;
             if (level().getDifficulty() == Difficulty.PEACEFUL) return false;
             int range = (int) getAttributeValue(Attributes.FOLLOW_RANGE);
-            AABB box = new AABB(getX(), getY(), getZ(), getX(), getY(), getZ()).inflate(range);
+            int scan = (int) TULOMERO_RANGE;
+            AABB box = new AABB(getX(), getY(), getZ(), getX(), getY(), getZ()).inflate(scan);
             List<LivingEntity> candidates = level().getEntitiesOfClass(LivingEntity.class, box);
             LivingEntity best = null;
             double bestDist = Double.MAX_VALUE;
             for (LivingEntity living : candidates) {
                 if (!canPreyOn(living)) continue;
+                double limit = living.getType() == EndReverie.TULOMERO.get() ? TULOMERO_RANGE : range;
                 double d = living.distanceToSqr(OgnaEntity.this);
-                if (d > (double) range * range || d >= bestDist) continue;
+                if (d > limit * limit || d >= bestDist) continue;
                 best = living;
                 bestDist = d;
             }

@@ -88,8 +88,10 @@ public class OgnaWaterCannon extends ThrowableItemProjectile {
         for (LivingEntity living : serverLevel.getEntitiesOfClass(LivingEntity.class, area)) {
             if (living == this.getOwner() || !living.isAlive()) continue;
             if (living.getType() == EndReverie.OGNA.get()) continue;
-            if (living.getType().is(EntityTypeTags.AQUATIC)) continue;
-            if (living.position().distanceToSqr(center) > BLAST_RADIUS * BLAST_RADIUS + 1.0D) continue;
+            // 海怪图洛美罗与海龙互为敌对，水炮同样可命中
+            if (living.getType() != EndReverie.TULOMERO.get()
+                && living.getType().is(EntityTypeTags.AQUATIC)) continue;
+            if (living.getBoundingBox().distanceToSqr(center) > BLAST_RADIUS * BLAST_RADIUS + 1.0D) continue;
             living.hurt(source, 32.0F);
             living.addEffect(new MobEffectInstance(MobEffects.POISON, 200, 0));
             if (living == directHit) {
