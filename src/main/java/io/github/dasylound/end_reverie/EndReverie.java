@@ -1074,14 +1074,21 @@ public final class EndReverie {
     public static final RegistryObject<Item> RED_ENDER_EYE = ITEMS.register("red_ender_eye",
         () -> new Item(new Item.Properties().setId(ITEMS.key("red_ender_eye")))
     );
+    /** 有 asset_id 才走 HumanoidArmorLayer，戴上是 3D 头盔而不是贴在头上的图片 */
+    public static final ResourceKey<EquipmentAsset> ETHEREAL_PUMPKIN_EQUIPMENT_ASSET =
+        ResourceKey.create(EquipmentAssets.ROOT_ID, id("ethereal_pumpkin"));
+
     /**
-     * 空灵南瓜头：头盔槽可穿戴，不带 camera_overlay（不遮挡视野），
-     * 不带属性修饰（0 护甲），并加入 minecraft:gaze_disguise_equipment 标签让末影人不敌视。
+     * 空灵南瓜头：头盔槽可穿戴，带 equipment asset（3D 头盔层），
+     * 不带 camera_overlay（不遮挡视野），不带属性修饰（0 护甲），
+     * 并加入 minecraft:gaze_disguise_equipment 标签让末影人不敌视。
      */
     public static final RegistryObject<Item> ETHEREAL_PUMPKIN = ITEMS.register("ethereal_pumpkin",
         () -> new Item(new Item.Properties().setId(ITEMS.key("ethereal_pumpkin"))
             .component(DataComponents.EQUIPPABLE,
-                Equippable.builder(EquipmentSlot.HEAD).setSwappable(false).build()))
+                Equippable.builder(EquipmentSlot.HEAD)
+                    .setAsset(ETHEREAL_PUMPKIN_EQUIPMENT_ASSET)
+                    .setSwappable(false).build()))
     );
 
     /** 石化石像鬼方块：仅保留注册以兼容早期存档残留方块，新生成的石像鬼白天不再放置（脚底直接贴地） */

@@ -24,7 +24,8 @@ public class FrenziedEnderManRenderer extends MobRenderer<FrenziedEnderManEntity
         Identifier.fromNamespaceAndPath(EndReverie.MODID, "textures/entity/frenzied_enderman.png");
 
     public FrenziedEnderManRenderer(EntityRendererProvider.Context context) {
-        super(context, new EndermanModel<>(context.bakeLayer(ModelLayers.ENDERMAN)), 0.5F);
+        // 实例换成带抬手攻击动画的子类，泛型仍保持原版 EndermanModel 以兼容各渲染层
+        super(context, new FrenziedEndermanModel(context.bakeLayer(ModelLayers.ENDERMAN)), 0.5F);
         this.addLayer(new FrenziedEnderEyesLayer(this));
         this.addLayer(new CarriedBlockLayer(this));
     }

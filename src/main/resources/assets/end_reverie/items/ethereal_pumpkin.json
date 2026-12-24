@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "end_reverie:item/ethereal_pumpkin"
+    "model": "end_reverie:block/ethereal_pumpkin"
   }
 }
