@@ -573,13 +573,13 @@ public final class EndReverie {
             .humanoidArmor(SILVER_ARMOR_MATERIAL, ArmorType.BOOTS).durability(135))
     );
 
-    // ==================== 百灵合金 + 超越模板 + 百灵套（下界合金打底，核心镶嵌带金纹路的山黛青） ====================
-    // 百灵合金：下界合金锭与山黛青熔合所得的合金锭（带金纹路），用于打造超越模板与修复百灵套
+    // ==================== 百灵合金 + 超越模板 + 百灵合金套（下界合金打底，核心镶嵌带金纹路的山黛青） ====================
+    // 百灵合金：下界合金锭与山黛青熔合所得的合金锭（带金纹路），用于打造超越模板与修复百灵合金套
     public static final RegistryObject<Item> BAILING_ALLOY = ITEMS.register("bailing_alloy",
         () -> new Item(new Item.Properties().setId(ITEMS.key("bailing_alloy")).fireResistant())
     );
 
-    // 超越模板：锻造台升级模板，模板 + 下界合金盔甲 + 山黛青 -> 百灵套
+    // 超越模板：锻造台升级模板，模板 + 下界合金盔甲 + 山黛青 -> 百灵合金套
     public static final RegistryObject<Item> TRANSCENDENCE_TEMPLATE = ITEMS.register("transcendence_template",
         () -> new SmithingTemplateItem(
             Component.translatable("item.end_reverie.transcendence_template.applies_to"),
@@ -597,7 +597,7 @@ public final class EndReverie {
         )
     );
 
-    // 百灵套修复材料：山黛青
+    // 百灵合金套修复材料：山黛青
     public static final TagKey<Item> BAILING_ARMOR_REPAIR =
         TagKey.create(Registries.ITEM, id("bailing_armor_repair"));
     public static final ResourceKey<EquipmentAsset> BAILING_EQUIPMENT_ASSET =
@@ -1144,7 +1144,7 @@ public final class EndReverie {
                 output.accept(SILVER_CHESTPLATE.get());
                 output.accept(SILVER_LEGGINGS.get());
                 output.accept(SILVER_BOOTS.get());
-                // 百灵合金、超越模板与百灵套
+                // 百灵合金、超越模板与百灵合金套
                 output.accept(BAILING_ALLOY.get());
                 output.accept(TRANSCENDENCE_TEMPLATE.get());
                 output.accept(BAILING_HELMET.get());
@@ -1188,7 +1188,7 @@ public final class EndReverie {
 
         // Register the Deferred Register to the mod event bus so blocks get registered
         BLOCKS.register(modBusGroup);
-        // 亡灵属性抗性必须先于物品注册，供百灵套属性修饰器引用
+        // 亡灵属性抗性必须先于物品注册，供百灵合金套属性修饰器引用
         UndeadResistance.ATTRIBUTES.register(modBusGroup);
         // Register the Deferred Register to the mod event bus so items get registered
         ITEMS.register(modBusGroup);

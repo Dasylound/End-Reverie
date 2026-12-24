@@ -20,7 +20,7 @@ import net.minecraftforge.registries.RegistryObject;
  * 1 点抗性减免来自亡灵属性来源的 20% 伤害（线性叠加，最高 5 点 = 100% 减免）。
  * 原版亡灵标签 #minecraft:undead 与本模组新亡灵（吸血鬼、石像鬼、喋血蝙蝠）
  * 统一纳入 #end_reverie:undead_resistance_sources，并保留实体类型兜底判定。
- * 百灵套每件提供 0.5 点抗性，四件齐全共 2 点 = 40% 减免。
+ * 百灵合金套每件提供 0.5 点抗性，四件齐全共 2 点 = 40% 减免。
  */
 public final class UndeadResistance {
     public static final DeferredRegister<Attribute> ATTRIBUTES =
@@ -38,12 +38,12 @@ public final class UndeadResistance {
 
     /** 每 1 点抗性减免的伤害比例。 */
     public static final double REDUCTION_PER_POINT = 0.20;
-    /** 百灵套每个部位提供的抗性点数。 */
+    /** 百灵合金套每个部位提供的抗性点数。 */
     public static final double PER_ARMOR_PIECE = 0.5;
 
     private UndeadResistance() {}
 
-    /** 构建百灵套单件属性：护甲/韧性/击退抗性 + 0.5 点亡灵属性抗性。 */
+    /** 构建百灵合金套单件属性：护甲/韧性/击退抗性 + 0.5 点亡灵属性抗性。 */
     public static ItemAttributeModifiers armorAttributes(
         ArmorType type, double armor, double toughness, double knockbackResistance
     ) {
