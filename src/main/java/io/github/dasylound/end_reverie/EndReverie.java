@@ -9,6 +9,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -42,6 +43,7 @@ import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.item.equipment.EquipmentAsset;
 import net.minecraft.world.item.equipment.EquipmentAssets;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.component.BlocksAttacks;
 import net.minecraft.util.valueproviders.ConstantInt;
 import net.minecraft.world.level.block.Block;
@@ -1054,6 +1056,34 @@ public final class EndReverie {
                 TypedEntityData.of(FRENZIED_ENDERMAN.get(), new CompoundTag())))
     );
 
+    // ==================== 末影守门人（四格高 Boss）与末地钥匙物品 ====================
+    public static final RegistryObject<EntityType<EndPortalGuardianEntity>> END_PORTAL_GUARDIAN =
+        ENTITY_TYPES.register("end_portal_guardian",
+            () -> EntityType.Builder.<EndPortalGuardianEntity>of(EndPortalGuardianEntity::new, MobCategory.MONSTER)
+                .sized(2.0F, 4.0F)
+                .clientTrackingRange(10)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_portal_guardian")))
+        );
+    public static final RegistryObject<Item> END_PORTAL_GUARDIAN_SPAWN_EGG = ITEMS.register("end_portal_guardian_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("end_portal_guardian_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(END_PORTAL_GUARDIAN.get(), new CompoundTag())))
+    );
+    /** Boss 掉落物：与南瓜头合成空灵南瓜头 */
+    public static final RegistryObject<Item> RED_ENDER_EYE = ITEMS.register("red_ender_eye",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("red_ender_eye")))
+    );
+    /**
+     * 空灵南瓜头：头盔槽可穿戴，不带 camera_overlay（不遮挡视野），
+     * 不带属性修饰（0 护甲），并加入 minecraft:gaze_disguise_equipment 标签让末影人不敌视。
+     */
+    public static final RegistryObject<Item> ETHEREAL_PUMPKIN = ITEMS.register("ethereal_pumpkin",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("ethereal_pumpkin"))
+            .component(DataComponents.EQUIPPABLE,
+                Equippable.builder(EquipmentSlot.HEAD).setSwappable(false).build()))
+    );
+
     /** 石化石像鬼方块：仅保留注册以兼容早期存档残留方块，新生成的石像鬼白天不再放置（脚底直接贴地） */
     public static final RegistryObject<Block> PETRIFIED_GARGOYLE = BLOCKS.register("petrified_gargoyle",
         () -> new PetrifiedGargoyleBlock(BlockBehaviour.Properties.of()
@@ -1104,6 +1134,9 @@ public final class EndReverie {
                 output.accept(WEREWOLF_SPAWN_EGG.get());
                 output.accept(TULOMERO_SPAWN_EGG.get());
                 output.accept(FRENZIED_ENDERMAN_SPAWN_EGG.get());
+                output.accept(END_PORTAL_GUARDIAN_SPAWN_EGG.get());
+                output.accept(RED_ENDER_EYE.get());
+                output.accept(ETHEREAL_PUMPKIN.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -1263,6 +1296,13 @@ public final class EndReverie {
         PlayerInteractEvent.EntityInteract.BUS.addListener(VampireTradeEvents::onEntityInteract);
         // 聊天栏 /stop @ <高级吸血鬼名> <玩家名>：标记友方单位
         CommandEvent.BUS.addListener((java.util.function.Predicate<CommandEvent>) VampireStopCommand::onCommand);
+        // 末影守门人 / 狂暴末影人：传送门锁定、Boss 掉落开门、护甲穿透、末地对半生成
+        PlayerInteractEvent.RightClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) GuardianEvents::onRightClickBlock);
+        LivingDeathEvent.BUS.addListener(GuardianEvents::onBossDeath);
+        LivingDamageEvent.BUS.addListener(GuardianEvents::onLivingDamage);
+        EntityJoinLevelEvent.BUS.addListener(
+            (java.util.function.Predicate<EntityJoinLevelEvent>) GuardianEvents::onEntityJoin);
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
@@ -1332,8 +1372,8 @@ public final class EndReverie {
         event.put(GARGOYLE.get(), GargoyleEntity.createAttributes().build());
         event.put(WEREWOLF.get(), WerewolfEntity.createAttributes().build());
         event.put(TULOMERO.get(), TulomeroEntity.createAttributes().build());
-        // 狂暴末影人：本阶段沿用原版末影人属性，后续再加伤害/移速/护甲
-        event.put(FRENZIED_ENDERMAN.get(), net.minecraft.world.entity.monster.EnderMan.createAttributes().build());
+        event.put(FRENZIED_ENDERMAN.get(), FrenziedEnderManEntity.createAttributes().build());
+        event.put(END_PORTAL_GUARDIAN.get(), EndPortalGuardianEntity.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -1374,6 +1414,7 @@ public final class EndReverie {
         event.registerLayerDefinition(GargoyleModel.LAYER_LOCATION, GargoyleModel::createBodyLayer);
         event.registerLayerDefinition(WerewolfModel.LAYER_LOCATION, WerewolfModel::createBodyLayer);
         event.registerLayerDefinition(TulomeroModel.LAYER_LOCATION, TulomeroModel::createBodyLayer);
+        event.registerLayerDefinition(EndPortalGuardianModel.LAYER_LOCATION, EndPortalGuardianModel::createBodyLayer);
     }
 
     /** 注册实体渲染器（客户端） */
@@ -1392,6 +1433,7 @@ public final class EndReverie {
         event.registerEntityRenderer(TULOMERO_INK.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 2.2F, true));
         event.registerEntityRenderer(FRENZIED_ENDERMAN.get(), FrenziedEnderManRenderer::new);
+        event.registerEntityRenderer(END_PORTAL_GUARDIAN.get(), EndPortalGuardianRenderer::new);
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 
