@@ -1038,6 +1038,22 @@ public final class EndReverie {
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("tulomero_ink")))
         );
 
+    // ==================== 狂暴末影人（原版骨架 + 红眼 + 常驻张嘴）====================
+    public static final RegistryObject<EntityType<FrenziedEnderManEntity>> FRENZIED_ENDERMAN =
+        ENTITY_TYPES.register("frenzied_enderman",
+            () -> EntityType.Builder.<FrenziedEnderManEntity>of(FrenziedEnderManEntity::new, MobCategory.MONSTER)
+                .sized(0.6F, 2.9F)
+                .eyeHeight(2.55F)
+                .clientTrackingRange(8)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("frenzied_enderman")))
+        );
+    public static final RegistryObject<Item> FRENZIED_ENDERMAN_SPAWN_EGG = ITEMS.register("frenzied_enderman_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("frenzied_enderman_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(FRENZIED_ENDERMAN.get(), new CompoundTag())))
+    );
+
     /** 石化石像鬼方块：仅保留注册以兼容早期存档残留方块，新生成的石像鬼白天不再放置（脚底直接贴地） */
     public static final RegistryObject<Block> PETRIFIED_GARGOYLE = BLOCKS.register("petrified_gargoyle",
         () -> new PetrifiedGargoyleBlock(BlockBehaviour.Properties.of()
@@ -1087,6 +1103,7 @@ public final class EndReverie {
                 output.accept(GARGOYLE_SPAWN_EGG.get());
                 output.accept(WEREWOLF_SPAWN_EGG.get());
                 output.accept(TULOMERO_SPAWN_EGG.get());
+                output.accept(FRENZIED_ENDERMAN_SPAWN_EGG.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -1166,6 +1183,7 @@ public final class EndReverie {
                 output.accept(WHITE_STONE_ORE_ITEM.get());
                 output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
                 output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
+                output.accept(FRENZIED_ENDERMAN_SPAWN_EGG.get());
             }).build());
 
     public EndReverie(FMLJavaModLoadingContext context) {
@@ -1314,6 +1332,8 @@ public final class EndReverie {
         event.put(GARGOYLE.get(), GargoyleEntity.createAttributes().build());
         event.put(WEREWOLF.get(), WerewolfEntity.createAttributes().build());
         event.put(TULOMERO.get(), TulomeroEntity.createAttributes().build());
+        // 狂暴末影人：本阶段沿用原版末影人属性，后续再加伤害/移速/护甲
+        event.put(FRENZIED_ENDERMAN.get(), net.minecraft.world.entity.monster.EnderMan.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -1371,6 +1391,7 @@ public final class EndReverie {
         event.registerEntityRenderer(TULOMERO.get(), TulomeroRenderer::new);
         event.registerEntityRenderer(TULOMERO_INK.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 2.2F, true));
+        event.registerEntityRenderer(FRENZIED_ENDERMAN.get(), FrenziedEnderManRenderer::new);
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 

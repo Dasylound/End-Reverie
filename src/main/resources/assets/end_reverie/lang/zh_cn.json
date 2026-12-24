@@ -142,6 +142,8 @@
   "death.attack.frail_grasp.item": "%1$s 被 %2$s 用 %3$s 炸碎了",
   "entity.end_reverie.tulomero": "海怪图洛美罗",
   "item.end_reverie.tulomero_spawn_egg": "海怪图洛美罗刷怪蛋",
+  "entity.end_reverie.frenzied_enderman": "狂暴末影人",
+  "item.end_reverie.frenzied_enderman_spawn_egg": "狂暴末影人刷怪蛋",
   "gui.end_reverie.reverie_terminal.unpowered": "需红石块供能",
   "gui.end_reverie.reverie_terminal.powered": "已供能",
   "tooltip.end_reverie.reverie_terminal_power": "放入红石块为终端供能，才能合成物品",

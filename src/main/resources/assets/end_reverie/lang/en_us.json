@@ -142,6 +142,8 @@
   "death.attack.frail_grasp.item": "%1$s was shattered by %2$s using %3$s",
   "entity.end_reverie.tulomero": "Tulomero the Sea Monster",
   "item.end_reverie.tulomero_spawn_egg": "Tulomero Spawn Egg",
+  "entity.end_reverie.frenzied_enderman": "Frenzied Enderman",
+  "item.end_reverie.frenzied_enderman_spawn_egg": "Frenzied Enderman Spawn Egg",
   "gui.end_reverie.reverie_terminal.unpowered": "Needs Redstone",
   "gui.end_reverie.reverie_terminal.powered": "Powered",
   "tooltip.end_reverie.reverie_terminal_power": "Insert a Redstone Block to power the terminal before crafting",
