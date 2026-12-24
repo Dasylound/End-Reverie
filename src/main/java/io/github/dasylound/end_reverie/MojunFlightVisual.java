@@ -60,7 +60,15 @@ public final class MojunFlightVisual {
 
     /** 第三人称手持层是否应隐藏当前正在渲染的墨均。 */
     public static boolean shouldHideHeldForRendered() {
-        return renderedEntity != null && isVisualizing(renderedEntity);
+        if (renderedEntity != null) return isVisualizing(renderedEntity);
+        // 单人兜底：Pre 未匹配到玩家时，只要世界里有任意玩家正在御剑，也摘掉手中剑
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level.players().size() == 1) {
+            for (Player player : mc.level.players()) {
+                if (isVisualizing(player)) return true;
+            }
+        }
+        return false;
     }
 
     public static void onFlightState(MojunNetwork.FlightState msg) {
@@ -152,7 +160,7 @@ public final class MojunFlightVisual {
         float bob = (float) Math.sin(age * 0.14F) * 0.012F;
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
-        ps.translate(0.18F, -0.70F + bob * appear, -0.55F);
+        ps.translate(0.18F, -1.15F + bob * appear, -0.55F);
         ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(-20.0F)));
         ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F)));
         ps.mulPose(new Quaternionf().rotateX((float) Math.sin(age * 0.10F) * 0.05F));

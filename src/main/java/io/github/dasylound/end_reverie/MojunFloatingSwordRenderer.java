@@ -193,8 +193,9 @@ public final class MojunFloatingSwordRenderer {
         var state = event.getState();
         Vec3 foot = player.position();
         double x = Mth.lerp(0.36F, 0.0F, ease);
-        double y = Mth.lerp(1.12F, -0.28F, ease)
-            + 0.18F * (float) Math.sin(ease * Math.PI) + bob;
+        // 按实机反馈整体下压：飞行终点在脚底下方 1.65 格，起落弧线也同步压低，不再扫过胸口
+        double y = Mth.lerp(0.35F, -1.65F, ease)
+            + 0.08F * (float) Math.sin(ease * Math.PI) + bob;
         double z = Mth.lerp(-0.22F, 0.0F, ease);
         ps.translate(foot.x - state.x + x, foot.y - state.y + y, foot.z - state.z + z);
         ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(90.0F - renderedYRot) * ease));
