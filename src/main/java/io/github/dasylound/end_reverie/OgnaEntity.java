@@ -11,37 +11,37 @@ import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.control.MoveControl;
-import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.entity.ai.goal.target.TargetGoal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 海龙欧格娜·古希法路莎：远海巨兽，4 倍体积模型 {@link OgnaModel}。
+ * 海龙欧格娜·古希法路莎：远海巨兽，4 倍体积模型 {@link OgnaModel}（约 55 格长、40 格高、原点在头颈下方附近）。
  *
  * 数值：500 血 / 32 攻 / 0.6 移速 / 0.3 攻速 / 30 追踪 / 10 护甲 / 1.0 击退抗性。
- * 将所有非海洋生物（不在 {@link EntityTypeTags#AQUATIC} 内）视作敌对目标，同等仇恨就近攻击。
+ * 将所有非海洋生物（不在 {@link EntityTypeTags#AQUATIC} 内，另与图洛美罗互为敌对）视作敌对目标，
+ * 同等仇恨就近攻击；仇恨距离以龙身包围盒为基准（模型极大，用脚底原点会漏掉贴身猎物）。
  * 自然生成在远海，任意两只水平间隔不小于 {@link OgnaRegistry#MIN_SPACING} 格。
+ *
+ * 移动、索敌、攻击全部在本类 tick 内直接驱动（不走 GoalSelector / MoveControl），
+ * 每次 tick 直接写入速度矢量：巡航深度取「自身所在列海床之上 0.6 格」与「海面下 20 格」的较高者，
+ * 龙身下段真正沉入水中而不是浮在水面上；撞击海床时自动上浮越障。
  *
  * 四种攻击随机释放：
  * 1. 俯首张嘴撕咬（头颈组整体俯首 + 下颚开合，前方范围伤害并击碎方块）；
@@ -62,12 +62,30 @@ public class OgnaEntity extends PathfinderMob {
     private static final int WAVE_DURATION = 60;
     private static final int ATTACK_INTERVAL = 67; // 攻速 0.3 ≈ 3.3 秒一次
 
-    private int attackCooldown = 60;
+    /** 普通猎物由龙身向外 30 格内锁定；海怪图洛美罗对等 94 格 */
+    private static final double PREY_RANGE = 30.0D;
+    private static final double TULOMERO_RANGE = 94.0D;
+    /** 模型包围盒（相对实体原点）：水平 ±20、上方 -2 ~ +40 格 */
+    private static final double BODY_HALF_WIDTH = 20.0D;
+    private static final double BODY_TOP = 40.0D;
+    /** 校正朝向后模型头部（嘴）在原点前方 12.5 格、上方 33 格 */
+    private static final double HEAD_FORWARD = 12.5D;
+    private static final double HEAD_HEIGHT = 33.0D;
+    /** 巡航时原点压到海面下方 20 格（受海床限制），让龙身下段真正入水 */
+    private static final double CRUISE_DROP = 20.0D;
+
+    private int attackCooldown = 50;
     private int stateTicks = 0;
     private int lastAttack = 0;
     private boolean attackHitDone = false;
     private int cannonFired = 0;
     private int waveStarted = 0;
+
+    // 巡游
+    private int wanderTicks = 0;
+    private double wanderX = 0.0D, wanderZ = 0.0D;
+    // 撞滩时临时上浮量
+    private double lift = 0.0D;
 
     // 巨浪状态（仅服务端）
     private final List<BlockPos> wavePlaced = new ArrayList<>();
@@ -79,7 +97,6 @@ public class OgnaEntity extends PathfinderMob {
 
     public OgnaEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
-        this.moveControl = new OgnaMoveControl(this);
         this.setPersistenceRequired();
     }
 
@@ -101,11 +118,9 @@ public class OgnaEntity extends PathfinderMob {
         builder.define(DATA_STATE_TICKS, 0);
     }
 
+    /** 移动 / 索敌 / 攻击全部由 tick() 直接驱动，不注册 Goal，避免 GoalSelector 评估节奏与标志位冲突 */
     @Override
     protected void registerGoals() {
-        this.goalSelector.addGoal(0, new OgnaAttackGoal());
-        this.goalSelector.addGoal(1, new OgnaSwimGoal());
-        this.targetSelector.addGoal(0, new OgnaTargetGoal());
     }
 
     @Override
@@ -181,70 +196,205 @@ public class OgnaEntity extends PathfinderMob {
     }
 
     public float getAnimTick(float partialTick) {
+        int state = getAttackState();
+        if (state == 0) {
+            // 待机：用实体总 tick 驱动缓慢起伏，避免固定小常数导致静止僵直
+            return this.tickCount + partialTick;
+        }
         int ticks = this.entityData.get(DATA_STATE_TICKS);
-        int duration = switch (getAttackState()) {
-            case 1 -> BITE_DURATION;
-            case 2 -> TAIL_DURATION;
-            case 3 -> CANNON_DURATION;
-            case 4 -> WAVE_DURATION;
-            default -> 1;
-        };
-        return Mth.clamp(duration - ticks + partialTick, 0.0F, duration);
+        return Mth.clamp(getDuration(state) - ticks + partialTick, 0.0F, (float) getDuration(state));
     }
 
-    /** 与海怪图洛美罗互为敌对的追踪距离（与图洛美罗的 94 格对等） */
-    private static final double TULOMERO_RANGE = 94.0D;
-    /** 4 倍模型头部中心距实体原点约 35 格；检索/攻击统一以龙身为起点，而非脚底原点 */
-    private static final double BODY_REACH = 34.0D;
+    // ==================== 索敌 ====================
 
-    /** 目标到龙身（而非脚底实体原点）的近似距离，消除巨型模型导致的贴身超距 */
-    private double distanceToBody(LivingEntity living) {
-        return Math.max(0.0D, living.distanceTo(this) - BODY_REACH);
+    /** 猎物类型规则：非海洋生物全部敌对，另与图洛美罗互为敌对；创造/旁观玩家不敌对 */
+    public boolean isPreyType(LivingEntity living) {
+        if (living == null || living == this || !living.isAlive()) return false;
+        if (living instanceof Player player && (player.isCreative() || player.isSpectator())) return false;
+        if (living.getType() == EndReverie.OGNA.get()) return false;
+        if (living.getType() == EndReverie.TULOMERO.get()) return true;
+        return !living.getType().is(EntityTypeTags.AQUATIC);
     }
 
-    /** 实际头部/口部位置：模型头部在原点上方 33 格、朝向前方 10 格 */
+    private double rangeOf(LivingEntity living) {
+        return living.getType() == EndReverie.TULOMERO.get() ? TULOMERO_RANGE : PREY_RANGE;
+    }
+
+    /** 目标到龙身模型包围盒的最近距离（而非脚底原点），消除巨型模型导致的漏检 */
+    public double distanceToBody(LivingEntity living) {
+        double minX = this.getX() - BODY_HALF_WIDTH, maxX = this.getX() + BODY_HALF_WIDTH;
+        double minZ = this.getZ() - BODY_HALF_WIDTH, maxZ = this.getZ() + BODY_HALF_WIDTH;
+        double minY = this.getY() - 2.0D, maxY = this.getY() + BODY_TOP;
+        double dx = Math.max(0.0D, Math.max(minX - living.getX(), living.getX() - maxX));
+        double dz = Math.max(0.0D, Math.max(minZ - living.getZ(), living.getZ() - maxZ));
+        double ty = living.getY() + living.getBbHeight() * 0.5D;
+        double dy = Math.max(0.0D, Math.max(minY - ty, ty - maxY));
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** 目标类型符合且处于仇恨范围内 */
+    public boolean canPreyOn(LivingEntity living) {
+        return this.isPreyType(living) && this.distanceToBody(living) <= this.rangeOf(living);
+    }
+
+    /** 扫描龙身周围所有可猎物；有 current 时只在明显更近（至少近 4 格）时返回新目标 */
+    private LivingEntity findNearestPrey(LivingEntity current) {
+        double scan = TULOMERO_RANGE + BODY_HALF_WIDTH + 4.0D;
+        AABB box = new AABB(getX(), getY(), getZ(), getX(), getY(), getZ())
+            .inflate(scan, scan + BODY_TOP, scan);
+        LivingEntity best = null;
+        double bestDist = current == null ? Double.MAX_VALUE : this.distanceToBody(current) - 4.0D;
+        for (LivingEntity living : this.level().getEntitiesOfClass(LivingEntity.class, box)) {
+            if (living == current || !this.isPreyType(living)) continue;
+            double d = this.distanceToBody(living);
+            if (d > this.rangeOf(living) || d >= bestDist) continue;
+            best = living;
+            bestDist = d;
+        }
+        return best;
+    }
+
+    /** 水平朝向（仅 yaw） */
+    private Vec3 forward() {
+        float yaw = this.getYRot() * Mth.DEG_TO_RAD;
+        return new Vec3(-Mth.sin(yaw), 0.0D, Mth.cos(yaw));
+    }
+
+    /** 模型头部（嘴部）世界坐标：校正朝向后位于原点正前方 12.5 格、上方 33 格 */
     private Vec3 headPos() {
-        Vec3 look = this.getLookAngle();
-        double len = Math.sqrt(look.x * look.x + look.z * look.z);
-        double fx = len > 1.0E-4D ? look.x / len : 1.0D;
-        double fz = len > 1.0E-4D ? look.z / len : 0.0D;
-        return this.position().add(fx * 10.0D, 33.0D, fz * 10.0D);
+        Vec3 fwd = this.forward();
+        return this.position().add(fwd.x * HEAD_FORWARD, HEAD_HEIGHT, fwd.z * HEAD_FORWARD);
     }
 
-    /** 目标碰撞箱中心，用于俯首撕咬/尾拍的命中判定（避免判定点停在 33 格高的原点上方） */
+    /** 目标碰撞箱中心，用于范围伤害的判定中心 */
     private static Vec3 centerOf(LivingEntity living) {
         return new Vec3(living.getX(), living.getY() + living.getBbHeight() * 0.5D, living.getZ());
     }
 
-    /** 所有非海洋生物均为敌对，另与海怪图洛美罗互为敌对；同等仇恨，按距离就近选择 */
-    public boolean canPreyOn(LivingEntity living) {
-        if (living == null || living == this || !living.isAlive()) return false;
-        if (living instanceof Player player && (player.isCreative() || player.isSpectator())) return false;
-        if (living.getType() == EndReverie.OGNA.get()) return false;
-        // 海怪图洛美罗虽为海洋生物，仍与海龙互为敌对；对等使用 94 格追踪范围
-        if (living.getType() == EndReverie.TULOMERO.get()) {
-            return distanceToBody(living) <= TULOMERO_RANGE;
-        }
-        if (living.getType().is(EntityTypeTags.AQUATIC)) return false;
-        return distanceToBody(living) <= 30.0D;
+    private static float turnTowards(float current, float target, float maxStep) {
+        float diff = Mth.wrapDegrees(target - current);
+        if (diff > maxStep) diff = maxStep;
+        if (diff < -maxStep) diff = -maxStep;
+        return current + diff;
     }
+
+    /**
+     * 真正的海床顶面高度：从海平面下 3 格起向下找首个有碰撞的方块。
+     * 忽略水面浮空平台（木板）与海草/海带，避免被平台抬高到水面漂浮。
+     */
+    private double seaFloorY(double x, double z) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int bx = Mth.floor(x), bz = Mth.floor(z);
+        int sea = this.level().getSeaLevel();
+        int minY = this.level().getMinY();
+        for (int y = sea - 3, guard = 0; y >= minY && guard < 80; y--, guard++) {
+            if (this.level().getBlockState(cursor.set(bx, y, bz)).blocksMotion()) {
+                return y + 1.0D;
+            }
+        }
+        return sea - 12.0D;
+    }
+
+    // ==================== 主循环：索敌 → 攻击 → 游动 ====================
 
     @Override
     public void tick() {
         super.tick();
         if (this.level().isClientSide()) return;
 
-        int state = getAttackState();
+        int state = this.getAttackState();
         if (state != 0) {
             this.stateTicks++;
             this.entityData.set(DATA_STATE_TICKS, Math.max(0, getDuration(state) - this.stateTicks));
-            tickAttack(state);
+            this.tickAttack(state);
             if (this.stateTicks >= getDuration(state)) {
-                finishAttack(state);
+                this.finishAttack(state);
+                state = 0;
             }
-        } else if (--this.attackCooldown <= 0) {
-            this.attackCooldown = ATTACK_INTERVAL;
+        } else if (this.attackCooldown > 0) {
+            this.attackCooldown--;
         }
+
+        // 目标校验（带 6 格回滞，游动时不抖动）+ 每 10 tick 就近重选
+        LivingEntity target = this.getTarget();
+        if (target != null && (!this.isPreyType(target)
+            || this.distanceToBody(target) > this.rangeOf(target) + 6.0D)) {
+            this.setTarget(null);
+            target = null;
+        }
+        if (target == null || this.tickCount % 10 == 0) {
+            LivingEntity nearer = this.findNearestPrey(target);
+            if (nearer != null) {
+                this.setTarget(nearer);
+                target = nearer;
+            }
+        }
+
+        // 起手攻击：贴身心算四式，远距离只出远程（水炮/巨浪）
+        if (state == 0 && target != null && this.attackCooldown <= 0) {
+            double d = this.distanceToBody(target);
+            int[] pool = d <= 15.0D ? new int[]{1, 2, 3, 4} : new int[]{3, 4};
+            int choice = pool[this.random.nextInt(pool.length)];
+            if (choice == this.lastAttack && this.random.nextInt(3) == 0) {
+                choice = pool[this.random.nextInt(pool.length)];
+            }
+            this.startAttack(choice);
+            state = choice;
+        }
+
+        this.steerAndSwim(target, state);
+    }
+
+    /** 转向 + 游动：直接写入速度矢量（追击 / 攻击时缓速贴近 / 无目标时远海巡游） */
+    private void steerAndSwim(LivingEntity target, int state) {
+        double px = this.getX(), py = this.getY(), pz = this.getZ();
+        double wantX, wantZ, speed;
+        if (target != null) {
+            wantX = target.getX();
+            wantZ = target.getZ();
+            speed = state == 0 ? 0.34D : 0.10D;
+        } else {
+            boolean arrived = Math.abs(this.wanderX - px) < 6.0D && Math.abs(this.wanderZ - pz) < 6.0D;
+            if (this.wanderTicks-- <= 0 || arrived) {
+                this.wanderTicks = 160 + this.random.nextInt(160);
+                double ang = this.random.nextDouble() * Math.PI * 2.0D;
+                double len = 24.0D + this.random.nextDouble() * 40.0D;
+                this.wanderX = px + Math.cos(ang) * len;
+                this.wanderZ = pz + Math.sin(ang) * len;
+            }
+            wantX = this.wanderX;
+            wantZ = this.wanderZ;
+            speed = 0.16D;
+        }
+
+        double dx = wantX - px, dz = wantZ - pz;
+        double hd = Math.sqrt(dx * dx + dz * dz);
+        double vx = 0.0D, vz = 0.0D;
+        if (hd > 1.0E-3D) {
+            boolean close = target != null && hd < 3.0D;
+            if (!close) {
+                double v = Math.min(speed, hd * 0.08D);
+                vx = dx / hd * v;
+                vz = dz / hd * v;
+            }
+            if (target != null || hd > 1.5D) {
+                float wantYaw = (float) (Mth.atan2(dz, dx) * 180.0D / Math.PI) - 90.0F;
+                this.setYRot(turnTowards(this.getYRot(), wantYaw, 7.0F));
+                this.setYBodyRot(this.getYRot());
+                this.setYHeadRot(this.getYRot());
+            }
+        }
+
+        // 巡航深度：自身所在列海床之上 0.6 格，且不高于海面下 20 格（浅海以海床为准）
+        double depth = Math.max(this.seaFloorY(px, pz) + 0.6D, this.level().getSeaLevel() - CRUISE_DROP);
+        // 撞上海床 / 浅滩时临时上浮越障
+        if (this.horizontalCollision && hd > 4.0D) {
+            this.lift = Math.min(this.lift + 0.35D, 16.0D);
+        } else if (this.lift > 0.0D) {
+            this.lift = Math.max(0.0D, this.lift - 0.15D);
+        }
+        double vy = Mth.clamp((depth + this.lift - py) * 0.12D, -0.35D, 0.35D);
+        this.setDeltaMovement(vx, vy, vz);
     }
 
     private static int getDuration(int state) {
@@ -279,13 +429,13 @@ public class OgnaEntity extends PathfinderMob {
 
     private void tickAttack(int state) {
         ServerLevel serverLevel = (ServerLevel) this.level();
-        LivingEntity target = getTarget();
+        LivingEntity target = this.getTarget();
         switch (state) {
             case 1 -> { // 俯首张嘴撕咬
                 if (!this.attackHitDone && this.stateTicks == 15) {
                     this.attackHitDone = true;
                     Vec3 mouth = headPos();
-                    Vec3 hit = target != null ? centerOf(target) : mouth;
+                    Vec3 hit = target != null ? centerOf(target) : mouth.add(this.forward().scale(6.0D));
                     AoEDamage(serverLevel, hit, 12.0D, 32.0D, 0.7D);
                     breakBlocksAround(serverLevel, hit, 4.0D, 10);
                     serverLevel.sendParticles(ParticleTypes.SPLASH, mouth.x, mouth.y, mouth.z, 32,
@@ -295,11 +445,8 @@ public class OgnaEntity extends PathfinderMob {
             case 2 -> { // 转身抬尾拍下
                 if (!this.attackHitDone && this.stateTicks == 23) {
                     this.attackHitDone = true;
-                    Vec3 look = this.getLookAngle();
-                    double len = Math.sqrt(look.x * look.x + look.z * look.z);
-                    double fx = len > 1.0E-4D ? look.x / len : 1.0D;
-                    double fz = len > 1.0E-4D ? look.z / len : 0.0D;
-                    Vec3 tail = this.position().add(-fx * 30.0D, 10.0D, -fz * 30.0D);
+                    Vec3 fwd = this.forward();
+                    Vec3 tail = this.position().add(-fwd.x * 28.0D, 14.0D, -fwd.z * 28.0D);
                     Vec3 hit = target != null ? centerOf(target) : tail;
                     AoEDamage(serverLevel, hit, 15.0D, 32.0D, 1.5D);
                     breakBlocksAround(serverLevel, hit, 5.0D, 12);
@@ -317,11 +464,12 @@ public class OgnaEntity extends PathfinderMob {
                         1.5D, 1.5D, 1.5D, 0.02D);
                 } else if (this.cannonFired == 0) {
                     this.cannonFired = 1;
-                    Vec3 dir = target != null
-                        ? new Vec3(target.getX() - mouth.x, (target.getY() + 1.0D) - mouth.y,
-                            target.getZ() - mouth.z).normalize()
-                        : this.getLookAngle().normalize();
-                    OgnaWaterCannon cannon = new OgnaWaterCannon(serverLevel, this, dir);
+                    Vec3 aim = target != null ? centerOf(target) : mouth.add(this.forward().scale(24.0D));
+                    // 抛射物重力 0.03/tick²、初速 1.35：按飞行时间补偿下坠
+                    double flight = Math.sqrt(mouth.distanceToSqr(aim)) / 1.35D;
+                    Vec3 dir = aim.add(0.0D, 0.5D * 0.03D * flight * flight, 0.0D).subtract(mouth);
+                    if (dir.lengthSqr() < 1.0E-4D) dir = this.forward();
+                    OgnaWaterCannon cannon = new OgnaWaterCannon(serverLevel, this, dir.normalize());
                     cannon.setPos(mouth);
                     serverLevel.addFreshEntity(cannon);
                     serverLevel.sendParticles(ParticleTypes.SPLASH, mouth.x, mouth.y, mouth.z, 30,
@@ -333,7 +481,8 @@ public class OgnaEntity extends PathfinderMob {
                     this.waveStarted = 1;
                     Vec3 dir = target != null
                         ? new Vec3(target.getX() - this.getX(), 0.0D, target.getZ() - this.getZ())
-                        : this.getLookAngle().multiply(1.0D, 0.0D, 1.0D);
+                        : this.forward();
+                    if (dir.lengthSqr() < 0.01D) dir = this.forward();
                     if (dir.lengthSqr() < 0.01D) dir = new Vec3(1.0D, 0.0D, 0.0D);
                     this.waveDirection = dir.normalize();
                     this.waveLength = 30 + this.random.nextInt(11); // 30~40 格
@@ -402,13 +551,14 @@ public class OgnaEntity extends PathfinderMob {
         this.waveOriginal.clear();
     }
 
+    /** 范围伤害：只按猎物类型过滤，命中范围由 AoE 半径决定 */
     private void AoEDamage(ServerLevel level, Vec3 center, double radius,
                            double damage, double knockback) {
         var source = level.damageSources().mobAttack(this);
         AABB box = new AABB(center.x - radius, center.y - radius, center.z - radius,
             center.x + radius, center.y + radius, center.z + radius);
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, box)) {
-            if (!canPreyOn(living)) continue;
+            if (!this.isPreyType(living)) continue;
             // 巨型目标按碰撞箱边缘判定命中，避免中心点过远导致打不到
             if (living.getBoundingBox().distanceToSqr(center) > radius * radius + 1.0D) continue;
             living.hurt(source, (float) damage);
@@ -431,173 +581,6 @@ public class OgnaEntity extends PathfinderMob {
                     broken++;
                 }
             }
-        }
-    }
-
-    // ==================== AI ====================
-
-    private class OgnaAttackGoal extends Goal {
-        OgnaAttackGoal() {
-            this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
-        }
-
-        @Override
-        public boolean canUse() {
-            return getTarget() != null && getTarget().isAlive()
-                && getAttackState() == 0 && attackCooldown <= 0;
-        }
-
-        @Override
-        public boolean canContinueToUse() {
-            return getAttackState() != 0;
-        }
-
-        @Override
-        public void start() {
-            LivingEntity target = getTarget();
-            double dist = distanceToBody(target);
-            int[] pool = dist < 16.0D ? new int[]{1, 2, 3, 4} : new int[]{3, 4, 1, 2};
-            int choice = pool[random.nextInt(pool.length)];
-            if (choice == lastAttack && random.nextInt(3) == 0) {
-                choice = pool[random.nextInt(pool.length)];
-            }
-            startAttack(choice);
-        }
-
-        @Override
-        public void tick() {
-            LivingEntity target = getTarget();
-            if (target != null && target.isAlive()) {
-                getLookControl().setLookAt(target, 10.0F, 10.0F);
-            }
-        }
-    }
-
-    /** 追击猎物或远海巡游 */
-    private class OgnaSwimGoal extends Goal {
-        private int wanderTicks = 0;
-        private double wanderX, wanderY, wanderZ;
-
-        OgnaSwimGoal() {
-            this.setFlags(EnumSet.of(Goal.Flag.MOVE));
-        }
-
-        @Override
-        public boolean canUse() {
-            return getAttackState() == 0;
-        }
-
-        @Override
-        public void tick() {
-            LivingEntity target = getTarget();
-            if (target != null && target.isAlive()) {
-                // 4 倍模型脚底原点在水下 12 格时龙身才入水（模型整体在原点上方 4~40 格），
-                // 目标在水下时不高于目标且不穿海底
-                double desiredY = target.getY() > level().getSeaLevel() - 2.0D
-                    ? swimDepth(target.getX(), target.getZ())
-                    : Math.max(target.getY(), swimDepth(target.getX(), target.getZ()));
-                moveControl.setWantedPosition(target.getX(), desiredY, target.getZ(), 1.0D);
-                return;
-            }
-            if (wanderTicks-- <= 0) {
-                wanderTicks = 120 + random.nextInt(140);
-                wanderX = getX() + (random.nextDouble() - 0.5D) * 64.0D;
-                wanderZ = getZ() + (random.nextDouble() - 0.5D) * 64.0D;
-                wanderY = swimDepth(wanderX, wanderZ) + (random.nextDouble() - 0.5D) * 4.0D;
-            }
-            moveControl.setWantedPosition(wanderX, wanderY, wanderZ, 0.7D);
-        }
-    }
-
-    /** 潜游深度：脚底压到水下 12 格让 4 倍龙身入水，浅海则以海底上方 2 格为底，避免穿地或漂浮水面 */
-    private double swimDepth(double x, double z) {
-        int sea = this.level().getSeaLevel();
-        int floor = this.level().getHeight(Heightmap.Types.OCEAN_FLOOR,
-            Mth.floor(x), Mth.floor(z));
-        return Math.max(floor + 2.0D, sea - 12.0D);
-    }
-
-    /** 所有非海洋生物与海怪图洛美罗同等仇恨，就近选择；普通目标 30 格、图洛美罗 94 格 */
-    private class OgnaTargetGoal extends TargetGoal {
-        private LivingEntity found;
-        private int retargetTicks = 0;
-
-        OgnaTargetGoal() {
-            super(OgnaEntity.this, false, true);
-            this.setFlags(EnumSet.of(Goal.Flag.TARGET));
-        }
-
-        @Override
-        public boolean canUse() {
-            if (getTarget() != null && getTarget().isAlive()) return false;
-            if (level().getDifficulty() == Difficulty.PEACEFUL) return false;
-            this.found = findNearest(null);
-            return this.found != null;
-        }
-
-        @Override
-        public boolean canContinueToUse() {
-            LivingEntity target = getTarget();
-            if (target == null || !target.isAlive()) return false;
-            // 父类默认按 FOLLOW_RANGE(30) 从脚底原点清目标，巨型模型会一锁定就被清掉
-            if (!canPreyOn(target)) return false;
-            // 就近原则：锁定后每 20 tick 重评估一次，明显更近（近 4 格以上）就切换目标
-            if (++this.retargetTicks >= 20) {
-                this.retargetTicks = 0;
-                LivingEntity nearer = findNearest(target);
-                if (nearer != null) {
-                    setTarget(nearer);
-                }
-            }
-            return true;
-        }
-
-        @Override
-        public void start() {
-            this.retargetTicks = 0;
-            setTarget(this.found);
-        }
-
-        /** 扫描 128 格内可猎物，返回比 current 明显更近（至少近 4 格）的最近者；current 为 null 时找最近 */
-        private LivingEntity findNearest(LivingEntity current) {
-            int scan = (int) (TULOMERO_RANGE + BODY_REACH);
-            AABB box = new AABB(getX(), getY(), getZ(), getX(), getY(), getZ()).inflate(scan);
-            LivingEntity best = null;
-            double bestDist = current == null ? Double.MAX_VALUE : distanceToBody(current) - 4.0D;
-            for (LivingEntity living : level().getEntitiesOfClass(LivingEntity.class, box)) {
-                if (living == current || !canPreyOn(living)) continue;
-                double d = distanceToBody(living);
-                if (d >= bestDist) continue;
-                best = living;
-                bestDist = d;
-            }
-            return best;
-        }
-    }
-
-    /** 不依赖地面可走判定的水中移动控制 */
-    private static class OgnaMoveControl extends MoveControl {
-        OgnaMoveControl(PathfinderMob mob) {
-            super(mob);
-        }
-
-        @Override
-        public void tick() {
-            if (this.operation != Operation.MOVE_TO) return;
-            double dx = this.wantedX - this.mob.getX();
-            double dy = this.wantedY - this.mob.getY();
-            double dz = this.wantedZ - this.mob.getZ();
-            double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (dist < 0.5D) {
-                this.operation = Operation.WAIT;
-                return;
-            }
-            float speed = (float) (this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED) * this.speedModifier);
-            double accel = speed * 0.25D;
-            this.mob.setDeltaMovement(this.mob.getDeltaMovement().add(
-                dx / dist * accel, dy / dist * accel, dz / dist * accel));
-            this.mob.setYRot(Mth.lerp(0.06F, this.mob.getYRot(),
-                (float) (Mth.atan2(dz, dx) * 180.0D / Math.PI) - 90.0F));
         }
     }
 }

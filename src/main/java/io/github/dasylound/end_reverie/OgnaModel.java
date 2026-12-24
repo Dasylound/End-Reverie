@@ -17,7 +17,8 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 /**
  * 海龙欧格娜·古希法路莎：烘焙自桌面「model 欧格娜·古希法路莎.bbmodel」（65 cube、128×128 UV，
  * 使用内嵌最终贴图 texture4）。Blockbench (X右,Y上,Z前) 按 (x,y,z)->(-x,-y,z) 转换到
- * Minecraft 实体模型坐标系，bb_main 整体 withScale(4.0F) 实现 4 倍体积，并平移居中、贴脚底。
+ * Minecraft 实体模型坐标系，bb_main 整体 withScale(4.0F) 实现 4 倍体积，并绕 Y 轴旋转 +90°
+ * 让头部（局部 +X，约 33 格高、12 格前）对准实体正前方 -Z；平移补偿使模型底部贴脚底。
  *
  * 按用户指定的运动分组：
  * - head_neck：上颚、下颚鳞列（c_35/36/37 一体）、角、颈及该段鬃毛（38 cube），绕身体弧底枢轴俯首；
@@ -54,9 +55,11 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
     public static LayerDefinition createBodyLayer() {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition part = mesh.getRoot();
-        // 4 倍放大 + 居中 + 贴脚底（见类注释）；偏移补偿保持与旧版整体位置一致
+        // 4 倍放大 + 居中 + 贴脚底（见类注释）；偏移补偿保持与旧版整体位置一致。
+        // 模型在 Blockbench 里是沿 X 轴摆放（头在 -X），直接导入会侧身 90°；这里绕 Y 轴旋转 +90°，
+        // 让头（局部 +X）指向实体正前方（-Z），与 yaw / 移动方向一致。
         PartDefinition bbMain = part.addOrReplaceChild("bb_main", CubeListBuilder.create(),
-            PartPose.offset(-27.9375F, -22.1875F, 2.0625F).withScale(4.0F));
+            PartPose.offsetAndRotation(-27.9375F, -22.1875F, 2.0625F, 0.0F, 1.5708F, 0.0F).withScale(4.0F));
         PartDefinition headNeck = bbMain.addOrReplaceChild("head_neck", CubeListBuilder.create(),
             PartPose.offset(PIVOT_X, PIVOT_Y, PIVOT_Z));
         PartDefinition tailBody = bbMain.addOrReplaceChild("tail_body", CubeListBuilder.create(),

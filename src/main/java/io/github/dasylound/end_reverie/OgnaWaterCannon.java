@@ -88,6 +88,9 @@ public class OgnaWaterCannon extends ThrowableItemProjectile {
         for (LivingEntity living : serverLevel.getEntitiesOfClass(LivingEntity.class, area)) {
             if (living == this.getOwner() || !living.isAlive()) continue;
             if (living.getType() == EndReverie.OGNA.get()) continue;
+            // 创造 / 旁观玩家不受海龙敌意（与 OgnaEntity.isPreyType 一致）
+            if (living instanceof net.minecraft.world.entity.player.Player player
+                && (player.isCreative() || player.isSpectator())) continue;
             // 海怪图洛美罗与海龙互为敌对，水炮同样可命中
             if (living.getType() != EndReverie.TULOMERO.get()
                 && living.getType().is(EntityTypeTags.AQUATIC)) continue;
