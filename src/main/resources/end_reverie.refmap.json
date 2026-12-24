@@ -29,6 +29,9 @@
     },
     "SurfaceRuleMixin": {
       "method:surfaceRule": "surfaceRule"
+    },
+    "BrewingStandFuelMixin": {
+      "method:serverTick": "serverTick"
     }
   }
 }
