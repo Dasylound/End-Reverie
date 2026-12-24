@@ -257,7 +257,9 @@ public class TulomeroEntity extends PathfinderMob {
     }
 
     public boolean canPreyOn(LivingEntity living) {
-        return living != this && living.isAlive() && (isSeaPrey(living) || isSurfacePrey(living));
+        // 与海龙欧格娜·古希法路莎互为敌对，不受远离陆地条件限制
+        return living != this && living.isAlive()
+            && (living.getType() == EndReverie.OGNA.get() || isSeaPrey(living) || isSurfacePrey(living));
     }
 
     // ==================== 三种攻击 ====================
@@ -503,7 +505,7 @@ public class TulomeroEntity extends PathfinderMob {
         }
     }
 
-    /** 所有猎物（远离陆地的玩家/村民/吸血鬼/狼人 + 石像鬼与家畜）同等仇恨，就近选择；94 格追踪范围 */
+    /** 所有猎物（远离陆地的玩家/村民/吸血鬼/狼人 + 石像鬼与家畜 + 海龙欧格娜）同等仇恨，就近选择；94 格追踪范围 */
     private class TulomeroTargetGoal extends TargetGoal {
         private LivingEntity found;
 

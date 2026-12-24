@@ -190,10 +190,14 @@ public class OgnaEntity extends PathfinderMob {
         return Mth.clamp(duration - ticks + partialTick, 0.0F, duration);
     }
 
-    /** 所有非海洋生物均为敌对；同等仇恨，按距离就近选择 */
+    /** 所有非海洋生物均为敌对，另与海怪图洛美罗互为敌对；同等仇恨，按距离就近选择 */
     public boolean canPreyOn(LivingEntity living) {
         if (living == null || living == this || !living.isAlive()) return false;
         if (living.getType() == EndReverie.OGNA.get()) return false;
+        // 海怪图洛美罗虽为海洋生物，仍与海龙互为敌对
+        if (living.getType() == EndReverie.TULOMERO.get()) {
+            return living.distanceToSqr(this) <= 30.0D * 30.0D;
+        }
         if (living.getType().is(EntityTypeTags.AQUATIC)) return false;
         return living.distanceToSqr(this) <= 30.0D * 30.0D;
     }
@@ -469,7 +473,7 @@ public class OgnaEntity extends PathfinderMob {
         }
     }
 
-    /** 所有非海洋生物同等仇恨，就近选择；追踪范围 30 格 */
+    /** 所有非海洋生物与海怪图洛美罗同等仇恨，就近选择；追踪范围 30 格 */
     private class OgnaTargetGoal extends TargetGoal {
         private LivingEntity found;
 
