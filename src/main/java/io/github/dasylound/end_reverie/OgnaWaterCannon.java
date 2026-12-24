@@ -22,7 +22,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 海龙欧格娜·古希法路莎吐出的有毒水炮：参考放大 4 倍的雪球（ThrownItemRenderer 4.0F）。
+ * 海龙欧格娜·古希法路莎吐出的有毒水炮：放大 12 倍的雪球（ThrownItemRenderer 12.0F，体积为之前 4 倍版的 3 倍）。
  * 命中实体或方块时爆炸，对落点周围所有非海洋生物造成 32 点伤害与中毒，并冲毁附近方块。
  */
 public class OgnaWaterCannon extends ThrowableItemProjectile {

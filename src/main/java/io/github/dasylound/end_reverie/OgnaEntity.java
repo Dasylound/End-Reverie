@@ -2,6 +2,7 @@ package io.github.dasylound.end_reverie;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import com.mojang.serialization.Codec;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -11,6 +12,7 @@ import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,6 +24,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -46,8 +50,10 @@ import java.util.Map;
  * 四种攻击随机释放：
  * 1. 俯首张嘴撕咬（头颈组整体俯首 + 下颚开合，前方范围伤害并击碎方块）；
  * 2. 转身抬尾拍下（腹尾组高举猛拍，后方/周围范围伤害与强击退）；
- * 3. 蓄力吐出有毒水炮（放大版雪球 {@link OgnaWaterCannon}，命中实体或方块爆炸）；
- * 4. 昂首长嚎掀起巨浪（前方生成 30~40 格长的水方块带推进，破坏方块、伤害碰到的生物，攻击结束清除）。
+ * 3. 蓄力吐出有毒水炮（12 倍雪球 {@link OgnaWaterCannon}，命中实体或方块爆炸）；
+ * 4. 昂首长嚎掀起巨浪（前方生成 30~40 格长的水方块带推进，破坏方块、伤害碰到的生物，攻击结束/中止/死亡/读档均清除）。
+ *
+ * 攻击只在存在存活且在范围内的目标时起手；攻击过程中目标死亡、逃出范围或消失会立即中止（不空放、不留水）。
  */
 public class OgnaEntity extends PathfinderMob {
 
@@ -302,20 +308,7 @@ public class OgnaEntity extends PathfinderMob {
         super.tick();
         if (this.level().isClientSide()) return;
 
-        int state = this.getAttackState();
-        if (state != 0) {
-            this.stateTicks++;
-            this.entityData.set(DATA_STATE_TICKS, Math.max(0, getDuration(state) - this.stateTicks));
-            this.tickAttack(state);
-            if (this.stateTicks >= getDuration(state)) {
-                this.finishAttack(state);
-                state = 0;
-            }
-        } else if (this.attackCooldown > 0) {
-            this.attackCooldown--;
-        }
-
-        // 目标校验（带 6 格回滞，游动时不抖动）+ 每 10 tick 就近重选
+        // 1) 目标校验（带 6 格回滞）+ 每 10 tick 就近重选
         LivingEntity target = this.getTarget();
         if (target != null && (!this.isPreyType(target)
             || this.distanceToBody(target) > this.rangeOf(target) + 6.0D)) {
@@ -330,8 +323,33 @@ public class OgnaEntity extends PathfinderMob {
             }
         }
 
-        // 起手攻击：贴身心算四式，远距离只出远程（水炮/巨浪）
-        if (state == 0 && target != null && this.attackCooldown <= 0) {
+        // 2) 推进当前攻击；目标死亡 / 逃出范围 / 消失 / 自身濒死时立即中止，绝不对空放招
+        int state = this.getAttackState();
+        if (state != 0) {
+            if (target == null || this.isDeadOrDying()) {
+                this.abortAttack(state);
+                state = 0;
+            } else {
+                this.stateTicks++;
+                this.entityData.set(DATA_STATE_TICKS, Math.max(0, getDuration(state) - this.stateTicks));
+                this.tickAttack(state, target);
+                if (this.stateTicks >= getDuration(state)) {
+                    this.finishAttack(state);
+                    state = 0;
+                }
+            }
+        } else if (this.attackCooldown > 0) {
+            this.attackCooldown--;
+        }
+
+        // 3) 兜底：不在巨浪攻击中却残留水方块（中止 / 死亡 / 卸载 / 读档 / 状态异常）一律清除
+        if ((state != 4 || this.isDeadOrDying()) && !this.wavePlaced.isEmpty()) {
+            this.clearWave();
+        }
+
+        // 4) 起手：必须存在真实存活且在仇恨范围内的目标，没有敌人就不释放任何攻击
+        if (state == 0 && target != null && this.attackCooldown <= 0
+            && !this.isDeadOrDying() && this.canPreyOn(target)) {
             double d = this.distanceToBody(target);
             int[] pool = d <= 15.0D ? new int[]{1, 2, 3, 4} : new int[]{3, 4};
             int choice = pool[this.random.nextInt(pool.length)];
@@ -427,15 +445,26 @@ public class OgnaEntity extends PathfinderMob {
         this.attackCooldown = ATTACK_INTERVAL;
     }
 
-    private void tickAttack(int state) {
+    /** 目标丢失时中止当前攻击：不造成后续伤害/不发射水炮/立即清除已掀起的巨浪 */
+    private void abortAttack(int state) {
+        if (state == 4) {
+            clearWave();
+        }
+        this.entityData.set(DATA_ATTACK_STATE, 0);
+        this.entityData.set(DATA_STATE_TICKS, 0);
+        this.stateTicks = 0;
+        this.attackCooldown = 15;
+    }
+
+    private void tickAttack(int state, LivingEntity target) {
+        if (target == null) return;
         ServerLevel serverLevel = (ServerLevel) this.level();
-        LivingEntity target = this.getTarget();
         switch (state) {
             case 1 -> { // 俯首张嘴撕咬
                 if (!this.attackHitDone && this.stateTicks == 15) {
                     this.attackHitDone = true;
                     Vec3 mouth = headPos();
-                    Vec3 hit = target != null ? centerOf(target) : mouth.add(this.forward().scale(6.0D));
+                    Vec3 hit = centerOf(target);
                     AoEDamage(serverLevel, hit, 12.0D, 32.0D, 0.7D);
                     breakBlocksAround(serverLevel, hit, 4.0D, 10);
                     serverLevel.sendParticles(ParticleTypes.SPLASH, mouth.x, mouth.y, mouth.z, 32,
@@ -447,7 +476,7 @@ public class OgnaEntity extends PathfinderMob {
                     this.attackHitDone = true;
                     Vec3 fwd = this.forward();
                     Vec3 tail = this.position().add(-fwd.x * 28.0D, 14.0D, -fwd.z * 28.0D);
-                    Vec3 hit = target != null ? centerOf(target) : tail;
+                    Vec3 hit = centerOf(target);
                     AoEDamage(serverLevel, hit, 15.0D, 32.0D, 1.5D);
                     breakBlocksAround(serverLevel, hit, 5.0D, 12);
                     serverLevel.sendParticles(ParticleTypes.SPLASH, tail.x, tail.y, tail.z, 40,
@@ -464,7 +493,7 @@ public class OgnaEntity extends PathfinderMob {
                         1.5D, 1.5D, 1.5D, 0.02D);
                 } else if (this.cannonFired == 0) {
                     this.cannonFired = 1;
-                    Vec3 aim = target != null ? centerOf(target) : mouth.add(this.forward().scale(24.0D));
+                    Vec3 aim = centerOf(target);
                     // 抛射物重力 0.03/tick²、初速 1.35：按飞行时间补偿下坠
                     double flight = Math.sqrt(mouth.distanceToSqr(aim)) / 1.35D;
                     Vec3 dir = aim.add(0.0D, 0.5D * 0.03D * flight * flight, 0.0D).subtract(mouth);
@@ -479,9 +508,7 @@ public class OgnaEntity extends PathfinderMob {
             case 4 -> { // 昂首长嚎 → 在身前掀起巨浪
                 if (this.waveStarted == 0 && this.stateTicks == 24) {
                     this.waveStarted = 1;
-                    Vec3 dir = target != null
-                        ? new Vec3(target.getX() - this.getX(), 0.0D, target.getZ() - this.getZ())
-                        : this.forward();
+                    Vec3 dir = new Vec3(target.getX() - this.getX(), 0.0D, target.getZ() - this.getZ());
                     if (dir.lengthSqr() < 0.01D) dir = this.forward();
                     if (dir.lengthSqr() < 0.01D) dir = new Vec3(1.0D, 0.0D, 0.0D);
                     this.waveDirection = dir.normalize();
@@ -535,20 +562,73 @@ public class OgnaEntity extends PathfinderMob {
         }
     }
 
-    /** 攻击结束清除巨浪水方块：原本是水则恢复水，其余清空 */
+    /** 清除巨浪水方块：原本是水恢复为水，原本是空气（或被冲毁的方块位）恢复为空气，其余被他人改造的位置不动 */
     private void clearWave() {
-        if (this.level().isClientSide()) return;
-        ServerLevel level = (ServerLevel) this.level();
-        for (BlockPos p : this.wavePlaced) {
-            BlockState original = this.waveOriginal.getOrDefault(p, Blocks.AIR.defaultBlockState());
-            BlockState current = level.getBlockState(p);
-            if (current.is(Blocks.WATER) || current.is(Blocks.AIR)) {
-                level.setBlock(p, original.is(Blocks.WATER) ? Blocks.WATER.defaultBlockState()
-                    : Blocks.AIR.defaultBlockState(), 3);
+        if (this.level() instanceof ServerLevel level && !this.wavePlaced.isEmpty()) {
+            for (BlockPos p : this.wavePlaced) {
+                boolean wasWater = this.waveOriginal.getOrDefault(p, Blocks.AIR.defaultBlockState()).is(Blocks.WATER);
+                BlockState current = level.getBlockState(p);
+                if (current.is(Blocks.WATER) || current.isAir()) {
+                    level.setBlock(p, wasWater ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+                }
             }
         }
         this.wavePlaced.clear();
         this.waveOriginal.clear();
+    }
+
+    // ==================== 生命周期兜底：死亡 / 移除 / 存读档都清掉巨浪残留水 ====================
+
+    @Override
+    public void die(DamageSource damageSource) {
+        if (!this.level().isClientSide()) {
+            this.clearWave();
+            this.entityData.set(DATA_ATTACK_STATE, 0);
+            this.entityData.set(DATA_STATE_TICKS, 0);
+        }
+        super.die(damageSource);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!this.level().isClientSide()) {
+            this.clearWave();
+        }
+        super.remove(reason);
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        if (!this.wavePlaced.isEmpty()) {
+            ValueOutput.TypedOutputList<Long> pos = output.list("OgnaWavePos", Codec.LONG);
+            ValueOutput.TypedOutputList<Boolean> water = output.list("OgnaWaveWater", Codec.BOOL);
+            for (BlockPos p : this.wavePlaced) {
+                pos.add(p.asLong());
+                water.add(this.waveOriginal.getOrDefault(p, Blocks.AIR.defaultBlockState()).is(Blocks.WATER));
+            }
+        }
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        // 读档 / 区块重载时攻击状态不会保留，若存档里还残留巨浪水方块立即清理
+        List<Long> pos = new ArrayList<>();
+        input.listOrEmpty("OgnaWavePos", Codec.LONG).forEach(pos::add);
+        if (!pos.isEmpty() && this.level() instanceof ServerLevel serverLevel) {
+            List<Boolean> water = new ArrayList<>();
+            input.listOrEmpty("OgnaWaveWater", Codec.BOOL).forEach(water::add);
+            for (int i = 0; i < pos.size(); i++) {
+                BlockPos p = BlockPos.of(pos.get(i));
+                boolean wasWater = i < water.size() && Boolean.TRUE.equals(water.get(i));
+                BlockState current = serverLevel.getBlockState(p);
+                if (current.is(Blocks.WATER) || current.isAir()) {
+                    serverLevel.setBlock(p,
+                        wasWater ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
     }
 
     /** 范围伤害：只按猎物类型过滤，命中范围由 AoE 半径决定 */

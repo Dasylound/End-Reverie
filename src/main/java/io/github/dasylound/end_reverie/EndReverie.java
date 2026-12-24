@@ -886,7 +886,7 @@ public final class EndReverie {
             .component(DataComponents.ENTITY_DATA,
                 TypedEntityData.of(OGNA.get(), new CompoundTag())))
     );
-    /** 海龙吐出的有毒水炮（放大 4 倍雪球） */
+    /** 海龙吐出的有毒水炮（放大 12 倍雪球，即 4 倍基础上再 ×3） */
     public static final RegistryObject<EntityType<OgnaWaterCannon>> OGNA_WATER_CANNON =
         ENTITY_TYPES.register("ogna_water_cannon",
             () -> EntityType.Builder.<OgnaWaterCannon>of(OgnaWaterCannon::new, MobCategory.MISC)
@@ -1201,8 +1201,9 @@ public final class EndReverie {
         event.registerEntityRenderer(TULOMERO_INK.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 2.2F, true));
         event.registerEntityRenderer(OGNA.get(), OgnaRenderer::new);
+        // 水炮体积在 4 倍雪球基础上再放大 3 倍 → 12 倍
         event.registerEntityRenderer(OGNA_WATER_CANNON.get(),
-            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 4.0F, true));
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 12.0F, true));
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 
