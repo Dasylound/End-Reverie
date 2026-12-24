@@ -151,9 +151,10 @@ public final class MojunFlightVisual {
         if (appear <= 0.0F) return;
 
         ItemStackRenderState renderState = new ItemStackRenderState();
+        // 同脚下飞剑：避开 FIXED 自带 display.fixed 的 [0,180,0] 隐藏旋转
         mc.getItemModelResolver().updateForNonLiving(
             renderState, EndReverie.MOJUN.get().getDefaultInstance(),
-            ItemDisplayContext.FIXED, player);
+            ItemDisplayContext.NONE, player);
         if (renderState.isEmpty()) return;
 
         float age = (float) (System.nanoTime() / 1_000_000_000.0) * 20.0F;
@@ -161,7 +162,8 @@ public final class MojunFlightVisual {
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         ps.translate(0.18F, -0.75F + bob * appear, -0.55F);
-        ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(-20.0F)));
+        ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(-90.0F)));
+        ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-90.0F)));
         ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F)));
         ps.mulPose(new Quaternionf().rotateX((float) Math.sin(age * 0.10F) * 0.05F));
         float scale = 0.80F * appear;
