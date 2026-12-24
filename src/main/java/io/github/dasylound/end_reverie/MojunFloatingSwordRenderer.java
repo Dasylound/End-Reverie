@@ -89,6 +89,8 @@ public final class MojunFloatingSwordRenderer {
             }
         }
         if (owner == null || !(owner.getMainHandItem().getItem() instanceof MojunItem)) return;
+        // 御剑期间绝不渲染旧的背侧三把翼剑，避免和脚下飞剑混淆
+        if (MojunFlightVisual.isVisualizing(owner)) return;
 
         ItemStackRenderState renderState = new ItemStackRenderState();
         mc.getItemModelResolver().updateForNonLiving(
@@ -186,11 +188,15 @@ public final class MojunFloatingSwordRenderer {
 
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
-        float x = Mth.lerp(0.36F, 0.0F, ease);
-        float y = Mth.lerp(1.12F, -0.02F, ease)
+        // 显式锚到玩家脚底世界坐标：先抵消当前姿态栈的实体原点，再落到脚掌正下方。
+        // 这样无论 RenderLivingEvent.Post 的姿态栈停在哪个高度，剑都不会跑到背上。
+        var state = event.getState();
+        Vec3 foot = player.position();
+        double x = Mth.lerp(0.36F, 0.0F, ease);
+        double y = Mth.lerp(1.12F, -0.10F, ease)
             + 0.22F * (float) Math.sin(ease * Math.PI) + bob;
-        float z = Mth.lerp(-0.22F, 0.0F, ease);
-        ps.translate(x, y, z);
+        double z = Mth.lerp(-0.22F, 0.0F, ease);
+        ps.translate(foot.x - state.x + x, foot.y - state.y + y, foot.z - state.z + z);
         ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(90.0F - renderedYRot) * ease));
         ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F * ease + pitchDeg)));
         ps.mulPose(new Quaternionf().rotateX((float) Math.sin(age * 0.10F) * 0.06F * ease));

@@ -129,7 +129,7 @@ public final class MojunFlightVisual {
         float bob = (float) Math.sin(age * 0.14F) * 0.012F;
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
-        ps.translate(0.20F, -0.46F + bob * appear, -0.60F);
+        ps.translate(0.18F, -0.62F + bob * appear, -0.55F);
         ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(-20.0F)));
         ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F)));
         ps.mulPose(new Quaternionf().rotateX((float) Math.sin(age * 0.10F) * 0.05F));
