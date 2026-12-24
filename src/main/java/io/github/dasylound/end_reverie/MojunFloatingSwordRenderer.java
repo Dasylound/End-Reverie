@@ -63,9 +63,9 @@ public final class MojunFloatingSwordRenderer {
         }
         if (pierced) return;
 
-        // 御剑飞行：在脚下画水平飞剑（含起飞/降落弧线），并收起手持态的翼剑
+        // 御剑飞行：仅在该玩家自身的实体渲染里画脚下飞剑，避免给附近怪物也画剑
         Player rider = null;
-        double riderDist = 4.0;
+        double riderDist = 0.25;
         for (Player candidate : mc.level.players()) {
             if (!MojunFlightVisual.isVisualizing(candidate)) continue;
             double d = candidate.distanceToSqr(state.x, state.y, state.z);
@@ -75,7 +75,7 @@ public final class MojunFloatingSwordRenderer {
             }
         }
         if (rider != null) {
-            submitFlightSword(event, mc, rider, state.yRot);
+            submitFlightSword(event, mc, rider, rider.getYRot());
             return;
         }
 
@@ -180,27 +180,27 @@ public final class MojunFloatingSwordRenderer {
         float appear = MojunFlightVisual.appearProgress(player);
         float ease = appear * appear * (3.0F - 2.0F * appear);
         float age = event.getState().ageInTicks;
-        float bob = (float) Math.sin(age * 0.14F) * 0.045F * ease;
+        float bob = (float) Math.sin(age * 0.14F) * 0.025F * ease;
         Vec3 vel = player.getDeltaMovement();
         double speed = Math.hypot(vel.x, vel.z);
-        // 剑尖朝局部 -X；+45° 把贴图斜线拉成水平，负俯仰角使剑尖略微上扬
-        float pitchDeg = -Math.min(5.0F, (float) speed * 0.8F) * ease;
+        // 剑尖在贴图局部 (-X,+Y)：先 +45° 拉平到 -X，再绕 X 转 -90° 放平剑面（水平踏板），
+        // 最后绕 Y 转 (90 - yRot) 让剑尖严格指向玩家朝向。
+        float pitchDeg = -Math.min(4.0F, (float) speed * 0.6F) * ease;
 
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
-        // 显式锚到玩家脚底世界坐标：先抵消当前姿态栈的实体原点，再落到脚掌正下方。
-        // 这样无论 RenderLivingEvent.Post 的姿态栈停在哪个高度，剑都不会跑到背上。
+        // 显式锚到玩家脚底世界坐标：先抵消当前姿态栈的实体原点，再落到脚掌下方。
         var state = event.getState();
         Vec3 foot = player.position();
         double x = Mth.lerp(0.36F, 0.0F, ease);
-        double y = Mth.lerp(1.12F, -0.10F, ease)
-            + 0.22F * (float) Math.sin(ease * Math.PI) + bob;
+        double y = Mth.lerp(1.12F, -0.28F, ease)
+            + 0.18F * (float) Math.sin(ease * Math.PI) + bob;
         double z = Mth.lerp(-0.22F, 0.0F, ease);
         ps.translate(foot.x - state.x + x, foot.y - state.y + y, foot.z - state.z + z);
         ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(90.0F - renderedYRot) * ease));
-        ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F * ease + pitchDeg)));
-        ps.mulPose(new Quaternionf().rotateX((float) Math.sin(age * 0.10F) * 0.06F * ease));
-        float scale = 0.80F + 0.45F * ease;
+        ps.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-90.0F + pitchDeg) * ease));
+        ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F * ease)));
+        float scale = 0.80F + 0.35F * ease;
         ps.scale(scale, scale, scale);
         int light = Math.max(event.getState().lightCoords, 0xD000D0);
         renderState.submit(ps, event.getNodeCollector(), light, 0, 0);

@@ -1355,6 +1355,8 @@ public final class EndReverie {
             net.minecraftforge.client.event.RenderHandEvent.BUS.addListener(
                 MojunFlightVisual::onRenderHand);
             // 所有视角可见的浮空墨均（含其他玩家与御剑飞行脚下剑）
+            net.minecraftforge.client.event.RenderLivingEvent.Pre.BUS.addListener(
+                MojunFlightVisual::onRenderLivingPre);
             net.minecraftforge.client.event.RenderLivingEvent.Post.BUS.addListener(
                 MojunFloatingSwordRenderer::onRenderLiving);
             // 开场「抚剑入墨」走 RenderHandEvent / RenderArmEvent 的 3D 路径，

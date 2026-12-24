@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.event.TickEvent;
 import org.joml.Quaternionf;
 
@@ -38,7 +39,29 @@ public final class MojunFlightVisual {
 
     private static final Map<Integer, Mark> MARKS = new HashMap<>();
 
+    /** 当前正在渲染的玩家实体（用于第三人称手持层精准隐藏御剑者的墨均）。 */
+    private static Player renderedEntity;
+
     private MojunFlightVisual() {}
+
+    /** 在实体渲染开始前记录当前玩家，供 ItemInHandLayer 的混入层判断。 */
+    public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?, ?> event) {
+        renderedEntity = null;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        var state = event.getState();
+        for (Player player : mc.level.players()) {
+            if (isVisualizing(player) && player.distanceToSqr(state.x, state.y, state.z) < 0.25) {
+                renderedEntity = player;
+                break;
+            }
+        }
+    }
+
+    /** 第三人称手持层是否应隐藏当前正在渲染的墨均。 */
+    public static boolean shouldHideHeldForRendered() {
+        return renderedEntity != null && isVisualizing(renderedEntity);
+    }
 
     public static void onFlightState(MojunNetwork.FlightState msg) {
         // 服务端每 20 tick 续报一次，只有状态真正变化时才重置过渡时间，避免起飞动画反复重播
@@ -129,7 +152,7 @@ public final class MojunFlightVisual {
         float bob = (float) Math.sin(age * 0.14F) * 0.012F;
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
-        ps.translate(0.18F, -0.62F + bob * appear, -0.55F);
+        ps.translate(0.18F, -0.70F + bob * appear, -0.55F);
         ps.mulPose(new Quaternionf().rotateY((float) Math.toRadians(-20.0F)));
         ps.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(45.0F)));
         ps.mulPose(new Quaternionf().rotateX((float) Math.sin(age * 0.10F) * 0.05F));

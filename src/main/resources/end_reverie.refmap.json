@@ -32,6 +32,9 @@
     },
     "MojunFlightHandMixin": {
       "method:renderItem": "renderItem"
+    },
+    "MojunFlightThirdPersonHandMixin": {
+      "method:submitArmWithItem": "submitArmWithItem"
     }
   }
 }
