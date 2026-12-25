@@ -2,12 +2,13 @@ package io.github.dasylound.end_reverie.accessor;
 
 import java.util.Map;
 import net.minecraft.client.model.geom.ModelPart;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** 访问 ModelPart 的子部件表，用于给原版末影龙头附加龙角。 */
-@Mixin(ModelPart.class)
+/**
+ * 由 {@link io.github.dasylound.end_reverie.mixin.ModelPartChildrenMixin} 实现，
+ * 供给原版末影龙头附加龙角时读取子部件表。
+ *
+ * 放在 mixin 包之外：mixin 包内的类不允许被直接引用，否则 Mixin 会抛 IllegalClassLoadError。
+ */
 public interface ModelPartAccessor {
-    @Accessor("children")
     Map<String, ModelPart> endReverie$getChildren();
 }
