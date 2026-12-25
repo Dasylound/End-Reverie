@@ -39,6 +39,9 @@
       "method:createAttributes": "createAttributes",
       "method:readAdditionalSaveData": "readAdditionalSaveData",
       "method:hurt": "hurt"
+    },
+    "FrenziedEndermanPortalMixin": {
+      "method:addParticle": "addParticle"
     }
   }
 }

@@ -1117,6 +1117,15 @@ public final class EndReverie {
             .component(DataComponents.ENTITY_DATA,
                 TypedEntityData.of(END_PORTAL_GUARDIAN.get(), new CompoundTag())))
     );
+
+    // ==================== 末影守卫（末影龙出场随行，300 血黑红重甲） ====================
+    public static final RegistryObject<EntityType<EnderGuardianEntity>> END_GUARDIAN =
+        ENTITY_TYPES.register("end_guardian",
+            () -> EntityType.Builder.<EnderGuardianEntity>of(EnderGuardianEntity::new, MobCategory.MONSTER)
+                .sized(1.4F, 2.7F)
+                .clientTrackingRange(16)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_guardian")))
+        );
     /** Boss 掉落物：与南瓜头合成空灵南瓜头 */
     public static final RegistryObject<Item> RED_ENDER_EYE = ITEMS.register("red_ender_eye",
         () -> new Item(new Item.Properties().setId(ITEMS.key("red_ender_eye")))
@@ -1390,6 +1399,8 @@ public final class EndReverie {
         LivingDamageEvent.BUS.addListener(GuardianEvents::onLivingDamage);
         EntityJoinLevelEvent.BUS.addListener(
             (java.util.function.Predicate<EntityJoinLevelEvent>) GuardianEvents::onEntityJoin);
+        // 末影龙出场时在龙周围补足 2 只末影守卫
+        EntityJoinLevelEvent.BUS.addListener(EnderGuardianSpawnEvents::onEntityJoin);
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
@@ -1469,6 +1480,7 @@ public final class EndReverie {
         event.put(FRENZIED_ENDERMAN.get(), FrenziedEnderManEntity.createAttributes().build());
         event.put(END_PORTAL_GUARDIAN.get(), EndPortalGuardianEntity.createAttributes().build());
         event.put(OGNA.get(), OgnaEntity.createAttributes().build());
+        event.put(END_GUARDIAN.get(), EnderGuardianEntity.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -1516,6 +1528,7 @@ public final class EndReverie {
         event.registerLayerDefinition(TulomeroModel.LAYER_LOCATION, TulomeroModel::createBodyLayer);
         event.registerLayerDefinition(EndPortalGuardianModel.LAYER_LOCATION, EndPortalGuardianModel::createBodyLayer);
         event.registerLayerDefinition(OgnaModel.LAYER_LOCATION, OgnaModel::createBodyLayer);
+        event.registerLayerDefinition(EnderGuardianModel.LAYER_LOCATION, EnderGuardianModel::createBodyLayer);
     }
 
     /** 注册实体渲染器（客户端） */
@@ -1536,6 +1549,7 @@ public final class EndReverie {
         event.registerEntityRenderer(FRENZIED_ENDERMAN.get(), FrenziedEnderManRenderer::new);
         event.registerEntityRenderer(END_PORTAL_GUARDIAN.get(), EndPortalGuardianRenderer::new);
         event.registerEntityRenderer(OGNA.get(), OgnaRenderer::new);
+        event.registerEntityRenderer(END_GUARDIAN.get(), EnderGuardianRenderer::new);
         // 水炮体积在 4 倍雪球基础上再放大 3 倍 → 12 倍
         event.registerEntityRenderer(OGNA_WATER_CANNON.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 12.0F, true));
