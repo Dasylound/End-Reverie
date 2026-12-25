@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "end_reverie:end_portal_guardian",
+    "end_reverie:end_guardian",
+    "end_reverie:ogna",
+    "end_reverie:tulomero"
+  ]
+}

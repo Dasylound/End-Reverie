@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "end_reverie:block/mu_still"
+    "all": "end_reverie:block/mo_still"
   }
 }

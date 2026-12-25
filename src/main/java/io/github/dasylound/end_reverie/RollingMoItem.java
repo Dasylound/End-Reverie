@@ -13,8 +13,8 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 /** 滚动幕：龙息瓶右键静止的幕舀取一格，在副手得到球形滚动幕，最多堆叠 16。 */
-public class RollingMuItem extends Item {
-    public RollingMuItem(Properties properties) {
+public class RollingMoItem extends Item {
+    public RollingMoItem(Properties properties) {
         super(properties);
     }
 
@@ -24,17 +24,17 @@ public class RollingMuItem extends Item {
         ItemStack held = player.getItemInHand(hand);
         if (!held.is(Items.DRAGON_BREATH)) return false;
         FluidState fluid = level.getFluidState(pos);
-        if (!fluid.getType().isSame(EndReverie.MU_SOURCE.get()) && !fluid.getType().isSame(EndReverie.MU_FLOWING.get())) {
+        if (!fluid.getType().isSame(EndReverie.MO_SOURCE.get()) && !fluid.getType().isSame(EndReverie.MO_FLOWING.get())) {
             return false;
         }
         if (!fluid.isSource()) return false; // 不能是流动的幕
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
         held.shrink(1);
         ItemStack offhand = player.getItemInHand(InteractionHand.OFF_HAND);
-        ItemStack rolling = new ItemStack(EndReverie.ROLLING_MU.get());
+        ItemStack rolling = new ItemStack(EndReverie.ROLLING_MO.get());
         if (offhand.isEmpty()) {
             player.setItemInHand(InteractionHand.OFF_HAND, rolling);
-        } else if (offhand.getItem() == EndReverie.ROLLING_MU.get() && offhand.getCount() < offhand.getMaxStackSize()) {
+        } else if (offhand.getItem() == EndReverie.ROLLING_MO.get() && offhand.getCount() < offhand.getMaxStackSize()) {
             offhand.grow(1);
         } else {
             player.addItem(rolling);

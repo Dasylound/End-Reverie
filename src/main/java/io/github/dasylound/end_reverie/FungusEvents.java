@@ -44,7 +44,7 @@ public final class FungusEvents {
             for (int dz = -3; dz <= 3 && !hasFungusStone; dz++) {
                 for (int dy = -2; dy <= 2; dy++) {
                     cursor.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
-                    if (level.getBlockState(cursor).is(EndReverie.CRIMSON_FUNGUS_STONE_BLOCK.get())) {
+                    if (CrimsonFungusStoneBlock.isFungusGround(level.getBlockState(cursor))) {
                         hasFungusStone = true;
                         break;
                     }
@@ -65,7 +65,7 @@ public final class FungusEvents {
             boolean adjacent = false;
             for (int ox = -1; ox <= 1 && !adjacent; ox++) {
                 for (int oz = -1; oz <= 1 && !adjacent; oz++) {
-                    if (level.getBlockState(cursor.offset(ox, 0, oz)).is(EndReverie.CRIMSON_FUNGUS_STONE_BLOCK.get())) {
+                    if (CrimsonFungusStoneBlock.isFungusGround(level.getBlockState(cursor.offset(ox, 0, oz)))) {
                         adjacent = true;
                     }
                 }
@@ -146,7 +146,7 @@ public final class FungusEvents {
                     for (int dy = -3; dy <= 3; dy++) {
                         cursor.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz);
                         if (mob.level().getBlockState(cursor).is(EndReverie.SLEEPING_FUNGUS_BLOCK.get())
-                            || mob.level().getFluidState(cursor).getType().isSame(EndReverie.MU_SOURCE.get())) {
+                            || mob.level().getFluidState(cursor).getType().isSame(EndReverie.MO_SOURCE.get())) {
                             attractTo = cursor.immutable();
                             break;
                         }

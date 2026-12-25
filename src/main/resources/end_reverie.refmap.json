@@ -52,6 +52,15 @@
     },
     "ModelPartChildrenMixin": {
       "field:children": "children"
+    },
+    "ChorusGroundMixin": {
+      "method:canSurvive": "canSurvive"
+    },
+    "ChorusPlantFeatureMixin": {
+      "method:place": "place"
+    },
+    "EndCityStructureMixin": {
+      "method:generatePieces": "generatePieces"
     }
   }
 }

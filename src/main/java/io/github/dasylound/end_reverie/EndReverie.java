@@ -120,6 +120,11 @@ public final class EndReverie {
         DeferredRegister.create(Registries.FEATURE, MODID);
     public static final RegistryObject<EndFungusFeature> CRIMSON_FUNGUS_PATCH =
         FEATURES.register("crimson_fungus_patch", EndFungusFeature::new);
+    // 末地城加建结构片段
+    public static final DeferredRegister<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> STRUCTURE_PIECE_TYPES =
+        DeferredRegister.create(Registries.STRUCTURE_PIECE, MODID);
+    public static final RegistryObject<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> END_CITY_EXPANSION =
+        STRUCTURE_PIECE_TYPES.register("end_city_expansion", () -> EndCityExpansionPiece::new);
     // 菜单类型注册器
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENU_TYPES =
         DeferredRegister.create(Registries.MENU, MODID);
@@ -1032,16 +1037,16 @@ public final class EndReverie {
             new Item.Properties().setId(ITEMS.key("sleeping_fungus")))
     );
     // 幕：深色半透明高粘稠低重力液体，流动幕不生成幕源，桶舀不了
-    public static final RegistryObject<MuFluid.Type> MU_FLUID_TYPE =
-        FLUID_TYPES.register("mu", MuFluid.Type::new);
-    public static final RegistryObject<MuFluid.Source> MU_SOURCE =
-        FLUIDS.register("mu", MuFluid.Source::new);
-    public static final RegistryObject<MuFluid.Flowing> MU_FLOWING =
-        FLUIDS.register("mu_flowing", MuFluid.Flowing::new);
-    public static final RegistryObject<net.minecraft.world.level.block.LiquidBlock> MU_FLUID_BLOCK =
-        BLOCKS.register("mu_fluid", () -> new net.minecraft.world.level.block.LiquidBlock(MU_SOURCE,
+    public static final RegistryObject<MoFluid.Type> MO_FLUID_TYPE =
+        FLUID_TYPES.register("mo", MoFluid.Type::new);
+    public static final RegistryObject<MoFluid.Source> MO_SOURCE =
+        FLUIDS.register("mo", MoFluid.Source::new);
+    public static final RegistryObject<MoFluid.Flowing> MO_FLOWING =
+        FLUIDS.register("mo_flowing", MoFluid.Flowing::new);
+    public static final RegistryObject<net.minecraft.world.level.block.LiquidBlock> MO_FLUID_BLOCK =
+        BLOCKS.register("mo_fluid", () -> new net.minecraft.world.level.block.LiquidBlock(MO_SOURCE,
             BlockBehaviour.Properties.of()
-                .setId(BLOCKS.key("mu_fluid"))
+                .setId(BLOCKS.key("mo_fluid"))
                 .liquid()
                 .noCollision()
                 .mapColor(MapColor.COLOR_BLACK)
@@ -1049,8 +1054,8 @@ public final class EndReverie {
                 .strength(100.0F)
                 .noOcclusion()));
     // 滚动幕：龙息瓶舀取静止的幕所得，球形，最多堆叠 16
-    public static final RegistryObject<Item> ROLLING_MU = ITEMS.register("rolling_mu",
-        () -> new RollingMuItem(new Item.Properties().setId(ITEMS.key("rolling_mu")).stacksTo(16))
+    public static final RegistryObject<Item> ROLLING_MO = ITEMS.register("rolling_mo",
+        () -> new RollingMoItem(new Item.Properties().setId(ITEMS.key("rolling_mo")).stacksTo(16))
     );
 
     // ==================== 下级吸血鬼（被银套装克制的特殊生物）====================
@@ -1375,7 +1380,7 @@ public final class EndReverie {
                 output.accept(CRIMSON_FUNGUS_STONE_ITEM.get());
                 output.accept(CRIMSON_FUNGUS_ITEM.get());
                 output.accept(SLEEPING_FUNGUS_ITEM.get());
-                output.accept(ROLLING_MU.get());
+                output.accept(ROLLING_MO.get());
                 output.accept(MORTAR_ITEM.get());
                 // 白石链：白石、白鞘
                 output.accept(WHITE_STONE.get());
@@ -1585,6 +1590,7 @@ public final class EndReverie {
         FLUIDS.register(modBusGroup);
         FLUID_TYPES.register(modBusGroup);
         FEATURES.register(modBusGroup);
+        STRUCTURE_PIECE_TYPES.register(modBusGroup);
         // 都蓝眼眸：玩家 capability（永久属性增益次数）
         net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent.getBus(modBusGroup)
             .addListener(AzureEyesCapability::register);
@@ -1642,7 +1648,7 @@ public final class EndReverie {
         EntityJoinLevelEvent.BUS.addListener(FungusEvents::onEntityJoin);
         net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed.BUS.addListener(FungusEvents::onBreakSpeed);
         PlayerInteractEvent.RightClickBlock.BUS.addListener(
-            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) RollingMuItem::onRightClickBlock);
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) RollingMoItem::onRightClickBlock);
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
@@ -1874,7 +1880,7 @@ public final class EndReverie {
                     SLEEPING_FUNGUS_BLOCK.get(),
                     net.minecraft.client.renderer.chunk.ChunkSectionLayer.CUTOUT);
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
-                    MU_FLUID_BLOCK.get(),
+                    MO_FLUID_BLOCK.get(),
                     net.minecraft.client.renderer.chunk.ChunkSectionLayer.TRANSLUCENT);
             });
 
