@@ -88,18 +88,18 @@ public final class FungusEvents {
         event.setNewSpeed(event.getOriginalSpeed() * (sword ? 2.0F : 0.35F));
     }
 
-    /** 给末影类生物挂上「避绯菌 / 被睡菌与幕吸引」目标。 */
+    /** 给末影类生物挂上「避绯菌 / 被睡菌与幕吸引」目标，优先级低于原版近战攻击，被激怒时可无视。 */
     public static void onEntityJoin(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide()) return;
         if (event.getEntity() instanceof EnderMan enderman) {
             enderman.goalSelector.removeAllGoals(g -> g instanceof FungusReactionGoal);
-            enderman.goalSelector.addGoal(1, new FungusReactionGoal(enderman));
+            enderman.goalSelector.addGoal(3, new FungusReactionGoal(enderman));
         }
     }
 
     /**
-     * 只在附近确有绯菌（逃离）或睡菌/幕（小概率吸引）时才启用，
-     * 避免常驻占用 MOVE 权限把末影人原版漫游/追击目标全部挤掉。
+     * 弱排斥：只在附近确有绯菌（逃离）或睡菌/幕（小概率吸引）时才启用，
+     * 且有仇恨目标时直接让位，不压制原版漫游/攻击行为。
      */
     private static final class FungusReactionGoal extends Goal {
         private final PathfinderMob mob;
@@ -114,7 +114,7 @@ public final class FungusEvents {
 
         @Override
         public boolean canUse() {
-            if (mob.level().isClientSide() || mob.tickCount < nextScanTick) return false;
+            if (mob.level().isClientSide() || mob.getTarget() != null || mob.tickCount < nextScanTick) return false;
             nextScanTick = mob.tickCount + 10;
             fleeFrom = findNearbyFungus();
             // 睡菌与幕不恐吓，小概率吸引末影类生物来到附近
@@ -124,7 +124,8 @@ public final class FungusEvents {
 
         @Override
         public boolean canContinueToUse() {
-            return (fleeFrom != null || attractTo != null) && mob.getNavigation().isInProgress();
+            return mob.getTarget() == null
+                && (fleeFrom != null || attractTo != null) && mob.getNavigation().isInProgress();
         }
 
         @Override
