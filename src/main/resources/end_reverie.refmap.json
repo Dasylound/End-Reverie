@@ -46,6 +46,12 @@
     },
     "EnderDragonBreathRateMixin": {
       "method:aiStep": "aiStep"
+    },
+    "EnderDragonHornsMixin": {
+      "method:<init>": "<init>"
+    },
+    "ModelPartChildrenMixin": {
+      "field:children": "children"
     }
   }
 }
