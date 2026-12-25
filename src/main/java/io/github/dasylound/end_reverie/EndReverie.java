@@ -115,6 +115,21 @@ public final class EndReverie {
         DeferredRegister.create(Registries.MENU, MODID);
     // 生物实体注册器
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
+    // 怪力药水相关的状态效果与药水注册器
+    public static final DeferredRegister<net.minecraft.world.effect.MobEffect> EFFECTS =
+        DeferredRegister.create(Registries.MOB_EFFECT, MODID);
+    public static final DeferredRegister<net.minecraft.world.item.alchemy.Potion> POTIONS =
+        DeferredRegister.create(Registries.POTION, MODID);
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> MIGHTY_GRIP =
+        EFFECTS.register("mighty_grip", MightyGripEffect::new);
+    public static final RegistryObject<net.minecraft.world.item.alchemy.Potion> MIGHTY_POTION =
+        POTIONS.register("mighty_potion", () -> new net.minecraft.world.item.alchemy.Potion(
+            "end_reverie.mighty_potion",
+            new net.minecraft.world.effect.MobEffectInstance(
+                MIGHTY_GRIP.getHolder().orElseThrow(),
+                net.minecraft.world.effect.MobEffectInstance.INFINITE_DURATION,
+                0, false, false, true)
+        ));
     // 数据组件注册器（银特质：临时附魔状态）
     public static final DeferredRegister<DataComponentType<?>> DATA_COMPONENTS =
         DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
@@ -724,6 +739,15 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("gargoyle_horn")))
     );
 
+    // 怪力腕足：图洛美罗掉落的材料，可作药水材料；与野性指爪、银粉合成怪力药引
+    public static final RegistryObject<Item> MIGHTY_TENTACLE = ITEMS.register("mighty_tentacle",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("mighty_tentacle")))
+    );
+    // 怪力药引：三种材料合一，放入酿造台与粗制药水炼成怪力药水
+    public static final RegistryObject<Item> MIGHTY_BREW_BASE = ITEMS.register("mighty_brew_base",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("mighty_brew_base")))
+    );
+
     // 银矿石：照搬金矿（硬度3.0/3.0、石头声、需铁级工具、0经验），掉落由 loot table 控制
     public static final RegistryObject<Block> SILVER_ORE = BLOCKS.register("silver_ore",
         () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.of()
@@ -1113,6 +1137,26 @@ public final class EndReverie {
                     .setAsset(ETHEREAL_PUMPKIN_EQUIPMENT_ASSET)
                     .setSwappable(false).build()))
     );
+    // ==================== 海龙欧格娜·古希法路莎（4 倍体积建模、2000 格间隔）====================
+    public static final RegistryObject<EntityType<OgnaEntity>> OGNA =
+        ENTITY_TYPES.register("ogna",
+            () -> EntityType.Builder.<OgnaEntity>of(OgnaEntity::new, MobCategory.MONSTER)
+                .sized(24.0F, 20.0F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("ogna")))
+        );
+    public static final RegistryObject<Item> OGNA_SPAWN_EGG = ITEMS.register("ogna_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("ogna_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(OGNA.get(), new CompoundTag())))
+    );
+    /** 海龙吐出的有毒水炮（放大 12 倍雪球，即 4 倍基础上再 ×3） */
+    public static final RegistryObject<EntityType<OgnaWaterCannon>> OGNA_WATER_CANNON =
+        ENTITY_TYPES.register("ogna_water_cannon",
+            () -> EntityType.Builder.<OgnaWaterCannon>of(OgnaWaterCannon::new, MobCategory.MISC)
+                .sized(1.0F, 1.0F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("ogna_water_cannon")))
+        );
 
     /** 石化石像鬼方块：仅保留注册以兼容早期存档残留方块，新生成的石像鬼白天不再放置（脚底直接贴地） */
     public static final RegistryObject<Block> PETRIFIED_GARGOYLE = BLOCKS.register("petrified_gargoyle",
@@ -1167,6 +1211,7 @@ public final class EndReverie {
                 output.accept(END_PORTAL_GUARDIAN_SPAWN_EGG.get());
                 output.accept(RED_ENDER_EYE.get());
                 output.accept(ETHEREAL_PUMPKIN.get());
+                output.accept(OGNA_SPAWN_EGG.get());
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -1284,6 +1329,14 @@ public final class EndReverie {
         // 生物实体与状态效果
         ENTITY_TYPES.register(modBusGroup);
         VampireEffects.MOB_EFFECTS.register(modBusGroup);
+        EFFECTS.register(modBusGroup);
+        POTIONS.register(modBusGroup);
+        net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(MightyBrewing::register);
+        net.minecraftforge.event.entity.living.MobEffectEvent.Added.BUS.addListener(MightyGripPermanent::onEffectAdded);
+        net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.BUS.addListener(MightyGripPermanent::onPlayerLoggedIn);
+        net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent.BUS.addListener(MightyGripPermanent::onPlayerRespawn);
+        EntityJoinLevelEvent.BUS.addListener(MightyGripPermanent::onEntityJoinLevel);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MightyGripPermanent::onPlayerTick);
         // 数据组件（银特质）
         DATA_COMPONENTS.register(modBusGroup);
         PLACEMENT_MODIFIER_TYPES.register(modBusGroup);
@@ -1369,6 +1422,8 @@ public final class EndReverie {
 
         // 狼人 / 石像鬼掉落：各项独立判定，可同时掉落多种
         LivingDropsEvent.BUS.addListener(WerewolfGargoyleDropEvents::onMonsterDrops);
+        // 海怪图洛美罗掉落：怪力腕足
+        LivingDropsEvent.BUS.addListener(TulomeroDropEvents::onTulomeroDrops);
 
         // 狂暴末影人：2% 极低概率直接掉影化粉（主链路仍是研钵 + 工作台）
         LivingDropsEvent.BUS.addListener(FrenziedEndermanDropEvents::onFrenziedEndermanDrops);
@@ -1391,6 +1446,8 @@ public final class EndReverie {
         net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(LowerVampirePopulation::onFinalizeSpawn);
         net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(WerewolfPopulation::onFinalizeSpawn);
         net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(TulomeroPopulation::onFinalizeSpawn);
+        net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(OgnaPopulation::onFinalizeSpawn);
+        net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(OgnaPopulation::onServerTick);
         // 图洛美罗墨汁云：持续堆积墨鱼墨汁粒子并遮蔽视线
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(TulomeroInkClouds::onServerTick);
 
@@ -1411,6 +1468,7 @@ public final class EndReverie {
         event.put(TULOMERO.get(), TulomeroEntity.createAttributes().build());
         event.put(FRENZIED_ENDERMAN.get(), FrenziedEnderManEntity.createAttributes().build());
         event.put(END_PORTAL_GUARDIAN.get(), EndPortalGuardianEntity.createAttributes().build());
+        event.put(OGNA.get(), OgnaEntity.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -1440,6 +1498,11 @@ public final class EndReverie {
             net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR,
             TulomeroEntity::checkTulomeroSpawnRules,
             SpawnPlacementRegisterEvent.Operation.REPLACE);
+        // 海龙欧格娜：仅远海（深水 ≥16 格、离岸 ≥32 格），且与任意同类间隔 ≥2000 格
+        event.register(OGNA.get(), SpawnPlacementTypes.IN_WATER,
+            net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR,
+            OgnaEntity::checkOgnaSpawnRules,
+            SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 
     /** 注册模型层（客户端） */
@@ -1452,6 +1515,7 @@ public final class EndReverie {
         event.registerLayerDefinition(WerewolfModel.LAYER_LOCATION, WerewolfModel::createBodyLayer);
         event.registerLayerDefinition(TulomeroModel.LAYER_LOCATION, TulomeroModel::createBodyLayer);
         event.registerLayerDefinition(EndPortalGuardianModel.LAYER_LOCATION, EndPortalGuardianModel::createBodyLayer);
+        event.registerLayerDefinition(OgnaModel.LAYER_LOCATION, OgnaModel::createBodyLayer);
     }
 
     /** 注册实体渲染器（客户端） */
@@ -1471,6 +1535,10 @@ public final class EndReverie {
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 2.2F, true));
         event.registerEntityRenderer(FRENZIED_ENDERMAN.get(), FrenziedEnderManRenderer::new);
         event.registerEntityRenderer(END_PORTAL_GUARDIAN.get(), EndPortalGuardianRenderer::new);
+        event.registerEntityRenderer(OGNA.get(), OgnaRenderer::new);
+        // 水炮体积在 4 倍雪球基础上再放大 3 倍 → 12 倍
+        event.registerEntityRenderer(OGNA_WATER_CANNON.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 12.0F, true));
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 
