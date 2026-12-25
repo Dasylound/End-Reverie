@@ -1,6 +1,10 @@
 package io.github.dasylound.end_reverie;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -10,6 +14,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
@@ -41,6 +46,19 @@ public class MojunItem extends Item {
 
     public MojunItem(Properties properties) {
         super(properties);
+    }
+
+    /** 仅用默认字体 + 分色：墨(墨黑加粗) · 均(纯白加粗) */
+    @Override
+    public Component getName(ItemStack stack) {
+        return Component.literal("墨").withColor(0x1A1A22).withStyle(ChatFormatting.BOLD)
+            .append(Component.literal("均").withColor(0xFFFFFF).withStyle(ChatFormatting.BOLD));
+    }
+
+    /** 右键切换御剑飞行（自由飞行 + 惯性，每 10 格耗 1 耐久，退出免摔落）。 */
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        return MojunFlight.toggle(player, player.getItemInHand(hand));
     }
 
     public static void onLivingHurt(LivingHurtEvent event) {

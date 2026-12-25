@@ -198,6 +198,71 @@ public final class ModEvents {
         event.setNewSpeed(Math.max(0.01F, event.getNewSpeed() * 0.08F));
     }
 
+    /**
+     * 钢铁意志：挖不适宜用镐的方块（非 mineable/pickaxe）时挖掘速度翻倍，即耗时减半。
+     */
+    @SubscribeEvent
+    public static void onIronWillBreakSpeed(PlayerEvent.BreakSpeed event) {
+        ItemStack held = event.getEntity().getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (!held.is(EndReverie.IRON_WILL.get())) return;
+        if (event.getState().is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE)) return;
+        event.setNewSpeed(event.getNewSpeed() * 2.0F);
+    }
+
+    /** 原版石类白名单（不含砂岩等非石质方块）。 */
+    private static final java.util.Set<Block> VANILLA_STONE_LIKE = java.util.Set.of(
+        Blocks.STONE, Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE,
+        Blocks.ANDESITE, Blocks.GRANITE, Blocks.DIORITE,
+        Blocks.POLISHED_ANDESITE, Blocks.POLISHED_GRANITE, Blocks.POLISHED_DIORITE,
+        Blocks.SMOOTH_STONE, Blocks.STONE_BRICKS, Blocks.MOSSY_STONE_BRICKS,
+        Blocks.CRACKED_STONE_BRICKS, Blocks.CHISELED_STONE_BRICKS,
+        Blocks.DEEPSLATE, Blocks.COBBLED_DEEPSLATE, Blocks.POLISHED_DEEPSLATE,
+        Blocks.DEEPSLATE_BRICKS, Blocks.CRACKED_DEEPSLATE_BRICKS,
+        Blocks.DEEPSLATE_TILES, Blocks.CRACKED_DEEPSLATE_TILES,
+        Blocks.CHISELED_DEEPSLATE,
+        Blocks.TUFF, Blocks.POLISHED_TUFF, Blocks.TUFF_BRICKS
+    );
+
+    /** 防止连锁破坏时递归触发本监听器。 */
+    private static final ThreadLocal<Boolean> IRON_WILL_CHAINING = ThreadLocal.withInitial(() -> false);
+
+    /**
+     * 钢铁意志：挖掉原版石类方块时，以被挖方块为中心，沿玩家朝向水平 3 格、竖直 3 格的
+     * 竖直 3×3 面内，破坏所有与被挖方块相同的方块（例：在 (1,1,1) 朝 +x 挖 (2,2,1)，
+     * 破坏 (1,1,1)~(3,3,1)）。额外方块正常掉落，不消耗耐久。
+     */
+    @SubscribeEvent
+    public static void onIronWillStoneBreak(BlockEvent.BreakEvent event) {
+        if (IRON_WILL_CHAINING.get()) return;
+        LevelAccessor accessor = event.getLevel();
+        if (accessor.isClientSide()) return;
+        Player player = event.getPlayer();
+        if (!player.getMainHandItem().is(EndReverie.IRON_WILL.get())) return;
+
+        Block origin = event.getState().getBlock();
+        if (!VANILLA_STONE_LIKE.contains(origin)) return;
+
+        net.minecraft.world.phys.Vec3 forward = player.getForward();
+        int fx = Math.abs(forward.x) >= Math.abs(forward.z) ? (forward.x >= 0 ? 1 : -1) : 0;
+        int fz = fx == 0 ? (forward.z >= 0 ? 1 : -1) : 0;
+        BlockPos base = event.getPos();
+
+        IRON_WILL_CHAINING.set(true);
+        try {
+            for (int step = -1; step <= 1; step++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    BlockPos target = base.offset(fx * step, dy, fz * step);
+                    if (target.equals(base)) continue;
+                    if (accessor.getBlockState(target).getBlock() == origin) {
+                        accessor.destroyBlock(target, true);
+                    }
+                }
+            }
+        } finally {
+            IRON_WILL_CHAINING.set(false);
+        }
+    }
+
     /** 记录每个玩家上一 tick 主手是否拿着晶胞，用于捕捉"切出"瞬间。 */
     private static final java.util.Map<Player, Boolean> CRYSTAL_IN_HAND =
         new java.util.WeakHashMap<>();

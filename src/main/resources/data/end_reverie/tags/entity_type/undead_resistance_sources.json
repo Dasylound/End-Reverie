@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:undead",
+    "end_reverie:lower_vampire",
+    "end_reverie:advanced_vampire",
+    "end_reverie:bloodthirsty_bat",
+    "end_reverie:gargoyle"
+  ]
+}

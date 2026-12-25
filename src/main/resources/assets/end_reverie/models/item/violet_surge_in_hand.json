@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/spear_in_hand",
+  "textures": {
+    "layer0": "end_reverie:item/violet_surge_in_hand"
+  }
+}

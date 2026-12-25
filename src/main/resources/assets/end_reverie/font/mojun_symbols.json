@@ -1,0 +1,15 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "end_reverie:font/mojun_symbols.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": [
+        "\ue000",
+        "\ue001",
+        "\ue002"
+      ]
+    }
+  ]
+}

@@ -1,95 +1,90 @@
-# 可复用基础功能清单（给协作 AI 看）
+# 【给协作AI】已实现清单（通用框架与踩坑）
 
-> 这份清单列的是**已经搭好、后续开发可以直接拿来用、不用重做**的基础功能和机制。
-> 重点是「复用」：下面每一项都是底座，不是一次性内容。要加新东西时，在这些底座上扩展，不要另起炉灶。
+> 本文件只写**已经搭好的通用框架**和**做一类东西时踩过的坑**，不逐条罗列游戏内容。
+> 最终实装内容清单见 `更新介绍.md`；协作规则、分栏细则与 FAQ 见 `开发辅助手册.md`。
 > 核对依据：仓库 `src/main/java`、`src/main/resources` 的实际内容。
 
 ---
 
-## 一、砂轮堆叠合成（最典型的可复用基础）
+## 一、已搭好的通用框架（直接复用，不要另起炉灶）
 
-**已经具备的能力**（不用再做）：
-- 砂轮两个输入槽可以放**堆叠物品**。原版砂轮每槽只能放 1 个，这条限制已绕过。
-- 输入槽可以放骨头、燧石这类原版不接受的非修复 / 非附魔物品。
-- 配方通过事件注册，输出可任意指定。
+### 1. 砂轮堆叠合成
+- 能力：两输入槽可放堆叠物品；输入槽放行骨头、燧石等非修复/非附魔物品；事件注册配方，输出任意指定。
+- 底座：`mixin/GrindstoneSlotMixin.java`（注入 `GrindstoneMenu$2` / `$3` 的 `mayPlace`）+ `GrindstoneEvents.java`（`GrindstoneEvent.OnPlaceItem` 按两槽物品与数量 `setOutput`，顺序无关）。
+- 复用方式：在 `GrindstoneEvents.onGrindstonePlace` 里加一条 `matches(...)` + `event.setOutput(...)` 即可，**不要改输入槽 Mixin**。
 
-**底座构成**：
-- `mixin/GrindstoneSlotMixin.java`：注入 `GrindstoneMenu$2` / `GrindstoneMenu$3` 的 `mayPlace`，放行骨头和燧石进入输入槽。
-- `GrindstoneEvents.java`：用 Forge 官方事件 `GrindstoneEvent.OnPlaceItem` 检测两槽物品与数量，调用 `setOutput` 设置产物，顺序无关。
+### 2. 良田作物套件
+- 能力：任何继承 `CropBlock` 的作物种在良田上自动获得生长加成，成熟破坏自动额外掉一份；干旱且无作物时退化为普通湿农田（刻意设定，别改）。
+- 底座：`mixin/CropBlockMixin.java`（注入 `getGrowthSpeed`）、`ModEvents.onBreakCrop`（`BlockEvent.BreakEvent`）、`RichSoilBlock.randomTick`。
+- 复用方式：新作物直接继承 `CropBlock` 挂到良田上，无需重复写生长或产量逻辑。
 
-**怎么复用**：以后加任何砂轮配方，只要在 `GrindstoneEvents.onGrindstonePlace` 里加一条 `matches(...)` 判断 + `event.setOutput(...)` 即可。**不要去改输入槽的 Mixin，也不要重新造一套砂轮堆叠机制。**
+### 3. 方块破坏 / 物品损坏掉落模式
+- 能力：把材料掉在被挖方块位置，与方块掉落物一起出现。
+- 底座：`BlockEvent.BreakEvent` + `Block.popResource`。现成例子：`ModEvents.onWoodenPickaxeBreak`（木镐这一下会挖坏时 50% 掉摧枯朽木）。
+- 复用方式：照此模式加监听即可。**别再注入 `ItemStack.applyDamage` 私有方法**——打包后失效，旧代码已删除。
 
-**已用这个底座做的配方**：`骨头 ×2 + 燧石 ×1` → `活髓之柄 ×1`。
+### 4. 专用 5×5 工作台框架（新末终端）
+- 底座：`terminal/ReverieTerminalRecipe.java`（数据驱动 5×5 有序配方，JSON 放在 `data/end_reverie/recipe/` 且 `"type": "end_reverie:reverie_terminal"`）、`EndReverieTerminalRegisters.java`、`ReverieTerminalMenu.java`（继承 `AbstractCraftingMenu`，`CraftingInput.of(5,5,items)`）、`ReverieTerminalScreen.java`、`ReverieTerminalBlockEntity.java`。
+- 机制：菜单先查 `end_reverie:reverie_terminal` 配方类型，再查 `RecipeType.CRAFTING`；动力槽仅接受红石块，无动力时输出清空；动力槽物品写入方块实体 NBT，关界面保留。
+- 复用方式：新增终端专用配方直接写 5×5 JSON（空格位用空格，不能用 `.`）；不要把普通配方塞进终端配方表。
 
----
+### 5. 专用熔炉配方框架（炼狱厨子）
+- 底座：`INFERNAL_CHEF_RECIPE_TYPES` / `INFERNAL_CHEF_RECIPE_SERIALIZERS`（`DeferredRegister` 注册）、`InfernalChefSmeltingRecipe`、`InfernalChefBlockEntity`（继承 `AbstractFurnaceBlockEntity`，双配方表查询：厨子专用优先，其次原版熔炼）。
+- 复用方式：新专用烧炼配方写 `"type": "end_reverie:infernal_chef_smelting"`，格式同原版熔炼 JSON。
 
-## 二、良田机制套件（可复用到任何作物）
+### 6. 其余可复用底座
+- **世界生成放置过滤**：`GraniteAreaFilter` + `PLACEMENT_MODIFIER_TYPES`（`end_reverie:granite_area`），通过 `PlacementModifier` 自定义候选点条件，JSON 中直接挂到 `placement` 数组。
+- **玩家持久属性 capability**：`AzureEyesCapability`（玩家实体 capability 序列化 + `PlayerEvent.Clone` 复制 + 登录/复活重套固定 ID 属性 modifier），适用于「吃道具获得永久属性且死亡不丢」。
+- **双配方事件 / 自定义伤害类型 / 自定义状态效果**：`data/end_reverie/damage_type/*.json`、`VampireEffects.MOB_EFFECTS`，配 `lang` 键即可。
+- **自定义结构**：`CainCastleStructure` / `WerewolfDenStructure` + `CainGraveyardRegions`（确定性网格划分墓地连通片，不依赖区块生成顺序或 SavedData）。
 
-**已经具备的能力**（不用再做）：
-- 良田 `rich_soil` 继承原版农田，水分 0~7 分三档贴图：0~3 干、4~6 湿、7 良。
-- 任何继承 `CropBlock` 的作物，**只要种在良田上就自动享受生长加成**，不用为新作物单独写逻辑。
-- 良田上破坏成熟作物自动额外掉落一份（产量翻倍），对新作物同样生效。
-- 干旱且无作物时，良田退化成普通湿农田（不是泥土，这是刻意设定，别改）。
-
-**底座构成**：
-- `mixin/CropBlockMixin.java`：注入 `getGrowthSpeed`，良田水分 7 时正下方 +4、周围每格 +1；湿档 +3 / 周围 +0.75；干档 +1 / 周围 +0.25。
-- `ModEvents.onBreakCrop`：在 `BlockEvent.BreakEvent` 里判断下方是良田且作物成熟，额外掉一份。
-- `RichSoilBlock.randomTick`：干旱退化逻辑。
-
-**怎么复用**：新作物直接继承 `CropBlock`，挂到良田上即可，不需要重复写生长或产量逻辑。
-
----
-
-## 三、掉落机制（可复用的模式）
-
-**已经具备的能力**（不用再做）：
-- 一套"挖坏工具 / 收割作物时，把材料掉在被挖方块位置并和方块掉落物一起出现"的稳定模式。
-
-**底座构成**：
-- `BlockEvent.BreakEvent` + `Block.popResource`（不是右键事件，也不是注入 `ItemStack` 私有方法）。
-- 现成例子：`ModEvents.onWoodenPickaxeBreak` —— 主手原版木镐、这一下会把镐挖坏时，50% 概率掉落摧枯朽木。
-
-**怎么复用**：以后要做"某工具损坏时掉材料"或"破坏某方块时额外掉落"，照这个模式加监听即可。注意踩过的坑：曾尝试注入 `ItemStack.applyDamage` 私有方法，打包后失效，已删除，别再走那条路。
+### 7. 创造栏与命名约定
+- 三个栏：`end_reverie_tab`「新末」（图标重实木）、`end_reverie_forge_tab`「新末神匠」（图标使徒之剑）、`end_reverie_nature_tab`「新末自然」（图标蓝宝石矿石）。
+- **约定**：矿物与刷怪蛋进「新末自然」；新材料默认进「新末神匠」；主栏是「其他」用途，拿不准先问。注册时同步加进 `displayItems`。
+- 中英文名同时写 `lang/zh_cn.json` 和 `lang/en_us.json`，否则显示注册名。界面不要用中点「·」做分隔。
 
 ---
 
-## 四、创造栏与命名规范（可复用的约定）
+## 二、踩过的坑（做同类东西前先读）
 
-- 两个创造栏已建好：`end_reverie_tab`「新末」（图标重实木）、`end_reverie_forge_tab`「新末神匠」（图标使徒之剑）。
-- **约定：新材料默认放进「新末神匠」栏**，注册时同步加进 `displayItems`。
-- 中文名、英文名要同时写进 `lang/zh_cn.json` 和 `lang/en_us.json`，否则显示成注册名。
+### 注册与版本（1.21.11 / Forge 61.2.5）
+1. **物品模型双文件**：必须同时写 `assets/<modid>/items/*.json` 和 `models/item/*.json`，只写后者会粉黑。
+2. **方块/物品 `Properties` 必须 `.setId(...)`**，否则启动报错。
+3. **标签目录单数**：`data/<modid>/tags/block/`、`tags/item/`，不是 `blocks/` / `items/`。
+4. **`BlockBehaviour.Properties` 没有 `.fireResistant()`**：只有 `Item.Properties` 有，方块要耐火另想办法，别硬调。
+5. **注册表冻结**：专用配方类型、序列化器、结构类型/ Piece 类型、放置修饰器类型必须用 `DeferredRegister` 或 `RegisterEvent` 在冻结前注册；静态 `Registry.register` 会撞冻结异常。
+6. **有序配方空格位用空格**，不能用未定义符号 `.`（`.` 只在部分终端配方 JSON 里作为留空标记，普通配方会直接报未定义 key）。
+7. **1.21.11 手持模型**：`item/generated` 会让第三人称看起来像平贴物品，剑/矛/镐等手持物用 `item/handheld`。
+8. **Mixin 用手工 refmap**：`build.gradle` 没有 MixinGradle 插件（与 Gradle 9.5 不兼容），靠 `end_reverie.mixins.json` + `end_reverie.refmap.json` 手工维护，不要擅自加插件。
+9. **结构 start 传播范围**：MC 只把结构 start 传播到所在区块 ±8 区块内，大型模板中心须限制在候选 chunk 附近（≤48 格），否则只生成一半或完全不生成。
+
+### 模型、贴图与 GUI
+10. **方块模型别复用物品透明贴图**：剑柄模型透明像素的根因就是复用了物品 RGBA 贴图；方块用独立全不透明贴图。
+11. **物品贴图用 RGBA 透明背景**，别存成 RGB 黑底（摧枯朽木踩过）。
+12. **Slot 坐标是 16×16 物品左上角**，对齐贴图槽位时先量内容区中心：16×16 物品左上角 = 内容区中心 − 8；例如内容区 `169..192 × 50..73`（中心 180.5, 61.5）对应 slot `(173, 54)`。
+13. **别在客户端伪造同步槽位物品**：动力槽曾用客户端假物品显示红石块，导致取出瞬间背包闪过填满红石块；改为服务端同步真实槽位（`ClientboundContainerSetSlotPacket`）。
+
+### 配方、事件与交互
+14. **`ResultSlot.this.container` 指向输出容器，不是合成网格**：终端材料不消耗的根因就在这里；必须直接引用 `ReverieTerminalMenu.this.craftSlots`，且用同一个 `findRecipe` 结果扣料（终端专用按 `recipe.requiredCount(gx,gy)`，普通配方保留容器返还）。
+15. **弓式蓄力 `releaseUsing` 第 4 参数是「剩余使用 tick」**，不是已蓄力；须用 `getUseDuration(stack, entity) - timeCharged` 换算已蓄力，同时覆写 `getUseDuration` 和 `getUseAnimation`。
+16. **火球/弹射物命中别递归调 `onHit(result)`**：`onHitEntity` 里调它会 `StackOverflowError`，直接 `discard()`。
+17. **链锁破坏要防递归**：以被挖方块为中心额外 `destroyBlock` 时，用 `ThreadLocal<Boolean>` 屏蔽自身监听器重入。
+18. **银特质状态用数据组件存绝对到期 tick**：每次读取与当前游戏时间比较，移出主手即停、移回即续，无需状态机。
+
+### 构建与运行
+19. **换 jar 前确认 `javaw.exe` 未运行**：运行中覆盖 jar 会导致 `NoClassDefFoundError`（如 `RedstoneBlockerUtil`）；构建通过后直接覆盖，不备份。
+20. **失效代理**：若 `git fetch/push` 报 `CONNECT tunnel failed, response 502`，可临时去掉 `HTTP_PROXY` / `HTTPS_PROXY` 直连并重试（DNS 会轮换 IP，个别 IP 会 reset，多试几次即可）。
+21. **构建验证**：见 `开发辅助手册.md` 的命令；服务器跑到 `Done` 且日志无 `InvalidInjection` / `MixinApplyError` 即通过。
 
 ---
 
-## 五、工程技术方案（已经定好，别换）
+## 三、环境与构建（跨设备协作）
 
-这些是已经解决过的问题，改代码前先读，避免重做或踩坑：
-
-1. **物品模型双文件**：1.21.11 必须同时写 `assets/<modid>/items/*.json` 和 `models/item/*.json`，只写后者会粉黑。每个物品都要两套。
-2. **Mixin 用手工 refmap，不用插件**：`build.gradle` 里**没有** MixinGradle 插件（与 Gradle 9.5 不兼容）。用的是 `end_reverie.mixins.json` + `end_reverie.refmap.json` 手工维护。不要擅自加 MixinGradle 插件。
-3. **配方 ingredient 新格式**：1.21.11 配方 key 用字符串简写，如 `"X": "minecraft:crafting_table"`，不要写成老式 `{"item": "..."}`。
-4. **贴图透明背景**：物品贴图用 RGBA 透明，别存成 RGB 黑底（摧枯朽木踩过这个坑）。
-5. **贴图风格**：参考形状 = 在原版基础上改一点，不是照搬。贴图先大概画，再由 Kscienfer 调整或直接采用。
-6. **界面不要用中点「·」做分隔**。
-
----
-
-## 六、环境与构建（跨设备协作）
-
-- 构建命令（**JDK 路径是 Kscienfer 本机的，其他设备要改成自己的 JDK 21 / JDK 8 路径**）：
+- 构建命令（**JDK 路径是 Kscienfer 本机的，其他设备改成自己的 JDK 21 / JDK 8 路径**）：
   ```bash
   JAVA_TOOL_OPTIONS='-Dorg.gradle.java.installations.paths=D:/JDK/jdk-21,D:/JDK/jdk8u514-b01' \
   JAVA_HOME='D:\JDK\jdk-21' \
   ./gradlew build --no-daemon --no-configuration-cache
   ```
-- 产出 jar：`build/libs/end_reverie-0.2.1-alpha.jar`。
-- 验证：构建成功后服务器跑到出现 `Done`，且日志无 `InvalidInjection` / `MixinApplyError` 即为通过。`timeout FAILURE`、netty / OS 检测异常是无关项。
-- 详细环境说明见 `开发辅助手册.md`。
-
----
-
-## 附：用上面底座已经做出来的东西（背景参考，不是清单重点）
-
-重实木（9 工作台压 1、硬度 4、难燃耐烧、燃料 600 tick）、良田、使徒之剑（+100 伤害、下界合金耐久、不可破盾格挡）、摧枯朽木、影化粉、黑曜之泪、活髓之柄。注册名与中文名对照见 `lang/zh_cn.json`。
-
-架构决定：主体是**一个模组持续更新**，未来扩展做 DLC，不拆成多个配套模组；章节内容用标签 / 开关控制，不要按章节拆 modid。
+- 产出 jar：`build/libs/end_reverie-0.3.0.jar`（**jar 不进 git**）。
+- 架构决定：主体是**一个模组持续更新**，未来扩展做 DLC，不拆成多个配套模组；章节内容用标签 / 开关控制，不要按章节拆 modid。

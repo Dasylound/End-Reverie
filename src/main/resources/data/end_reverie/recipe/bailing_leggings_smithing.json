@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "end_reverie:transcendence_template",
+  "base": "minecraft:netherite_leggings",
+  "addition": "end_reverie:shan_dai_qing",
+  "result": {
+    "id": "end_reverie:bailing_leggings"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "minecraft:netherite_upgrade_smithing_template",
+  "base": "minecraft:iron_pickaxe",
+  "addition": "minecraft:netherite_ingot",
+  "result": {
+    "id": "end_reverie:iron_will",
+    "count": 1
+  }
+}

@@ -31,5 +31,9 @@ public final class VampireEffects {
     public static final RegistryObject<MobEffect> INK_SLOW =
         MOB_EFFECTS.register("ink_slow", InkSlowEffect::new);
 
+    /** 嗜血：食用血封眼眸后永久获得，攻击命中回 5% 最大生命，溢出补饱食度/饱和度；死亡时清除。 */
+    public static final RegistryObject<MobEffect> BLOOD_LUST =
+        MOB_EFFECTS.register("blood_lust", BloodLustEffect::new);
+
     private VampireEffects() {}
 }

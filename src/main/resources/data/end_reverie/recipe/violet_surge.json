@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "minecraft:netherite_upgrade_smithing_template",
+  "base": "end_reverie:silver_spear",
+  "addition": "minecraft:netherite_ingot",
+  "result": {
+    "id": "end_reverie:violet_surge",
+    "count": 1
+  }
+}
