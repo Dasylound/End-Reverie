@@ -34,6 +34,15 @@
       "method:serverTick": "serverTick",
       "field:fuel": "fuel",
       "field:brewTime": "brewTime"
+    },
+    "EnderDragonBuffMixin": {
+      "method:createAttributes": "createAttributes",
+      "method:readAdditionalSaveData": "readAdditionalSaveData",
+      "method:hurt": "hurt"
+    },
+    "FrenziedEndermanPortalMixin": {
+      "method:aiStep": "aiStep",
+      "method:addParticle": "addParticle"
     }
   }
 }
