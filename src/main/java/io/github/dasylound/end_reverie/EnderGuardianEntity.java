@@ -16,7 +16,8 @@ import net.minecraft.world.level.Level;
 
 /**
  * 末影守卫：末影龙出场时随行的黑红重甲卫士。
- * 300 血、体型健壮，只做基础近战追击，不带踩地、锁门、掉落等特殊机制。
+ * 300 血、3 点攻击、每 2 秒 1 次攻击；处于龙息火焰范围内每秒回复 1 点生命。
+ * 与末影龙共享击杀联动锁，见 {@link EndDragonEncounterRules}。
  */
 public class EnderGuardianEntity extends Monster {
 
@@ -28,7 +29,8 @@ public class EnderGuardianEntity extends Monster {
         return Monster.createMonsterAttributes()
             .add(Attributes.MAX_HEALTH, 300.0D)
             .add(Attributes.ARMOR, 12.0D)
-            .add(Attributes.ATTACK_DAMAGE, 12.0D)
+            .add(Attributes.ATTACK_DAMAGE, 3.0D)
+            .add(Attributes.ATTACK_SPEED, 0.5D)
             .add(Attributes.MOVEMENT_SPEED, 0.28D)
             .add(Attributes.FOLLOW_RANGE, 32.0D)
             .add(Attributes.KNOCKBACK_RESISTANCE, 0.6D)
@@ -44,5 +46,11 @@ public class EnderGuardianEntity extends Monster {
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, true));
         this.targetSelector.addGoal(2, new HurtByTargetGoal(this));
+    }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        EndDragonEncounterRules.onGuardianTick(this);
     }
 }
