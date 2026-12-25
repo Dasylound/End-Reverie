@@ -11,16 +11,24 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 
 /**
  * 末影龙出场时，在龙周围补足 2 只末影守卫。
  * 附近已有存活守卫则不重复生成，防止反复进出末地堆怪；
  * 读档加载（loadedFromDisk）不触发，只在真正「出场」时补位。
+ * 同时在此注册末影龙 / 末影守卫的联动锁与龙息治疗监听。
  */
 public final class EnderGuardianSpawnEvents {
 
     private static final int GUARDIAN_COUNT = 2;
     private static final double SEARCH_RADIUS = 48.0D;
+
+    static {
+        LivingDamageEvent.BUS.addListener(EndDragonEncounterRules::onDamage);
+        LivingDeathEvent.BUS.addListener(EndDragonEncounterRules::onDeath);
+    }
 
     private EnderGuardianSpawnEvents() {}
 

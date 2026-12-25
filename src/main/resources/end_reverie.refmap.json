@@ -43,6 +43,15 @@
     "FrenziedEndermanPortalMixin": {
       "method:aiStep": "aiStep",
       "method:addParticle": "addParticle"
+    },
+    "EnderDragonBreathRateMixin": {
+      "method:aiStep": "aiStep"
+    },
+    "EnderDragonHornsMixin": {
+      "method:<init>": "<init>"
+    },
+    "ModelPartChildrenMixin": {
+      "field:children": "children"
     }
   }
 }
