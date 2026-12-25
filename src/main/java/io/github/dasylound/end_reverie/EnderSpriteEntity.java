@@ -1,6 +1,10 @@
 package io.github.dasylound.end_reverie;
 
 import java.util.EnumSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -58,6 +62,16 @@ public class EnderSpriteEntity extends PathfinderMob {
             .add(Attributes.MOVEMENT_SPEED, 1.0D)
             .add(Attributes.ARMOR, 0.0D)
             .add(Attributes.KNOCKBACK_RESISTANCE, 0.0D);
+    }
+
+    /** 自然生成规则：只在末地维度自然生成（末地各群系）；刷怪蛋 / 瓶装放出等非自然途径不受限 */
+    public static boolean checkEnderSpriteSpawnRules(EntityType<EnderSpriteEntity> type,
+                                                     ServerLevelAccessor level,
+                                                     EntitySpawnReason reason, BlockPos pos, RandomSource random) {
+        if (reason == EntitySpawnReason.NATURAL) {
+            return level.getLevel().dimension() == Level.END;
+        }
+        return true;
     }
 
     @Override

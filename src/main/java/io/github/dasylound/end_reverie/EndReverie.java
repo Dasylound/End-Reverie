@@ -1662,10 +1662,10 @@ public final class EndReverie {
         event.register(OGNA.get(), SpawnPlacementTypes.IN_WATER,
             net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR,
             OgnaEntity::checkOgnaSpawnRules,
-            SpawnPlacementRegisterEvent.Operation.REPLACE);        // 末影精灵：不自然生成（只能通过刷怪蛋或瓶装末影精灵放出获得）
+            SpawnPlacementRegisterEvent.Operation.REPLACE);        // 末影精灵：只在末地维度自然生成（末地各群系），刷怪蛋 / 瓶装放出不受限
         event.register(ENDER_SPRITE.get(), SpawnPlacementTypes.ON_GROUND,
             net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-            (type, level, reason, pos, random) -> false,
+            EnderSpriteEntity::checkEnderSpriteSpawnRules,
             SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 
