@@ -31,9 +31,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 海龙欧格娜·古希法路莎：远海巨兽，4 倍体积模型 {@link OgnaModel}（约 55 格长、40 格高、原点在头颈下方附近）。
@@ -71,12 +69,22 @@ public class OgnaEntity extends PathfinderMob {
     /** 普通猎物由龙身向外 30 格内锁定；海怪图洛美罗对等 94 格 */
     private static final double PREY_RANGE = 30.0D;
     private static final double TULOMERO_RANGE = 94.0D;
-    /** 模型包围盒（相对实体原点）：水平 ±20、上方 -2 ~ +40 格 */
-    private static final double BODY_HALF_WIDTH = 20.0D;
-    private static final double BODY_TOP = 40.0D;
-    /** 校正朝向后模型头部（嘴）在原点前方 12.5 格、上方 33 格 */
-    private static final double HEAD_FORWARD = 12.5D;
-    private static final double HEAD_HEIGHT = 33.0D;
+    /**
+     * 龙身实际模型包围盒（4 倍模型逐 cube 实测，相对实体原点、以龙自身朝向为基准）：
+     * 前向 -44.4（尾尖）~ +15.6（吻端）、侧向 -0.5 ~ +2.5、高度 +4.1 ~ +43.0。
+     */
+    private static final double BODY_MIN_FORWARD = -44.5D;
+    private static final double BODY_MAX_FORWARD = 15.6D;
+    private static final double BODY_MIN_LATERAL = -0.5D;
+    private static final double BODY_MAX_LATERAL = 2.5D;
+    private static final double BODY_MIN_UP = 4.1D;
+    private static final double BODY_MAX_UP = 43.0D;
+    /** 头颈枢轴与嘴部锚点（bb_main 局部模型单位）：锚点取上下颚咬合中心，随头颈俯仰绕枢轴转动 */
+    private static final double PIVOT_X = -45.0D, PIVOT_Y = -25.0D, PIVOT_Z = 3.0D;
+    private static final double MOUTH_REL_X = 95.5156D, MOUTH_REL_Y = -102.2531D, MOUTH_REL_Z = -0.0156D;
+    /** bb_main：T(-27.9375,-22.1875,2.0625) * Ry(+90°) * S(4.0)，即模型 4 倍放大并让头部朝实体正前方 */
+    private static final double BB_OFFSET_X = -27.9375D, BB_OFFSET_Y = -22.1875D, BB_OFFSET_Z = 2.0625D;
+    private static final double BB_SCALE = 4.0D;
     /** 巡航时原点压到海面下方 20 格（受海床限制），让龙身下段真正入水 */
     private static final double CRUISE_DROP = 20.0D;
 
@@ -93,9 +101,8 @@ public class OgnaEntity extends PathfinderMob {
     // 撞滩时临时上浮量
     private double lift = 0.0D;
 
-    // 巨浪状态（仅服务端）
+    // 巨浪状态（仅服务端）：记录本次巨浪铺设过的水方块位置，攻击结束一律填回空气
     private final List<BlockPos> wavePlaced = new ArrayList<>();
-    private final Map<BlockPos, BlockState> waveOriginal = new HashMap<>();
     private int waveTraveled = 0;
     private int waveLength = 36;
     private Vec3 waveDirection = Vec3.ZERO;
@@ -217,6 +224,7 @@ public class OgnaEntity extends PathfinderMob {
     public boolean isPreyType(LivingEntity living) {
         if (living == null || living == this || !living.isAlive()) return false;
         if (living instanceof Player player && (player.isCreative() || player.isSpectator())) return false;
+        if (living instanceof net.minecraft.world.entity.decoration.ArmorStand) return false;
         if (living.getType() == EndReverie.OGNA.get()) return false;
         if (living.getType() == EndReverie.TULOMERO.get()) return true;
         return !living.getType().is(EntityTypeTags.AQUATIC);
@@ -226,16 +234,24 @@ public class OgnaEntity extends PathfinderMob {
         return living.getType() == EndReverie.TULOMERO.get() ? TULOMERO_RANGE : PREY_RANGE;
     }
 
-    /** 目标到龙身模型包围盒的最近距离（而非脚底原点），消除巨型模型导致的漏检 */
+    /**
+     * 目标到「沿龙身朝向的长条模型包围盒」的最近距离（而非脚底原点或粗略方盒）。
+     * 4 倍海龙是一条 60 格长、约 3 格粗、高约 40 格的蛇形身躯：尾部在原身后方 44 格，
+     * 只有按真实朝向与尺寸量距，尾部/头前方的猎物才不会被漏检，侧向也不会虚胖到 50 格。
+     */
     public double distanceToBody(LivingEntity living) {
-        double minX = this.getX() - BODY_HALF_WIDTH, maxX = this.getX() + BODY_HALF_WIDTH;
-        double minZ = this.getZ() - BODY_HALF_WIDTH, maxZ = this.getZ() + BODY_HALF_WIDTH;
-        double minY = this.getY() - 2.0D, maxY = this.getY() + BODY_TOP;
-        double dx = Math.max(0.0D, Math.max(minX - living.getX(), living.getX() - maxX));
-        double dz = Math.max(0.0D, Math.max(minZ - living.getZ(), living.getZ() - maxZ));
-        double ty = living.getY() + living.getBbHeight() * 0.5D;
-        double dy = Math.max(0.0D, Math.max(minY - ty, ty - maxY));
-        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double dx = living.getX() - this.getX();
+        double dz = living.getZ() - this.getZ();
+        double ty = living.getY() + living.getBbHeight() * 0.5D - this.getY();
+        float yaw = this.getYRot() * Mth.DEG_TO_RAD;
+        double sinY = Mth.sin(yaw), cosY = Mth.cos(yaw);
+        // 前向 (-sin, cos)，右向 (cos, sin)
+        double forward = dx * (-sinY) + dz * cosY;
+        double lateral = dx * cosY + dz * sinY;
+        double df = Math.max(0.0D, Math.max(BODY_MIN_FORWARD - forward, forward - BODY_MAX_FORWARD));
+        double dl = Math.max(0.0D, Math.max(BODY_MIN_LATERAL - lateral, lateral - BODY_MAX_LATERAL));
+        double du = Math.max(0.0D, Math.max(BODY_MIN_UP - ty, ty - BODY_MAX_UP));
+        return Math.sqrt(df * df + dl * dl + du * du);
     }
 
     /** 目标类型符合且处于仇恨范围内 */
@@ -245,9 +261,9 @@ public class OgnaEntity extends PathfinderMob {
 
     /** 扫描龙身周围所有可猎物；有 current 时只在明显更近（至少近 4 格）时返回新目标 */
     private LivingEntity findNearestPrey(LivingEntity current) {
-        double scan = TULOMERO_RANGE + BODY_HALF_WIDTH + 4.0D;
+        double scan = TULOMERO_RANGE + 48.0D;
         AABB box = new AABB(getX(), getY(), getZ(), getX(), getY(), getZ())
-            .inflate(scan, scan + BODY_TOP, scan);
+            .inflate(scan, scan + BODY_MAX_UP, scan);
         LivingEntity best = null;
         double bestDist = current == null ? Double.MAX_VALUE : this.distanceToBody(current) - 4.0D;
         for (LivingEntity living : this.level().getEntitiesOfClass(LivingEntity.class, box)) {
@@ -266,10 +282,58 @@ public class OgnaEntity extends PathfinderMob {
         return new Vec3(-Mth.sin(yaw), 0.0D, Mth.cos(yaw));
     }
 
-    /** 模型头部（嘴部）世界坐标：校正朝向后位于原点正前方 12.5 格、上方 33 格 */
-    private Vec3 headPos() {
-        Vec3 fwd = this.forward();
-        return this.position().add(fwd.x * HEAD_FORWARD, HEAD_HEIGHT, fwd.z * HEAD_FORWARD);
+    /** 当前攻击姿态下头颈组的俯仰角（与 {@link OgnaModel#setupAnim} 同一套公式，服务端用于算嘴部位置） */
+    private float currentHeadRot() {
+        int state = this.getAttackState();
+        if (state == 0) return 0.0F;
+        float phase = Mth.clamp((float) (getDuration(state) - this.stateTicks), 0.0F, (float) getDuration(state));
+        return switch (state) {
+            case 1 -> {
+                float t = phase / 34.0F;
+                float bite = t < 0.42F ? Mth.sin(t / 0.42F * ((float) Math.PI * 0.5F))
+                    : Math.max(0.0F, 1.0F - (t - 0.42F) / 0.58F);
+                yield -bite * 0.42F;
+            }
+            case 2 -> {
+                float t = phase / 38.0F;
+                float lift = t < 0.55F ? Mth.sin(t / 0.55F * ((float) Math.PI * 0.5F))
+                    : 1.0F - (t - 0.55F) / 0.45F;
+                yield -lift * 0.15F;
+            }
+            case 3 -> {
+                float t = phase / 46.0F;
+                yield Mth.sin(t * ((float) Math.PI * 0.5F)) * 0.30F;
+            }
+            case 4 -> {
+                float t = phase / 60.0F;
+                yield Mth.sin(t * (float) Math.PI) * 0.48F;
+            }
+            default -> 0.0F;
+        };
+    }
+
+    /**
+     * 嘴部世界坐标：按模型真实层级换算（头颈绕枢轴俯仰 → bb_main 4 倍缩放 + 绕 Y +90° → 实体 yaw），
+     * 保证水炮 / 蓄力粒子从张开的口中喷出，而不是从颈部上方冒出。
+     */
+    private Vec3 mouthPos() {
+        double c = Math.cos(this.currentHeadRot()), s = Math.sin(this.currentHeadRot());
+        double rx = MOUTH_REL_X * c - MOUTH_REL_Y * s;
+        double ry = MOUTH_REL_X * s + MOUTH_REL_Y * c;
+        double qx = PIVOT_X + rx;
+        double qy = PIVOT_Y + ry;
+        double qz = PIVOT_Z + MOUTH_REL_Z;
+        double wx = BB_OFFSET_X + BB_SCALE * qz;
+        double wy = BB_OFFSET_Y + BB_SCALE * qy;
+        double wz = BB_OFFSET_Z + BB_SCALE * (-qx);
+        double lx = -wx / 16.0D;
+        double lz = wz / 16.0D;
+        double up = -wy / 16.0D + 1.501D;
+        float yaw = this.getYRot() * Mth.DEG_TO_RAD;
+        double sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+        double ox = -lx * cosY + lz * sinY;
+        double oz = -lx * sinY - lz * cosY;
+        return new Vec3(this.getX() + ox, this.getY() + up, this.getZ() + oz);
     }
 
     /** 目标碰撞箱中心，用于范围伤害的判定中心 */
@@ -463,7 +527,7 @@ public class OgnaEntity extends PathfinderMob {
             case 1 -> { // 俯首张嘴撕咬
                 if (!this.attackHitDone && this.stateTicks == 15) {
                     this.attackHitDone = true;
-                    Vec3 mouth = headPos();
+                    Vec3 mouth = mouthPos();
                     Vec3 hit = centerOf(target);
                     AoEDamage(serverLevel, hit, 12.0D, 32.0D, 0.7D);
                     breakBlocksAround(serverLevel, hit, 4.0D, 10);
@@ -484,7 +548,7 @@ public class OgnaEntity extends PathfinderMob {
                 }
             }
             case 3 -> { // 蓄力凝聚 + 发射有毒水炮
-                Vec3 mouth = headPos();
+                Vec3 mouth = mouthPos();
                 if (this.stateTicks < 24) {
                     // 蓄力动画：水珠向口部汇聚
                     serverLevel.sendParticles(ParticleTypes.BUBBLE, mouth.x, mouth.y, mouth.z, 4,
@@ -545,13 +609,13 @@ public class OgnaEntity extends PathfinderMob {
                         level.setBlock(p, Blocks.WATER.defaultBlockState(), 3);
                         if (!this.wavePlaced.contains(p)) {
                             this.wavePlaced.add(p);
-                            this.waveOriginal.put(p, original);
                         }
                     } else {
                         level.destroyBlock(p, false);
                         level.setBlock(p, Blocks.WATER.defaultBlockState(), 3);
-                        this.wavePlaced.add(p);
-                        this.waveOriginal.put(p, Blocks.AIR.defaultBlockState());
+                        if (!this.wavePlaced.contains(p)) {
+                            this.wavePlaced.add(p);
+                        }
                     }
                 }
             }
@@ -562,19 +626,17 @@ public class OgnaEntity extends PathfinderMob {
         }
     }
 
-    /** 清除巨浪水方块：原本是水恢复为水，原本是空气（或被冲毁的方块位）恢复为空气，其余被他人改造的位置不动 */
+    /** 攻击结束清除巨浪：所有被巨浪铺过的水方块直接填回空气（原本是海面水源的格子也清成空气） */
     private void clearWave() {
         if (this.level() instanceof ServerLevel level && !this.wavePlaced.isEmpty()) {
             for (BlockPos p : this.wavePlaced) {
-                boolean wasWater = this.waveOriginal.getOrDefault(p, Blocks.AIR.defaultBlockState()).is(Blocks.WATER);
                 BlockState current = level.getBlockState(p);
                 if (current.is(Blocks.WATER) || current.isAir()) {
-                    level.setBlock(p, wasWater ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+                    level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
                 }
             }
         }
         this.wavePlaced.clear();
-        this.waveOriginal.clear();
     }
 
     // ==================== 生命周期兜底：死亡 / 移除 / 存读档都清掉巨浪残留水 ====================
@@ -602,10 +664,8 @@ public class OgnaEntity extends PathfinderMob {
         super.addAdditionalSaveData(output);
         if (!this.wavePlaced.isEmpty()) {
             ValueOutput.TypedOutputList<Long> pos = output.list("OgnaWavePos", Codec.LONG);
-            ValueOutput.TypedOutputList<Boolean> water = output.list("OgnaWaveWater", Codec.BOOL);
             for (BlockPos p : this.wavePlaced) {
                 pos.add(p.asLong());
-                water.add(this.waveOriginal.getOrDefault(p, Blocks.AIR.defaultBlockState()).is(Blocks.WATER));
             }
         }
     }
@@ -613,19 +673,15 @@ public class OgnaEntity extends PathfinderMob {
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
-        // 读档 / 区块重载时攻击状态不会保留，若存档里还残留巨浪水方块立即清理
+        // 读档 / 区块重载时攻击状态不会保留，若存档里还残留巨浪水方块立即填回空气
         List<Long> pos = new ArrayList<>();
         input.listOrEmpty("OgnaWavePos", Codec.LONG).forEach(pos::add);
         if (!pos.isEmpty() && this.level() instanceof ServerLevel serverLevel) {
-            List<Boolean> water = new ArrayList<>();
-            input.listOrEmpty("OgnaWaveWater", Codec.BOOL).forEach(water::add);
-            for (int i = 0; i < pos.size(); i++) {
-                BlockPos p = BlockPos.of(pos.get(i));
-                boolean wasWater = i < water.size() && Boolean.TRUE.equals(water.get(i));
+            for (Long packed : pos) {
+                BlockPos p = BlockPos.of(packed);
                 BlockState current = serverLevel.getBlockState(p);
                 if (current.is(Blocks.WATER) || current.isAir()) {
-                    serverLevel.setBlock(p,
-                        wasWater ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+                    serverLevel.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
                 }
             }
         }

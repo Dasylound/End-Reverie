@@ -12,7 +12,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -46,7 +45,7 @@ public class OgnaWaterCannon extends ThrowableItemProjectile {
 
     @Override
     protected Item getDefaultItem() {
-        return Items.SNOWBALL;
+        return EndReverie.OGNA_WATER_CANNON_ITEM.get();
     }
 
     @Override

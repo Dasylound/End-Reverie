@@ -133,5 +133,6 @@
   "item.minecraft.potion.effect.end_reverie.mighty_potion": "Potion of Mighty Grip",
   "potion.end_reverie.mighty_potion": "Potion of Mighty Grip",
   "entity.end_reverie.ogna": "Ogna Gushifarusha the Sea Dragon",
-  "item.end_reverie.ogna_spawn_egg": "Ogna Spawn Egg"
+  "item.end_reverie.ogna_spawn_egg": "Ogna Spawn Egg",
+  "item.end_reverie.ogna_water_cannon": "Ogna Toxic Water Cannon"
 }

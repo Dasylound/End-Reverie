@@ -886,6 +886,10 @@ public final class EndReverie {
             .component(DataComponents.ENTITY_DATA,
                 TypedEntityData.of(OGNA.get(), new CompoundTag())))
     );
+    /** 海龙毒水炮投射物的渲染物品（蓝色水面球，仅供投掷物外观使用） */
+    public static final RegistryObject<Item> OGNA_WATER_CANNON_ITEM = ITEMS.register("ogna_water_cannon",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("ogna_water_cannon")))
+    );
     /** 海龙吐出的有毒水炮（放大 12 倍雪球，即 4 倍基础上再 ×3） */
     public static final RegistryObject<EntityType<OgnaWaterCannon>> OGNA_WATER_CANNON =
         ENTITY_TYPES.register("ogna_water_cannon",
