@@ -1,3 +1,6 @@
 {
-  "parent": "minecraft:block/smithing_table"
+  "model": {
+    "type": "minecraft:model",
+    "model": "end_reverie:item/quench_table"
+  }
 }

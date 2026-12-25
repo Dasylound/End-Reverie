@@ -7,10 +7,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 
-/** 淬炼台 GUI：按 cuilian.png 对齐，圆形下方的 16×16 区域绘制影化粉热量条。 */
+/** 淬炼台 GUI：按 quench_table.png 对齐，圆形下方的 16×16 区域绘制影化粉热量条。 */
 public class QuenchTableScreen extends AbstractContainerScreen<QuenchTableMenu> {
     private static final Identifier TEXTURE =
-        Identifier.fromNamespaceAndPath("end_reverie", "textures/gui/cuilian.png");
+        Identifier.fromNamespaceAndPath("end_reverie", "textures/gui/quench_table.png");
     private static final int WIDTH = 216;
     private static final int HEIGHT = 176;
 

@@ -1,3 +1,6 @@
 {
-  "parent": "end_reverie:block/sleeping_fungus"
+  "model": {
+    "type": "minecraft:model",
+    "model": "end_reverie:item/sleeping_fungus"
+  }
 }
