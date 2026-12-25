@@ -90,44 +90,47 @@ public final class FungusEvents {
 
     /** 给末影类生物挂上「避绯菌 / 被睡菌与幕吸引」目标。 */
     public static void onEntityJoin(EntityJoinLevelEvent event) {
-        if (event.getLevel().isClientSide() || event.loadedFromDisk()) return;
+        if (event.getLevel().isClientSide()) return;
         if (event.getEntity() instanceof EnderMan enderman) {
+            enderman.goalSelector.removeAllGoals(g -> g instanceof FungusReactionGoal);
             enderman.goalSelector.addGoal(1, new FungusReactionGoal(enderman));
         }
     }
 
+    /**
+     * 只在附近确有绯菌（逃离）或睡菌/幕（小概率吸引）时才启用，
+     * 避免常驻占用 MOVE 权限把末影人原版漫游/追击目标全部挤掉。
+     */
     private static final class FungusReactionGoal extends Goal {
         private final PathfinderMob mob;
-        private int cooldown;
+        private BlockPos fleeFrom;
+        private BlockPos attractTo;
+        private int nextScanTick;
 
         private FungusReactionGoal(PathfinderMob mob) {
             this.mob = mob;
             this.setFlags(EnumSet.of(Goal.Flag.MOVE));
         }
 
-        @Override public boolean canUse() { return true; }
-        @Override public boolean requiresUpdateEveryTick() { return false; }
+        @Override
+        public boolean canUse() {
+            if (mob.level().isClientSide() || mob.tickCount < nextScanTick) return false;
+            nextScanTick = mob.tickCount + 10;
+            fleeFrom = findNearbyFungus();
+            // 睡菌与幕不恐吓，小概率吸引末影类生物来到附近
+            attractTo = fleeFrom == null && mob.level().random.nextInt(20) == 0 ? findAttraction() : null;
+            return fleeFrom != null || attractTo != null;
+        }
 
         @Override
-        public void tick() {
-            if (--cooldown > 0 || mob.level().isClientSide()) return;
-            cooldown = 10;
-            BlockPos pos = mob.blockPosition();
-            BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-            BlockPos fleeFrom = null;
-            // 远离绯菌：半径 6 格内扫描
-            for (int dx = -FLEE_RADIUS; dx <= FLEE_RADIUS && fleeFrom == null; dx++) {
-                for (int dz = -FLEE_RADIUS; dz <= FLEE_RADIUS && fleeFrom == null; dz++) {
-                    for (int dy = -2; dy <= 2; dy++) {
-                        cursor.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz);
-                        if (mob.level().getBlockState(cursor).is(EndReverie.CRIMSON_FUNGUS_BLOCK.get())) {
-                            fleeFrom = cursor.immutable();
-                            break;
-                        }
-                    }
-                }
-            }
+        public boolean canContinueToUse() {
+            return (fleeFrom != null || attractTo != null) && mob.getNavigation().isInProgress();
+        }
+
+        @Override
+        public void start() {
             if (fleeFrom != null) {
+                BlockPos pos = mob.blockPosition();
                 // 参考苦力怕远离猫：以远离方向 6 格外为目标点，速度 1.2
                 double dx = pos.getX() - fleeFrom.getX();
                 double dz = pos.getZ() - fleeFrom.getZ();
@@ -136,26 +139,49 @@ public final class FungusEvents {
                 double tx = pos.getX() + dx / len * FLEE_RADIUS;
                 double tz = pos.getZ() + dz / len * FLEE_RADIUS;
                 mob.getNavigation().moveTo(tx, pos.getY(), tz, FLEE_SPEED);
-                return;
+            } else if (attractTo != null) {
+                mob.getNavigation().moveTo(attractTo.getX() + 0.5D, attractTo.getY(), attractTo.getZ() + 0.5D, 1.0D);
             }
-            // 睡菌与幕不恐吓，小概率吸引末影类生物来到附近
-            if (mob.level().random.nextInt(20) != 0) return;
-            BlockPos attractTo = null;
-            for (int dx = -ATTRACT_RADIUS; dx <= ATTRACT_RADIUS && attractTo == null; dx += 2) {
-                for (int dz = -ATTRACT_RADIUS; dz <= ATTRACT_RADIUS && attractTo == null; dz += 2) {
-                    for (int dy = -3; dy <= 3; dy++) {
+        }
+
+        @Override
+        public void stop() {
+            fleeFrom = null;
+            attractTo = null;
+            mob.getNavigation().stop();
+        }
+
+        private BlockPos findNearbyFungus() {
+            BlockPos pos = mob.blockPosition();
+            BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+            for (int dx = -FLEE_RADIUS; dx <= FLEE_RADIUS; dx++) {
+                for (int dz = -FLEE_RADIUS; dz <= FLEE_RADIUS; dz++) {
+                    for (int dy = -2; dy <= 2; dy++) {
                         cursor.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz);
-                        if (mob.level().getBlockState(cursor).is(EndReverie.SLEEPING_FUNGUS_BLOCK.get())
-                            || mob.level().getFluidState(cursor).getType().isSame(EndReverie.MO_SOURCE.get())) {
-                            attractTo = cursor.immutable();
-                            break;
+                        if (mob.level().getBlockState(cursor).is(EndReverie.CRIMSON_FUNGUS_BLOCK.get())) {
+                            return cursor.immutable();
                         }
                     }
                 }
             }
-            if (attractTo != null) {
-                mob.getNavigation().moveTo(attractTo.getX() + 0.5D, attractTo.getY(), attractTo.getZ() + 0.5D, 1.0D);
+            return null;
+        }
+
+        private BlockPos findAttraction() {
+            BlockPos pos = mob.blockPosition();
+            BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+            for (int dx = -ATTRACT_RADIUS; dx <= ATTRACT_RADIUS; dx += 2) {
+                for (int dz = -ATTRACT_RADIUS; dz <= ATTRACT_RADIUS; dz += 2) {
+                    for (int dy = -3; dy <= 3; dy++) {
+                        cursor.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz);
+                        if (mob.level().getBlockState(cursor).is(EndReverie.SLEEPING_FUNGUS_BLOCK.get())
+                            || mob.level().getFluidState(cursor).getType().isSame(EndReverie.MO_SOURCE.get())) {
+                            return cursor.immutable();
+                        }
+                    }
+                }
             }
+            return null;
         }
     }
 }
