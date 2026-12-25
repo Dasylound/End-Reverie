@@ -20,14 +20,14 @@ public abstract class FrenziedEndermanPortalMixin {
     private static final int RED = 0xE62020;
 
     @Redirect(
-        method = "teleport(DDD)Z",
+        method = "aiStep",
         at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/Level;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V")
     )
     private void endReverie$redTeleportParticles(
         Level level, ParticleOptions particle, double x, double y, double z,
         double vx, double vy, double vz) {
-        if ((Object) this instanceof FrenziedEnderManEntity) {
+        if ((Object) this instanceof FrenziedEnderManEntity && particle == ParticleTypes.PORTAL) {
             level.addParticle(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, RED),
                 x, y, z, vx, vy, vz);
         } else {

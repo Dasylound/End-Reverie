@@ -41,6 +41,7 @@
       "method:hurt": "hurt"
     },
     "FrenziedEndermanPortalMixin": {
+      "method:aiStep": "aiStep",
       "method:addParticle": "addParticle"
     }
   }
