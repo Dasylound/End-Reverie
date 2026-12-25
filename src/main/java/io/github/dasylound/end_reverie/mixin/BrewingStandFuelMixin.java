@@ -1,6 +1,7 @@
 package io.github.dasylound.end_reverie.mixin;
 
 import io.github.dasylound.end_reverie.ShadowBrewFuel;
+import io.github.dasylound.end_reverie.accessor.BrewingStandAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;

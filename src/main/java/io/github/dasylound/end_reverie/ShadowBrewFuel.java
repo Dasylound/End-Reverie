@@ -28,7 +28,7 @@ public final class ShadowBrewFuel {
 
     /**
      * 返回 true 时应当取消本次 serverTick。
-     * fuel / brewTime 由 {@link io.github.dasylound.end_reverie.mixin.BrewingStandAccessor} 提供。
+     * fuel / brewTime 由 {@link io.github.dasylound.end_reverie.accessor.BrewingStandAccessor} 提供。
      */
     public static boolean shouldBlockTick(BrewingStandBlockEntity stand, int fuel, int brewTime) {
         ItemStack fuelStack = stand.getItem(4);
