@@ -162,5 +162,16 @@
   "potion.end_reverie.mighty_potion": "Potion of Mighty Grip",
   "entity.end_reverie.end_guardian": "Ender Guardian",
   "entity.end_reverie.ogna": "Ogna Gushifarusha the Sea Dragon",
-  "item.end_reverie.ogna_spawn_egg": "Ogna Spawn Egg"
+  "item.end_reverie.ogna_spawn_egg": "Ogna Spawn Egg",
+  "attribute.end_reverie.undead_resistance": "Undead Attribute Resistance",
+  "item.end_reverie.bailing_alloy": "Bailing Alloy",
+  "item.end_reverie.bailing_boots": "Bailing Alloy Boots",
+  "item.end_reverie.bailing_chestplate": "Bailing Alloy Chestplate",
+  "item.end_reverie.bailing_helmet": "Bailing Alloy Helmet",
+  "item.end_reverie.bailing_leggings": "Bailing Alloy Leggings",
+  "item.end_reverie.transcendence_template": "Transcendence Template",
+  "item.end_reverie.transcendence_template.additions_slot_description": "Place Shan Dai Qing here",
+  "item.end_reverie.transcendence_template.applies_to": "Netherite Armor",
+  "item.end_reverie.transcendence_template.base_slot_description": "Place a piece of Netherite Armor here",
+  "item.end_reverie.transcendence_template.ingredients": "Shan Dai Qing"
 }
