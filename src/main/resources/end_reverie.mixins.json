@@ -4,8 +4,8 @@
   "package": "io.github.dasylound.end_reverie.mixin",
   "compatibilityLevel": "JAVA_21",
   "refmap": "end_reverie.refmap.json",
-  "mixins": ["CropBlockMixin", "GrindstoneSlotMixin", "RedstoneBlockerMixin", "RedstoneWireEvaluatorMixin", "OverworldBiomeBuilderMixin", "SurfaceRuleMixin", "BrewingStandFuelMixin", "EnderDragonBuffMixin", "FrenziedEndermanPortalMixin"],
-  "client": ["SilverFoilMixin", "SilverSpecialFoilMixin", "SilverGlintBufferMixin"],
+  "mixins": ["CropBlockMixin", "GrindstoneSlotMixin", "RedstoneBlockerMixin", "RedstoneWireEvaluatorMixin", "OverworldBiomeBuilderMixin", "SurfaceRuleMixin", "BrewingStandFuelMixin", "EnderDragonBuffMixin", "FrenziedEndermanPortalMixin", "EnderDragonBreathRateMixin"],
+  "client": ["SilverFoilMixin", "SilverSpecialFoilMixin", "SilverGlintBufferMixin", "EnderDragonHornsMixin"],
   "server": [],
   "injectors": {
     "defaultRequire": 1

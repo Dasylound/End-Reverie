@@ -1122,8 +1122,8 @@ public final class EndReverie {
     public static final RegistryObject<EntityType<EnderGuardianEntity>> END_GUARDIAN =
         ENTITY_TYPES.register("end_guardian",
             () -> EntityType.Builder.<EnderGuardianEntity>of(EnderGuardianEntity::new, MobCategory.MONSTER)
-                .sized(1.4F, 2.7F)
-                .clientTrackingRange(16)
+                .sized(1.4F, 5.0F)
+                .clientTrackingRange(32)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_guardian")))
         );
     /** Boss 掉落物：与南瓜头合成空灵南瓜头 */
