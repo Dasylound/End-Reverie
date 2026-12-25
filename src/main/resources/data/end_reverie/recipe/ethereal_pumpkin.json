@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:carved_pumpkin",
+    "end_reverie:red_ender_eye"
+  ],
+  "result": {
+    "id": "end_reverie:ethereal_pumpkin",
+    "count": 1
+  }
+}
