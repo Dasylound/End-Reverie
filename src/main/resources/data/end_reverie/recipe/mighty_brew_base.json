@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "end_reverie:mighty_tentacle",
+    "end_reverie:wild_claws",
+    "end_reverie:silver_powder"
+  ],
+  "result": {
+    "id": "end_reverie:mighty_brew_base",
+    "count": 1
+  }
+}
