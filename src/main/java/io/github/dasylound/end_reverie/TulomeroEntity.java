@@ -258,6 +258,8 @@ public class TulomeroEntity extends PathfinderMob {
 
     public boolean canPreyOn(LivingEntity living) {
         // 与海龙欧格娜·古希法路莎互为敌对，不受远离陆地条件限制
+        if (living instanceof net.minecraft.world.entity.player.Player player
+            && OceanPactEvents.isProtected(player, TulomeroEntity.this)) return false;
         return living != this && living.isAlive()
             && (living.getType() == EndReverie.OGNA.get() || isSeaPrey(living) || isSurfacePrey(living));
     }

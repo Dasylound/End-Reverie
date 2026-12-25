@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "end_reverie:tulomero_eye",
+    "minecraft:glowstone_dust",
+    "minecraft:ender_eye"
+  ],
+  "result": {
+    "id": "end_reverie:root_brew_base",
+    "count": 1
+  }
+}

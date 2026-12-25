@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "end_reverie:ogna_scale",
+    "end_reverie:ogna_horn",
+    "end_reverie:shadow_powder"
+  ],
+  "result": {
+    "id": "end_reverie:ocean_brew_base",
+    "count": 1
+  }
+}

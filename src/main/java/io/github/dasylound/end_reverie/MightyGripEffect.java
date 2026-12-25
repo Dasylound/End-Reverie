@@ -15,7 +15,7 @@ public class MightyGripEffect extends MobEffect {
     public static final double ATTACK_BONUS = 2.0D;
 
     public MightyGripEffect() {
-        super(MobEffectCategory.BENEFICIAL, 0x2B3F5C);
+        super(MobEffectCategory.BENEFICIAL, 0xE87634);
         this.addAttributeModifier(Attributes.ATTACK_DAMAGE,
             Identifier.fromNamespaceAndPath(EndReverie.MODID, "mighty_grip_attack"),
             ATTACK_BONUS, AttributeModifier.Operation.ADD_VALUE);

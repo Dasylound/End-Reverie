@@ -37,6 +37,10 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
     private static final float PIVOT_Z = 3.0F;
     /** 常态闭嘴角度（下颚板贴合上颚下沿）；攻击时归零即还原 Blockbench 的张嘴姿态 */
     private static final float JAW_CLOSED = -0.6981F;
+    /** 待机游动频率与幅度：与 {@link OgnaEntity#currentHeadRot()} 共用，保证服务端嘴部锚点与客户端动画同步 */
+    public static final float IDLE_FREQ = 0.035F;
+    public static final float IDLE_HEAD_AMP = 0.18F;
+    public static final float IDLE_TAIL_AMP = 0.22F;
 
     private final ModelPart root;
     private final ModelPart headNeck;
@@ -268,20 +272,21 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
     @Override
     public void setupAnim(OgnaRenderer.OgnaRenderState state) {
         float phase = state.animTick;
-        // 常态：头颈与尾段缓慢起伏，仿佛在海中游弋
-        float idleHead = Mth.sin(phase * 0.045F) * 0.06F;
-        float idleTail = Mth.sin(phase * 0.045F + 1.1F) * 0.08F;
+        // 常态：头颈与尾段反相起伏并轻微左右摆尾，仿佛在海中游弋
+        float idleHead = Mth.sin(phase * IDLE_FREQ) * IDLE_HEAD_AMP;
+        float idleTail = Mth.sin(phase * IDLE_FREQ + 1.1F) * IDLE_TAIL_AMP;
         float headRot = idleHead;
         float tailRot = idleTail;
-        float bodyYaw = 0.0F;
+        float bodyYaw = Mth.sin(phase * IDLE_FREQ * 0.5F) * 0.10F;
         float jawRot = JAW_CLOSED; // 常态闭嘴
 
         switch (state.attackState) {
-            case 1 -> { // 张嘴撕咬：下颚张开至 Blockbench 截图姿态，头颈俯首咬下再闭嘴
+            case 1 -> { // 张嘴撕咬：下颚张开至 Blockbench 截图姿态，头颈下俯咬向目标再闭嘴
                 float t = Mth.clamp(phase / 34.0F, 0.0F, 1.0F);
                 float bite = t < 0.42F ? Mth.sin(t / 0.42F * (float) Math.PI * 0.5F)
                     : Math.max(0.0F, 1.0F - (t - 0.42F) / 0.58F);
-                headRot -= bite * 0.42F;
+                // zRot 正角使头颈下俯、嘴部降低并前伸，与 OgnaEntity.currentHeadRot / mouthPos 一致
+                headRot += bite * 0.75F;
                 tailRot += bite * 0.10F;
                 jawRot = JAW_CLOSED * (1.0F - bite);
             }

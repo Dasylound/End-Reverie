@@ -12,7 +12,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -23,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * 海龙欧格娜·古希法路莎吐出的有毒水炮：放大 12 倍的雪球（ThrownItemRenderer 12.0F，体积为之前 4 倍版的 3 倍）。
- * 命中实体或方块时爆炸，对落点周围所有非海洋生物造成 32 点伤害与中毒，并冲毁附近方块。
+ * 命中实体或方块时爆炸，对落点周围所有非海洋生物（不含溺尸）造成 32 点伤害与中毒，并冲毁附近方块。
  */
 public class OgnaWaterCannon extends ThrowableItemProjectile {
 
@@ -41,17 +40,22 @@ public class OgnaWaterCannon extends ThrowableItemProjectile {
         this(EndReverie.OGNA_WATER_CANNON.get(), level);
         this.setOwner(owner);
         this.setPos(owner.getX() + direction.x * 8.0D, owner.getY() + 12.0D, owner.getZ() + direction.z * 8.0D);
-        this.shoot(direction.x, direction.y + 0.08D, direction.z, 1.35F, 0.0F);
+        this.shoot(direction.x, direction.y, direction.z, 1.35F, 0.0F);
     }
 
     @Override
     protected Item getDefaultItem() {
-        return Items.SNOWBALL;
+        return EndReverie.OGNA_WATER_CANNON_ITEM.get();
     }
 
     @Override
     public void tick() {
         super.tick();
+        // 清场进入平静态后，仍在飞行的水炮提前消散，不再产生无意义爆炸
+        if (this.getOwner() instanceof OgnaEntity ogna && !ogna.isCombatActive() && !this.level().isClientSide()) {
+            this.discard();
+            return;
+        }
         if (this.level() instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.SPLASH, this.getX(), this.getY(), this.getZ(), 2,
                 0.35D, 0.35D, 0.35D, 0.02D);
@@ -65,6 +69,18 @@ public class OgnaWaterCannon extends ThrowableItemProjectile {
 
     @Override
     protected void onHitEntity(EntityHitResult result) {
+        // 溺尸不是海龙目标：不触发直击伤害，也不爆炸
+        if (result.getEntity().getType() == EntityType.DROWNED) {
+            this.discard();
+            return;
+        }
+        // 海洋庇佑且未被激怒的玩家同样不受水炮影响
+        if (result.getEntity() instanceof net.minecraft.world.entity.player.Player player
+            && OceanPactEvents.isProtected(player,
+                this.getOwner() instanceof LivingEntity owner ? owner : null)) {
+            this.discard();
+            return;
+        }
         super.onHitEntity(result);
         this.explode(result.getEntity());
     }
@@ -88,9 +104,12 @@ public class OgnaWaterCannon extends ThrowableItemProjectile {
         for (LivingEntity living : serverLevel.getEntitiesOfClass(LivingEntity.class, area)) {
             if (living == this.getOwner() || !living.isAlive()) continue;
             if (living.getType() == EndReverie.OGNA.get()) continue;
+            if (living.getType() == EntityType.DROWNED) continue;
             // 创造 / 旁观玩家不受海龙敌意（与 OgnaEntity.isPreyType 一致）
             if (living instanceof net.minecraft.world.entity.player.Player player
-                && (player.isCreative() || player.isSpectator())) continue;
+                && (player.isCreative() || player.isSpectator()
+                    || OceanPactEvents.isProtected(player,
+                        this.getOwner() instanceof LivingEntity owner ? owner : null))) continue;
             // 海怪图洛美罗与海龙互为敌对，水炮同样可命中
             if (living.getType() != EndReverie.TULOMERO.get()
                 && living.getType().is(EntityTypeTags.AQUATIC)) continue;

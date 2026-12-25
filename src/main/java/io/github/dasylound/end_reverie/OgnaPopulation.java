@@ -75,9 +75,10 @@ public final class OgnaPopulation {
                 double angle = (attempt / 24.0D) * Math.PI * 2.0D + level.random.nextDouble() * 0.2D;
                 int x = origin.getX() + (int) Math.round(Math.cos(angle) * radius);
                 int z = origin.getZ() + (int) Math.round(Math.sin(angle) * radius);
-                // 海面下 12 格处（水深 ≥16，海龙体型巨大，需留出上方空间）
+                // 生成点放海面下 12 格；isOpenDeepSea 自起点向上检查水柱，
+                // 故从海面下 28 格起查 16 格，确认其下方确有 ≥16 格深水
                 BlockPos pos = new BlockPos(x, sea - 12, z);
-                if (OgnaEntity.isOpenDeepSea(level, pos, 16)
+                if (OgnaEntity.isOpenDeepSea(level, new BlockPos(x, sea - 28, z), 16)
                     && OgnaRegistry.hasSpacing(level, x, z)) {
                     return pos;
                 }

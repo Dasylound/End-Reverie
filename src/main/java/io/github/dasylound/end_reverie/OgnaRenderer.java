@@ -3,7 +3,11 @@ package io.github.dasylound.end_reverie;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -42,5 +46,22 @@ public class OgnaRenderer extends MobRenderer<OgnaEntity, OgnaRenderer.OgnaRende
     @Override
     public Identifier getTextureLocation(OgnaRenderState state) {
         return TEXTURE;
+    }
+
+    /**
+     * 海龙模型高约 43 格，但碰撞箱只有 6×6，默认光照探针落在脚底附近的深水里，
+     * 于是整条龙（包括露出水面的头颈）都按深水光照渲染成黑影。
+     * 改为取探针、头部高度与海面三处的最高天光，并给深海保底亮度，保留蓝色鳞片观感。
+     */
+    @Override
+    protected int getSkyLightLevel(OgnaEntity entity, BlockPos pos) {
+        Level level = entity.level();
+        int maxY = level.getMinY() + level.getHeight() - 1;
+        int headY = Mth.clamp(pos.getY() + 34, level.getMinY(), maxY);
+        int seaY = Mth.clamp(level.getSeaLevel(), level.getMinY(), maxY);
+        int light = Math.max(level.getBrightness(LightLayer.SKY, pos),
+            level.getBrightness(LightLayer.SKY, pos.atY(headY)));
+        light = Math.max(light, level.getBrightness(LightLayer.SKY, pos.atY(seaY)));
+        return Math.max(light, 10);
     }
 }
