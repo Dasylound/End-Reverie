@@ -169,5 +169,16 @@
   "item.end_reverie.ocean_brew_base": "Ocean Brew Base",
   "item.minecraft.potion.effect.end_reverie.ocean_potion": "Ocean Potion",
   "potion.end_reverie.ocean_potion": "Ocean Potion",
-  "effect.end_reverie.ocean_attunement": "Ocean Attunement"
+  "effect.end_reverie.ocean_attunement": "Ocean Attunement",
+  "item.end_reverie.tulomero_eye": "Tulomero Eye",
+  "item.end_reverie.kraken_ink_sac": "Kraken Ink Sac",
+  "item.end_reverie.dragon_sinew": "Dragon Sinew",
+  "item.end_reverie.gushifarusha_tooth": "Gushifarusha's Tooth",
+  "item.end_reverie.root_brew_base": "Root Brew Base",
+  "item.minecraft.potion.effect.end_reverie.root_potion": "Potion of Roots",
+  "potion.end_reverie.root_potion": "Potion of Roots",
+  "effect.end_reverie.root_spectate": "Rooted",
+  "entity.end_reverie.ender_sprite": "Ender Sprite",
+  "item.end_reverie.ender_sprite_spawn_egg": "Ender Sprite Spawn Egg",
+  "item.end_reverie.bottled_ender_sprite": "Bottled Ender Sprite"
 }

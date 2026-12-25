@@ -79,10 +79,37 @@ public final class OceanPactEvents {
         return isProtected(player, attacker);
     }
 
-    /** 空手右键空气（仅客户端 post）：发自定义包给服务端 */
+    /**
+     * 空手右键空气（仅客户端 post）：发自定义包给服务端。
+     * 注意 Forge 只在「主手空 且 准星 HitResult 为 MISS」时才 post RightClickEmpty，
+     * 因此准星指向末影守卫等实体或方块时不会触发，需靠下面两个入口补齐。
+     */
     public static void onRightClickEmpty(PlayerInteractEvent.RightClickEmpty event) {
+        if (!event.getLevel().isClientSide()) return;
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
         OceanWaveNetwork.sendToServer();
+    }
+
+    /** 准星指向实体（如末影守卫）时：空手右键同样可掀起巨浪，且不取消原交互 */
+    public static boolean onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) return false;
+        if (event.getLevel().isClientSide()) {
+            OceanWaveNetwork.sendToServer();
+        } else {
+            tryCast(event.getEntity(), event.getHand());
+        }
+        return false;
+    }
+
+    /** 准星指向方块时：空手右键同样可掀起巨浪，且不取消原交互 */
+    public static boolean onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) return false;
+        if (event.getLevel().isClientSide()) {
+            OceanWaveNetwork.sendToServer();
+        } else {
+            tryCast(event.getEntity(), event.getHand());
+        }
+        return false;
     }
 
     /** 服务端收到客户端巨浪请求 */
@@ -99,7 +126,10 @@ public final class OceanPactEvents {
     private static void tryCast(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return;
         if (!(player.level() instanceof ServerLevel level)) return;
-        if (!player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()) return;
+        if (!player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()) {
+            System.out.println("[OceanWave] right-click ignored: hand not empty");
+            return;
+        }
         if (!OceanAttunementPermanent.hasAttunement(player)) {
             System.out.println("[OceanWave] right-click ignored: no attunement");
             return;

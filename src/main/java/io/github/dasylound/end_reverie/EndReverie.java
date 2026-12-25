@@ -141,6 +141,16 @@ public final class EndReverie {
                 net.minecraft.world.effect.MobEffectInstance.INFINITE_DURATION,
                 0, false, false, true)
         ));
+    // 根源药水相关的状态效果与药水：喝下后进入 60 秒旁观者模式，结束后恢复原模式与坐标
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> ROOT_SPECTATE =
+        EFFECTS.register("root_spectate", RootSpectateEffect::new);
+    public static final RegistryObject<net.minecraft.world.item.alchemy.Potion> ROOT_POTION =
+        POTIONS.register("root_potion", () -> new net.minecraft.world.item.alchemy.Potion(
+            "end_reverie.root_potion",
+            new net.minecraft.world.effect.MobEffectInstance(
+                ROOT_SPECTATE.getHolder().orElseThrow(),
+                1200, 0, false, false, true)
+        ));
     // 数据组件注册器（银特质：临时附魔状态）
     public static final DeferredRegister<DataComponentType<?>> DATA_COMPONENTS =
         DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
@@ -1186,6 +1196,26 @@ public final class EndReverie {
     public static final RegistryObject<Item> OGNA_WATER_CANNON_ITEM = ITEMS.register("ogna_water_cannon",
         () -> new Item(new Item.Properties().setId(ITEMS.key("ogna_water_cannon")))
     );
+    /** 海怪图洛美罗掉落材料：图洛美罗之眼（追加在末尾，避免已有物品 ID 变动） */
+    public static final RegistryObject<Item> TULOMERO_EYE = ITEMS.register("tulomero_eye",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("tulomero_eye")))
+    );
+    /** 海怪图洛美罗掉落材料：海怪墨囊 */
+    public static final RegistryObject<Item> KRAKEN_INK_SAC = ITEMS.register("kraken_ink_sac",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("kraken_ink_sac")))
+    );
+    /** 海龙掉落材料：龙筋 */
+    public static final RegistryObject<Item> DRAGON_SINEW = ITEMS.register("dragon_sinew",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_sinew")))
+    );
+    /** 海龙掉落材料：古希法路莎之齿 */
+    public static final RegistryObject<Item> GUSHIFARUSHA_TOOTH = ITEMS.register("gushifarusha_tooth",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("gushifarusha_tooth")))
+    );
+    /** 根源药引：图洛美罗之眼 + 荧石粉 + 末影之眼合成，与粗制药水酿成根源药水 */
+    public static final RegistryObject<Item> ROOT_BREW_BASE = ITEMS.register("root_brew_base",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("root_brew_base")))
+    );
     /** 海龙吐出的有毒水炮（放大 12 倍雪球，即 4 倍基础上再 ×3） */
     public static final RegistryObject<EntityType<OgnaWaterCannon>> OGNA_WATER_CANNON =
         ENTITY_TYPES.register("ogna_water_cannon",
@@ -1193,6 +1223,28 @@ public final class EndReverie {
                 .sized(1.0F, 1.0F)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("ogna_water_cannon")))
         );
+
+    // ==================== 末影精灵（生命30/速度1/护甲0/击退抗性0，亲和末影人、怕玩家、玻璃瓶可捕捉）====================
+    public static final RegistryObject<EntityType<EnderSpriteEntity>> ENDER_SPRITE =
+        ENTITY_TYPES.register("ender_sprite",
+            () -> EntityType.Builder.<EnderSpriteEntity>of(EnderSpriteEntity::new, MobCategory.CREATURE)
+                .sized(0.6F, 1.0F)
+                .eyeHeight(0.8F)
+                .clientTrackingRange(8)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("ender_sprite")))
+        );
+    public static final RegistryObject<Item> ENDER_SPRITE_SPAWN_EGG = ITEMS.register("ender_sprite_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("ender_sprite_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(ENDER_SPRITE.get(), new CompoundTag())))
+    );
+    /** 瓶装末影精灵：玻璃瓶捕捉末影精灵所得，右键可再放出 */
+    public static final RegistryObject<Item> BOTTLED_ENDER_SPRITE = ITEMS.register("bottled_ender_sprite",
+        () -> new BottledEnderSpriteItem(new Item.Properties()
+            .setId(ITEMS.key("bottled_ender_sprite"))
+            .stacksTo(16))
+    );
 
     /** 石化石像鬼方块：仅保留注册以兼容早期存档残留方块，新生成的石像鬼白天不再放置（脚底直接贴地） */
     public static final RegistryObject<Block> PETRIFIED_GARGOYLE = BLOCKS.register("petrified_gargoyle",
@@ -1248,6 +1300,8 @@ public final class EndReverie {
                 output.accept(RED_ENDER_EYE.get());
                 output.accept(ETHEREAL_PUMPKIN.get());
                 output.accept(OGNA_SPAWN_EGG.get());
+                output.accept(ENDER_SPRITE_SPAWN_EGG.get());
+                output.accept(BOTTLED_ENDER_SPRITE.get());
                 // 怪力药水：永久怪力
                 output.accept(MIGHTY_BREW_BASE.get());
                 output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
@@ -1256,6 +1310,10 @@ public final class EndReverie {
                 output.accept(OCEAN_BREW_BASE.get());
                 output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
                     net.minecraft.world.item.Items.POTION, OCEAN_POTION.getHolder().orElseThrow()));
+                // 根源药水：60 秒旁观者模式，结束后恢复原模式与坐标
+                output.accept(ROOT_BREW_BASE.get());
+                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    net.minecraft.world.item.Items.POTION, ROOT_POTION.getHolder().orElseThrow()));
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -1313,6 +1371,10 @@ public final class EndReverie {
                 output.accept(GARGOYLE_HORN.get());
                 output.accept(OGNA_SCALE.get());
                 output.accept(OGNA_HORN.get());
+                output.accept(DRAGON_SINEW.get());
+                output.accept(GUSHIFARUSHA_TOOTH.get());
+                output.accept(TULOMERO_EYE.get());
+                output.accept(KRAKEN_INK_SAC.get());
                 output.accept(MIGHTY_BREW_BASE.get());
                 // 怪力药水与药引相邻，便于查找
                 output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
@@ -1321,6 +1383,9 @@ public final class EndReverie {
                 // 海洋药水与药引相邻，便于查找
                 output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
                     net.minecraft.world.item.Items.POTION, OCEAN_POTION.getHolder().orElseThrow()));
+                output.accept(ROOT_BREW_BASE.get());
+                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    net.minecraft.world.item.Items.POTION, ROOT_POTION.getHolder().orElseThrow()));
                 output.accept(SILVER_HELMET.get());
                 output.accept(SILVER_CHESTPLATE.get());
                 output.accept(SILVER_LEGGINGS.get());
@@ -1409,7 +1474,18 @@ public final class EndReverie {
             (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingAttackEvent>) OceanPactEvents::onLivingAttack);
         PlayerInteractEvent.RightClickEmpty.BUS.addListener(OceanPactEvents::onRightClickEmpty);
         PlayerInteractEvent.RightClickItem.BUS.addListener(OceanPactEvents::onRightClickItem);
+        PlayerInteractEvent.EntityInteract.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.EntityInteract>) OceanPactEvents::onEntityInteract);
+        PlayerInteractEvent.RightClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) OceanPactEvents::onRightClickBlock);
         net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(OceanWave::onLevelTick);
+        // 根源药水：60 秒旁观者模式与恢复
+        net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(RootBrewing::register);
+        net.minecraftforge.event.entity.living.MobEffectEvent.Added.BUS.addListener(RootSpectateEvents::onEffectAdded);
+        net.minecraftforge.event.entity.living.MobEffectEvent.Expired.BUS.addListener(RootSpectateEvents::onEffectExpired);
+        net.minecraftforge.event.entity.living.MobEffectEvent.Remove.BUS.addListener(RootSpectateEvents::onEffectRemove);
+        net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.BUS.addListener(RootSpectateEvents::onPlayerLoggedIn);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(RootSpectateEvents::onPlayerTick);
         // 数据组件（银特质）
         DATA_COMPONENTS.register(modBusGroup);
         PLACEMENT_MODIFIER_TYPES.register(modBusGroup);
@@ -1533,6 +1609,11 @@ public final class EndReverie {
 
         // Register our mod's ForgeConfigSpec so that Forge can create and load the config file for us
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+
+        // 三种新末药水专属贴图：必须在 AddPackFindersEvent 触发前（mod 构造期）注册虚拟覆盖包
+        if (net.minecraftforge.fml.loading.FMLLoader.getDist() == net.minecraftforge.api.distmarker.Dist.CLIENT) {
+            PotionModelPack.init();
+        }
     }
 
     /** 注册吸血鬼系、召唤物、石像鬼与狼人属性 */
@@ -1547,6 +1628,7 @@ public final class EndReverie {
         event.put(END_PORTAL_GUARDIAN.get(), EndPortalGuardianEntity.createAttributes().build());
         event.put(OGNA.get(), OgnaEntity.createAttributes().build());
         event.put(END_GUARDIAN.get(), EnderGuardianEntity.createAttributes().build());
+        event.put(ENDER_SPRITE.get(), EnderSpriteEntity.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -1580,6 +1662,10 @@ public final class EndReverie {
         event.register(OGNA.get(), SpawnPlacementTypes.IN_WATER,
             net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR,
             OgnaEntity::checkOgnaSpawnRules,
+            SpawnPlacementRegisterEvent.Operation.REPLACE);        // 末影精灵：不自然生成（只能通过刷怪蛋或瓶装末影精灵放出获得）
+        event.register(ENDER_SPRITE.get(), SpawnPlacementTypes.ON_GROUND,
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            (type, level, reason, pos, random) -> false,
             SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 
@@ -1595,6 +1681,7 @@ public final class EndReverie {
         event.registerLayerDefinition(EndPortalGuardianModel.LAYER_LOCATION, EndPortalGuardianModel::createBodyLayer);
         event.registerLayerDefinition(OgnaModel.LAYER_LOCATION, OgnaModel::createBodyLayer);
         event.registerLayerDefinition(EnderGuardianModel.LAYER_LOCATION, EnderGuardianModel::createBodyLayer);
+        event.registerLayerDefinition(EnderSpriteModel.LAYER_LOCATION, EnderSpriteModel::createBodyLayer);
     }
 
     /** 注册实体渲染器（客户端） */
@@ -1616,6 +1703,7 @@ public final class EndReverie {
         event.registerEntityRenderer(END_PORTAL_GUARDIAN.get(), EndPortalGuardianRenderer::new);
         event.registerEntityRenderer(OGNA.get(), OgnaRenderer::new);
         event.registerEntityRenderer(END_GUARDIAN.get(), EnderGuardianRenderer::new);
+        event.registerEntityRenderer(ENDER_SPRITE.get(), EnderSpriteRenderer::new);
         // 水炮体积在 4 倍雪球基础上再放大 3 倍 → 12 倍
         event.registerEntityRenderer(OGNA_WATER_CANNON.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 12.0F, true));

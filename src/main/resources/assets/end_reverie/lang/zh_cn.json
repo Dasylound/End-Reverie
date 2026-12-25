@@ -180,5 +180,16 @@
   "item.end_reverie.ocean_brew_base": "海洋药引",
   "item.minecraft.potion.effect.end_reverie.ocean_potion": "海洋药水",
   "potion.end_reverie.ocean_potion": "海洋药水",
-  "effect.end_reverie.ocean_attunement": "海洋庇佑"
+  "effect.end_reverie.ocean_attunement": "海洋庇佑",
+  "item.end_reverie.tulomero_eye": "图洛美罗之眼",
+  "item.end_reverie.kraken_ink_sac": "海怪墨囊",
+  "item.end_reverie.dragon_sinew": "龙筋",
+  "item.end_reverie.gushifarusha_tooth": "古希法路莎之齿",
+  "item.end_reverie.root_brew_base": "根源药引",
+  "item.minecraft.potion.effect.end_reverie.root_potion": "根源药水",
+  "potion.end_reverie.root_potion": "根源药水",
+  "effect.end_reverie.root_spectate": "根源",
+  "entity.end_reverie.ender_sprite": "末影精灵",
+  "item.end_reverie.ender_sprite_spawn_egg": "末影精灵刷怪蛋",
+  "item.end_reverie.bottled_ender_sprite": "瓶装末影精灵"
 }
