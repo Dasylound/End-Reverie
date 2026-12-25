@@ -161,5 +161,17 @@
   "item.minecraft.potion.effect.end_reverie.mighty_potion": "Potion of Mighty Grip",
   "potion.end_reverie.mighty_potion": "Potion of Mighty Grip",
   "entity.end_reverie.ogna": "Ogna Gushifarusha the Sea Dragon",
-  "item.end_reverie.ogna_spawn_egg": "Ogna Spawn Egg"
+  "item.end_reverie.ogna_spawn_egg": "Ogna Spawn Egg",
+  "block.end_reverie.quench_table": "Quench Table",
+  "item.end_reverie.quench_table": "Quench Table",
+  "container.end_reverie.quench_table": "Quench Table",
+  "block.end_reverie.crimson_fungus_stone": "Crimson Fungus Stone",
+  "item.end_reverie.crimson_fungus_stone": "Crimson Fungus Stone",
+  "block.end_reverie.crimson_fungus": "Crimson Fungus",
+  "item.end_reverie.crimson_fungus": "Crimson Fungus",
+  "block.end_reverie.sleeping_fungus": "Sleeping Fungus",
+  "item.end_reverie.sleeping_fungus": "Sleeping Fungus",
+  "item.end_reverie.rolling_mu": "Rolling Mu",
+  "fluid.end_reverie.mu": "Mu",
+  "block.end_reverie.mu_fluid": "Mu"
 }

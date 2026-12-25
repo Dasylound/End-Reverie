@@ -172,5 +172,17 @@
   "item.minecraft.potion.effect.end_reverie.mighty_potion": "怪力药水",
   "potion.end_reverie.mighty_potion": "怪力药水",
   "entity.end_reverie.ogna": "海龙欧格娜·古希法路莎",
-  "item.end_reverie.ogna_spawn_egg": "海龙欧格娜刷怪蛋"
+  "item.end_reverie.ogna_spawn_egg": "海龙欧格娜刷怪蛋",
+  "block.end_reverie.quench_table": "淬炼台",
+  "item.end_reverie.quench_table": "淬炼台",
+  "container.end_reverie.quench_table": "淬炼台",
+  "block.end_reverie.crimson_fungus_stone": "绯菌岩",
+  "item.end_reverie.crimson_fungus_stone": "绯菌岩",
+  "block.end_reverie.crimson_fungus": "绯菌",
+  "item.end_reverie.crimson_fungus": "绯菌",
+  "block.end_reverie.sleeping_fungus": "睡菌",
+  "item.end_reverie.sleeping_fungus": "睡菌",
+  "item.end_reverie.rolling_mu": "滚动幕",
+  "fluid.end_reverie.mu": "幕",
+  "block.end_reverie.mu_fluid": "幕"
 }

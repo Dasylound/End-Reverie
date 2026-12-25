@@ -110,6 +110,16 @@ public final class EndReverie {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
     // 方块实体注册器
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
+    // 流体与流体类型注册器
+    public static final DeferredRegister<net.minecraft.world.level.material.Fluid> FLUIDS =
+        DeferredRegister.create(Registries.FLUID, MODID);
+    public static final DeferredRegister<net.minecraftforge.fluids.FluidType> FLUID_TYPES =
+        DeferredRegister.create(ForgeRegistries.Keys.FLUID_TYPES, MODID);
+    // 世界特征注册器
+    public static final DeferredRegister<net.minecraft.world.level.levelgen.feature.Feature<?>> FEATURES =
+        DeferredRegister.create(Registries.FEATURE, MODID);
+    public static final RegistryObject<EndFungusFeature> CRIMSON_FUNGUS_PATCH =
+        FEATURES.register("crimson_fungus_patch", EndFungusFeature::new);
     // 菜单类型注册器
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENU_TYPES =
         DeferredRegister.create(Registries.MENU, MODID);
@@ -944,6 +954,84 @@ public final class EndReverie {
                 InfernalChefMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS)
         );
 
+    // ==================== 淬炼台（4 输入格 + 影化粉燃料 + 2 占位箱）====================
+    public static final RegistryObject<Block> QUENCH_TABLE_BLOCK = BLOCKS.register("quench_table",
+        () -> new QuenchTableBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.SMITHING_TABLE)
+            .setId(BLOCKS.key("quench_table")))
+    );
+    public static final RegistryObject<Item> QUENCH_TABLE_ITEM = ITEMS.register("quench_table",
+        () -> new BlockItem(QUENCH_TABLE_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("quench_table")))
+    );
+    public static final RegistryObject<BlockEntityType<QuenchTableBlockEntity>> QUENCH_TABLE_BE =
+        BLOCK_ENTITY_TYPES.register("quench_table",
+            () -> new BlockEntityType<>(QuenchTableBlockEntity::new, Set.of(QUENCH_TABLE_BLOCK.get()))
+        );
+    public static final RegistryObject<net.minecraft.world.inventory.MenuType<QuenchTableMenu>> QUENCH_TABLE_MENU =
+        MENU_TYPES.register("quench_table",
+            () -> new net.minecraft.world.inventory.MenuType<>(
+                QuenchTableMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS)
+        );
+
+    // ==================== 绯菌岩 / 绯菌 / 睡菌 / 幕 ====================
+    // 绯菌岩：表层覆有绯菌的末地石，只替换末地石最上层
+    public static final RegistryObject<Block> CRIMSON_FUNGUS_STONE_BLOCK = BLOCKS.register("crimson_fungus_stone",
+        () -> new CrimsonFungusStoneBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("crimson_fungus_stone"))
+            .mapColor(MapColor.COLOR_PURPLE)
+            .strength(3.0F, 9.0F)
+            .requiresCorrectToolForDrops())
+    );
+    public static final RegistryObject<Item> CRIMSON_FUNGUS_STONE_ITEM = ITEMS.register("crimson_fungus_stone",
+        () -> new BlockItem(CRIMSON_FUNGUS_STONE_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("crimson_fungus_stone")))
+    );
+    // 绯菌：不主动增殖，剑采集最快，掉落自身，接触幕转为睡菌
+    public static final RegistryObject<Block> CRIMSON_FUNGUS_BLOCK = BLOCKS.register("crimson_fungus",
+        () -> new CrimsonFungusBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("crimson_fungus"))
+            .mapColor(MapColor.COLOR_RED)
+            .strength(2.0F)
+            .noCollision()
+            .randomTicks())
+    );
+    public static final RegistryObject<Item> CRIMSON_FUNGUS_ITEM = ITEMS.register("crimson_fungus",
+        () -> new BlockItem(CRIMSON_FUNGUS_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("crimson_fungus")))
+    );
+    public static final RegistryObject<Block> SLEEPING_FUNGUS_BLOCK = BLOCKS.register("sleeping_fungus",
+        () -> new SleepingFungusBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("sleeping_fungus"))
+            .mapColor(MapColor.COLOR_BLUE)
+            .strength(2.0F)
+            .noCollision())
+    );
+    public static final RegistryObject<Item> SLEEPING_FUNGUS_ITEM = ITEMS.register("sleeping_fungus",
+        () -> new BlockItem(SLEEPING_FUNGUS_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("sleeping_fungus")))
+    );
+    // 幕：深色半透明高粘稠低重力液体，流动幕不生成幕源，桶舀不了
+    public static final RegistryObject<MuFluid.Type> MU_FLUID_TYPE =
+        FLUID_TYPES.register("mu", MuFluid.Type::new);
+    public static final RegistryObject<MuFluid.Source> MU_SOURCE =
+        FLUIDS.register("mu", MuFluid.Source::new);
+    public static final RegistryObject<MuFluid.Flowing> MU_FLOWING =
+        FLUIDS.register("mu_flowing", MuFluid.Flowing::new);
+    public static final RegistryObject<net.minecraft.world.level.block.LiquidBlock> MU_FLUID_BLOCK =
+        BLOCKS.register("mu_fluid", () -> new net.minecraft.world.level.block.LiquidBlock(MU_SOURCE,
+            BlockBehaviour.Properties.of()
+                .setId(BLOCKS.key("mu_fluid"))
+                .liquid()
+                .noCollision()
+                .mapColor(MapColor.COLOR_BLACK)
+                .replaceable()
+                .strength(100.0F)
+                .noOcclusion()));
+    // 滚动幕：龙息瓶舀取静止的幕所得，球形，最多堆叠 16
+    public static final RegistryObject<Item> ROLLING_MU = ITEMS.register("rolling_mu",
+        () -> new RollingMuItem(new Item.Properties().setId(ITEMS.key("rolling_mu")).stacksTo(16))
+    );
+
     // ==================== 下级吸血鬼（被银套装克制的特殊生物）====================
     public static final RegistryObject<EntityType<LowerVampireEntity>> LOWER_VAMPIRE =
         ENTITY_TYPES.register("lower_vampire",
@@ -1195,6 +1283,11 @@ public final class EndReverie {
                 output.accept(REDSTONE_BLOCKER_ITEM.get());
                 output.accept(REVERIE_TERMINAL_ITEM.get());
                 output.accept(INFERNAL_CHEF_ITEM.get());
+                output.accept(QUENCH_TABLE_ITEM.get());
+                output.accept(CRIMSON_FUNGUS_STONE_ITEM.get());
+                output.accept(CRIMSON_FUNGUS_ITEM.get());
+                output.accept(SLEEPING_FUNGUS_ITEM.get());
+                output.accept(ROLLING_MU.get());
                 output.accept(MORTAR_ITEM.get());
                 // 白石链：白石、白鞘
                 output.accept(WHITE_STONE.get());
@@ -1340,6 +1433,9 @@ public final class EndReverie {
         // 数据组件（银特质）
         DATA_COMPONENTS.register(modBusGroup);
         PLACEMENT_MODIFIER_TYPES.register(modBusGroup);
+        FLUIDS.register(modBusGroup);
+        FLUID_TYPES.register(modBusGroup);
+        FEATURES.register(modBusGroup);
         // 都蓝眼眸：玩家 capability（永久属性增益次数）
         net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent.getBus(modBusGroup)
             .addListener(AzureEyesCapability::register);
@@ -1390,6 +1486,12 @@ public final class EndReverie {
         LivingDamageEvent.BUS.addListener(GuardianEvents::onLivingDamage);
         EntityJoinLevelEvent.BUS.addListener(
             (java.util.function.Predicate<EntityJoinLevelEvent>) GuardianEvents::onEntityJoin);
+        // 绯菌岩 / 绯菌 / 睡菌 / 幕：死亡蔓延、末影类远离与吸引、剑适宜采集、龙息瓶舀幕
+        LivingDeathEvent.BUS.addListener(FungusEvents::onLivingDeath);
+        EntityJoinLevelEvent.BUS.addListener(FungusEvents::onEntityJoin);
+        net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed.BUS.addListener(FungusEvents::onBreakSpeed);
+        PlayerInteractEvent.RightClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) RollingMuItem::onRightClickBlock);
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
@@ -1580,6 +1682,10 @@ public final class EndReverie {
                 net.minecraft.client.gui.screens.MenuScreens.register(
                     INFERNAL_CHEF_MENU.get(), InfernalChefScreen::new);
 
+                // 淬炼台 GUI
+                net.minecraft.client.gui.screens.MenuScreens.register(
+                    QUENCH_TABLE_MENU.get(), QuenchTableScreen::new);
+
                 // 银粉用 cutout 渲染层：透明区域被裁剪，呈现红石粉那样的中心点状粉末，
                 // 而不是 solid 层下一整块实心的"地毯"。
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
@@ -1591,6 +1697,17 @@ public final class EndReverie {
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
                     CAIN_SAPLING.get(),
                     net.minecraft.client.renderer.chunk.ChunkSectionLayer.CUTOUT);
+
+                // 绯菌 / 睡菌为 cross 模型，幕为半透明流体
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                    CRIMSON_FUNGUS_BLOCK.get(),
+                    net.minecraft.client.renderer.chunk.ChunkSectionLayer.CUTOUT);
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                    SLEEPING_FUNGUS_BLOCK.get(),
+                    net.minecraft.client.renderer.chunk.ChunkSectionLayer.CUTOUT);
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                    MU_FLUID_BLOCK.get(),
+                    net.minecraft.client.renderer.chunk.ChunkSectionLayer.TRANSLUCENT);
             });
 
             // 手持银特质物品的蓝白光晕粒子

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "end_reverie:block/crimson_fungus_stone_top",
+    "bottom": "end_reverie:block/crimson_fungus_stone_bottom",
+    "side": "end_reverie:block/crimson_fungus_stone_side"
+  }
+}

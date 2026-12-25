@@ -43,6 +43,11 @@
 - **约定**：矿物与刷怪蛋进「新末自然」；新材料默认进「新末神匠」；主栏是「其他」用途，拿不准先问。注册时同步加进 `displayItems`。
 - 中英文名同时写 `lang/zh_cn.json` 和 `lang/en_us.json`，否则显示注册名。界面不要用中点「·」做分隔。
 
+### 8. 自定义流体与末地生态特征框架
+- **自定义流体**：`MuFluid`（`ForgeFlowingFluid` 的 `Source`/`Flowing` + `FluidType` 子类 + `LiquidBlock`），注册用 `FLUIDS`（`Registries.FLUID`）、`FLUID_TYPES`（`ForgeRegistries.Keys.FLUID_TYPES`）；`FluidType.Properties.canConvertToSource(false)` 控制流动不生成源，不传 `bucket` 则 `getBucket()` 返回 `Items.AIR`（桶舀不了）。客户端贴图在 `FluidType.initializeClient` 里用 `IClientFluidTypeExtensions` 提供 `Identifier`，方块渲染层设 `ChunkSectionLayer.TRANSLUCENT`。
+- **自定义世界特征**：`EndFungusFeature` 继承 `Feature<NoneFeatureConfiguration>`，覆写 `place(FeaturePlaceContext<...>)`（1.21.11 不是 `generate`/`FeatureContext`）；经 `FEATURES`（`Registries.FEATURE`）+ `configured_feature` + `placed_feature` + `forge:add_features` biome_modifier 注入指定群系。
+- **生物对方块反应**：`FungusEvents` 用 `EntityJoinLevelEvent` 给 `EnderMan` 挂 `Goal`（扫描附近方块做远离/吸引），`PlayerEvent.BreakSpeed` 改特定方块的手持工具倍率，`LivingDeathEvent` 做相邻方块蔓延。末影人搬起方块只认 `BlockTags.ENDERMAN_HOLDABLE`，不给该标签即不能搬起。
+
 ---
 
 ## 二、踩过的坑（做同类东西前先读）
@@ -70,11 +75,15 @@
 16. **火球/弹射物命中别递归调 `onHit(result)`**：`onHitEntity` 里调它会 `StackOverflowError`，直接 `discard()`。
 17. **链锁破坏要防递归**：以被挖方块为中心额外 `destroyBlock` 时，用 `ThreadLocal<Boolean>` 屏蔽自身监听器重入。
 18. **银特质状态用数据组件存绝对到期 tick**：每次读取与当前游戏时间比较，移出主手即停、移回即续，无需状态机。
+19. **1.21.11 特征覆写的是 `place(FeaturePlaceContext<FC>)`**，不是 `generate(FeatureContext<FC>)`；`FeatureContext` 类已不存在。
+20. **1.21.11 没有 `SwordItem` 类**：判断是否为剑用 `stack.is(ItemTags.SWORDS)`。
+21. **`PlayerEvent.BreakSpeed.BUS` 在 `EndReverie.java` 里须写全限定名**（该文件未 import `PlayerEvent`），否则被当成包路径报「程序包不存在」。
+22. **`PlayerInteractEvent.RightClickBlock` 没有 `setCanceled`**：用 `setUseBlock(Result.DENY)` / `setUseItem(Result.DENY)`，或在 `CancellableEventBus` 的 Predicate listener 里返回 `true`；`Goal.setFlags` 要 `EnumSet.of(Goal.Flag.MOVE)`。
 
 ### 构建与运行
-19. **换 jar 前确认 `javaw.exe` 未运行**：运行中覆盖 jar 会导致 `NoClassDefFoundError`（如 `RedstoneBlockerUtil`）；构建通过后直接覆盖，不备份。
-20. **失效代理**：若 `git fetch/push` 报 `CONNECT tunnel failed, response 502`，可临时去掉 `HTTP_PROXY` / `HTTPS_PROXY` 直连并重试（DNS 会轮换 IP，个别 IP 会 reset，多试几次即可）。
-21. **构建验证**：见 `开发辅助手册.md` 的命令；服务器跑到 `Done` 且日志无 `InvalidInjection` / `MixinApplyError` 即通过。
+23. **换 jar 前确认 `javaw.exe` 未运行**：运行中覆盖 jar 会导致 `NoClassDefFoundError`（如 `RedstoneBlockerUtil`）；构建通过后直接覆盖，不备份。
+24. **失效代理**：若 `git fetch/push` 报 `CONNECT tunnel failed, response 502`，可临时去掉 `HTTP_PROXY` / `HTTPS_PROXY` 直连并重试（DNS 会轮换 IP，个别 IP 会 reset，多试几次即可）。
+25. **构建验证**：见 `开发辅助手册.md` 的命令；服务器跑到 `Done` 且日志无 `InvalidInjection` / `MixinApplyError` 即通过。
 
 ---
 

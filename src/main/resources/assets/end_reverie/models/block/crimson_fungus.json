@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "end_reverie:block/crimson_fungus"
+  }
+}
