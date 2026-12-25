@@ -61,6 +61,9 @@
     },
     "EndCityStructureMixin": {
       "method:generatePieces": "generatePieces"
+    },
+    "StructurePiecesBuilderMixin": {
+      "field:pieces": "pieces"
     }
   }
 }

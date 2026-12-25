@@ -17,7 +17,8 @@
     "EnderDragonBreathRateMixin",
     "ChorusGroundMixin",
     "ChorusPlantFeatureMixin",
-    "EndCityStructureMixin"
+    "EndCityStructureMixin",
+    "StructurePiecesBuilderMixin"
   ],
   "client": [
     "SilverFoilMixin",

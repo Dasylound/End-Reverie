@@ -1,0 +1,226 @@
+package io.github.dasylound.end_reverie;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.Tuple;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 模仿原版的末地城扩建：不动原版已生成的建筑，按原版 EndCityPieces 的模板拼接规则，
+ * 从末地城最高片段继续接一座原版「宽塔」(fat_tower) 作为更大的上层大殿，
+ * 并沿用原版桥 / 塔递归向外扩展。
+ * 新生成的模板里 Chest 标记由原版 EndCityPiece 自动塞入 END_CITY_TREASURY 战利品。
+ */
+public final class EndCityExpansion {
+    private static final int MAX_DEPTH = 8;
+    /** 原版 TOWER_BRIDGES：普通塔的四个桥接口。 */
+    private static final List<Tuple<Rotation, BlockPos>> TOWER_BRIDGES = List.of(
+        new Tuple<>(Rotation.NONE, new BlockPos(1, -1, 0)),
+        new Tuple<>(Rotation.CLOCKWISE_90, new BlockPos(6, -1, 1)),
+        new Tuple<>(Rotation.COUNTERCLOCKWISE_90, new BlockPos(0, -1, 5)),
+        new Tuple<>(Rotation.CLOCKWISE_180, new BlockPos(5, -1, 6)));
+    /** 原版 FAT_TOWER_BRIDGES：宽塔的四个桥接口。 */
+    private static final List<Tuple<Rotation, BlockPos>> FAT_TOWER_BRIDGES = List.of(
+        new Tuple<>(Rotation.NONE, new BlockPos(4, -1, 0)),
+        new Tuple<>(Rotation.CLOCKWISE_90, new BlockPos(12, -1, 4)),
+        new Tuple<>(Rotation.COUNTERCLOCKWISE_90, new BlockPos(0, -1, 8)),
+        new Tuple<>(Rotation.CLOCKWISE_180, new BlockPos(8, -1, 12)));
+
+    private EndCityExpansion() {}
+
+    /** 扩建结果：上层大殿包围盒 + 大殿内额外战利品容器候选点（[0]=木桶，[1][2]=箱子）。 */
+    public static final class ExpansionResult {
+        public final BoundingBox palaceBox;
+        public final BlockPos[] lootSpots;
+
+        ExpansionResult(BoundingBox palaceBox, BlockPos[] lootSpots) {
+            this.palaceBox = palaceBox;
+            this.lootSpots = lootSpots;
+        }
+    }
+
+    private interface Generator {
+        boolean generate(StructureTemplateManager mgr, int depth, EndCityPieces.EndCityPiece parent,
+                         List<StructurePiece> out, RandomSource random);
+    }
+
+    private static final Generator BRIDGE_GEN = EndCityExpansion::bridge;
+    private static final Generator TOWER_GEN = EndCityExpansion::tower;
+
+    /**
+     * 在已有的原版末地城片段列表上继续扩建，成功返回大殿信息（新片段已追加进 pieces），
+     * 失败（碰撞/无可用接口）返回 null。
+     */
+    public static ExpansionResult expand(List<StructurePiece> pieces, StructureTemplateManager mgr, RandomSource random) {
+        List<EndCityPieces.EndCityPiece> candidates = new ArrayList<>();
+        for (StructurePiece p : pieces) {
+            if (p instanceof EndCityPieces.EndCityPiece ep) candidates.add(ep);
+        }
+        // 从最高的片段开始尝试接宽塔，被其他建筑挡住就换次高的
+        candidates.sort((a, b) -> Integer.compare(b.getBoundingBox().maxY(), a.getBoundingBox().maxY()));
+        for (EndCityPieces.EndCityPiece parent : candidates) {
+            List<StructurePiece> out = new ArrayList<>();
+            List<BoundingBox> middleBoxes = new ArrayList<>();
+            BoundingBox palace = fatTower(mgr, parent, out, middleBoxes, random);
+            if (palace == null) continue;
+            if (!commit(out, pieces, parent, random)) continue;
+            return new ExpansionResult(palace, pickLootSpots(palace, middleBoxes));
+        }
+        return null;
+    }
+
+    private static BlockPos[] pickLootSpots(BoundingBox palace, List<BoundingBox> middleBoxes) {
+        BlockPos[] spots = new BlockPos[3];
+        if (middleBoxes.isEmpty()) return spots;
+        BoundingBox m0 = middleBoxes.get(0);
+        int cx = (m0.minX() + m0.maxX()) / 2;
+        int cz = (m0.minZ() + m0.maxZ()) / 2;
+        spots[0] = new BlockPos(cx, m0.minY() + 2, cz);        // 木桶
+        spots[1] = new BlockPos(cx + 2, m0.minY() + 2, cz + 2); // 箱子
+        if (middleBoxes.size() > 1) {
+            BoundingBox m1 = middleBoxes.get(1);
+            spots[2] = new BlockPos((m1.minX() + m1.maxX()) / 2, m1.minY() + 2, (m1.minZ() + m1.maxZ()) / 2);
+        } else {
+            spots[2] = new BlockPos(cx - 2, m0.minY() + 2, cz - 2);
+        }
+        return spots;
+    }
+
+    private static EndCityPieces.EndCityPiece addPiece(StructureTemplateManager mgr,
+                                                       EndCityPieces.EndCityPiece parent, BlockPos offset,
+                                                       String template, Rotation rotation, boolean overwrite,
+                                                       List<StructurePiece> out) {
+        EndCityPieces.EndCityPiece piece = new EndCityPieces.EndCityPiece(
+            mgr, template, parent.templatePosition(), rotation, overwrite);
+        BlockPos pos = parent.template().calculateConnectedPosition(
+            parent.placeSettings(), offset, piece.placeSettings(), BlockPos.ZERO);
+        piece.move(pos.getX(), pos.getY(), pos.getZ());
+        out.add(piece);
+        return piece;
+    }
+
+    private static boolean recursiveChildren(StructureTemplateManager mgr, Generator gen, int depth,
+                                            EndCityPieces.EndCityPiece parent, List<StructurePiece> pieces,
+                                            RandomSource random) {
+        if (depth > MAX_DEPTH) return false;
+        List<StructurePiece> list = new ArrayList<>();
+        if (gen.generate(mgr, depth, parent, list, random)) {
+            return commit(list, pieces, parent, random);
+        }
+        return false;
+    }
+
+    private static boolean commit(List<StructurePiece> out, List<StructurePiece> pieces,
+                                  EndCityPieces.EndCityPiece parent, RandomSource random) {
+        boolean collide = false;
+        int depth = random.nextInt();
+        for (StructurePiece p : out) {
+            p.setGenDepth(depth);
+            StructurePiece c = StructurePiece.findCollisionPiece(pieces, p.getBoundingBox());
+            if (c != null && c.getGenDepth() != parent.getGenDepth()) {
+                collide = true;
+                break;
+            }
+        }
+        if (collide) return false;
+        pieces.addAll(out);
+        return true;
+    }
+
+    /** 原版 FAT_TOWER_GENERATOR：宽塔底座 + 1~3 层塔身 + 顶盖，层间随机伸桥并递归原版塔群。 */
+    private static BoundingBox fatTower(StructureTemplateManager mgr, EndCityPieces.EndCityPiece parent,
+                                        List<StructurePiece> out, List<BoundingBox> middleBoxes,
+                                        RandomSource random) {
+        Rotation rotation = parent.getRotation();
+        EndCityPieces.EndCityPiece piece = addPiece(mgr, parent, new BlockPos(-3, 4, -3), "fat_tower_base", rotation, true, out);
+        BoundingBox palace = piece.getBoundingBox();
+        piece = addPiece(mgr, piece, new BlockPos(0, 4, 0), "fat_tower_middle", rotation, true, out);
+        palace = merge(palace, piece.getBoundingBox());
+        middleBoxes.add(piece.getBoundingBox());
+        for (int i = 0; i < 2 && random.nextInt(3) != 0; i++) {
+            piece = addPiece(mgr, piece, new BlockPos(0, 8, 0), "fat_tower_middle", rotation, true, out);
+            palace = merge(palace, piece.getBoundingBox());
+            middleBoxes.add(piece.getBoundingBox());
+            for (Tuple<Rotation, BlockPos> t : FAT_TOWER_BRIDGES) {
+                if (random.nextBoolean()) {
+                    EndCityPieces.EndCityPiece end = addPiece(mgr, piece, t.getB(), "bridge_end",
+                        rotation.getRotated(t.getA()), true, out);
+                    recursiveChildren(mgr, BRIDGE_GEN, 2, end, out, random);
+                }
+            }
+        }
+        piece = addPiece(mgr, piece, new BlockPos(-2, 8, -2), "fat_tower_top", rotation, true, out);
+        palace = merge(palace, piece.getBoundingBox());
+        return palace;
+    }
+
+    /** 原版 TOWER_GENERATOR：塔座 + 若干塔身 + 塔顶，随机伸桥递归。 */
+    private static boolean tower(StructureTemplateManager mgr, int depth, EndCityPieces.EndCityPiece parent,
+                                 List<StructurePiece> out, RandomSource random) {
+        Rotation rotation = parent.getRotation();
+        EndCityPieces.EndCityPiece piece = addPiece(mgr, parent,
+            new BlockPos(3 + random.nextInt(2), -3, 3 + random.nextInt(2)), "tower_base", rotation, true, out);
+        piece = addPiece(mgr, piece, new BlockPos(0, 7, 0), "tower_piece", rotation, true, out);
+        EndCityPieces.EndCityPiece branch = random.nextInt(3) == 0 ? piece : null;
+        int i = 1 + random.nextInt(3);
+        for (int j = 0; j < i; j++) {
+            piece = addPiece(mgr, piece, new BlockPos(0, 4, 0), "tower_piece", rotation, true, out);
+            if (j < i - 1 && random.nextBoolean()) branch = piece;
+        }
+        if (branch != null) {
+            for (Tuple<Rotation, BlockPos> t : TOWER_BRIDGES) {
+                if (random.nextBoolean()) {
+                    EndCityPieces.EndCityPiece end = addPiece(mgr, branch, t.getB(), "bridge_end",
+                        rotation.getRotated(t.getA()), true, out);
+                    recursiveChildren(mgr, BRIDGE_GEN, depth + 1, end, out, random);
+                }
+            }
+            piece = addPiece(mgr, piece, new BlockPos(-1, 4, -1), "tower_top", rotation, true, out);
+        } else {
+            if (depth != 7) return recursiveChildren(mgr, TOWER_GEN, depth + 1, piece, out, random);
+            piece = addPiece(mgr, piece, new BlockPos(-1, 4, -1), "tower_top", rotation, true, out);
+        }
+        return true;
+    }
+
+    /** 原版 TOWER_BRIDGE_GENERATOR：桥段与台阶，末端接原版塔（不生成末地船）。 */
+    private static boolean bridge(StructureTemplateManager mgr, int depth, EndCityPieces.EndCityPiece parent,
+                                  List<StructurePiece> out, RandomSource random) {
+        Rotation rotation = parent.getRotation();
+        int i = random.nextInt(4) + 1;
+        EndCityPieces.EndCityPiece piece = addPiece(mgr, parent, new BlockPos(0, 0, -4), "bridge_piece", rotation, true, out);
+        piece.setGenDepth(-1);
+        int j = 0;
+        for (int k = 0; k < i; k++) {
+            if (random.nextBoolean()) {
+                piece = addPiece(mgr, piece, new BlockPos(0, j, -4), "bridge_piece", rotation, true, out);
+                j = 0;
+            } else {
+                if (random.nextBoolean()) {
+                    piece = addPiece(mgr, piece, new BlockPos(0, j, -4), "bridge_steep_stairs", rotation, true, out);
+                } else {
+                    piece = addPiece(mgr, piece, new BlockPos(0, j, -8), "bridge_gentle_stairs", rotation, true, out);
+                }
+                j = 4;
+            }
+        }
+        if (!recursiveChildren(mgr, TOWER_GEN, depth + 1, piece, out, random)) return false;
+        piece = addPiece(mgr, piece, new BlockPos(4, j, 0), "bridge_end",
+            rotation.getRotated(Rotation.CLOCKWISE_180), true, out);
+        piece.setGenDepth(-1);
+        return true;
+    }
+
+    private static BoundingBox merge(BoundingBox a, BoundingBox b) {
+        return new BoundingBox(
+            Math.min(a.minX(), b.minX()), Math.min(a.minY(), b.minY()), Math.min(a.minZ(), b.minZ()),
+            Math.max(a.maxX(), b.maxX()), Math.max(a.maxY(), b.maxY()), Math.max(a.maxZ(), b.maxZ()));
+    }
+}
