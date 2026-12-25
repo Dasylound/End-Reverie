@@ -134,5 +134,11 @@
   "potion.end_reverie.mighty_potion": "Potion of Mighty Grip",
   "entity.end_reverie.ogna": "Ogna Gushifarusha the Sea Dragon",
   "item.end_reverie.ogna_spawn_egg": "Ogna Spawn Egg",
-  "item.end_reverie.ogna_water_cannon": "Ogna Toxic Water Cannon"
+  "item.end_reverie.ogna_water_cannon": "Ogna Toxic Water Cannon",
+  "item.end_reverie.ogna_scale": "Ogna Scale",
+  "item.end_reverie.ogna_horn": "Ogna Horn",
+  "item.end_reverie.ocean_brew_base": "Ocean Brew Base",
+  "item.minecraft.potion.effect.end_reverie.ocean_potion": "Ocean Potion",
+  "potion.end_reverie.ocean_potion": "Ocean Potion",
+  "effect.end_reverie.ocean_attunement": "Ocean Attunement"
 }

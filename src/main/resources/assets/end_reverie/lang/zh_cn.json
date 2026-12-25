@@ -134,5 +134,11 @@
   "potion.end_reverie.mighty_potion": "怪力药水",
   "entity.end_reverie.ogna": "海龙欧格娜·古希法路莎",
   "item.end_reverie.ogna_spawn_egg": "海龙欧格娜刷怪蛋",
-  "item.end_reverie.ogna_water_cannon": "海龙毒水炮"
+  "item.end_reverie.ogna_water_cannon": "海龙毒水炮",
+  "item.end_reverie.ogna_scale": "海龙鳞片",
+  "item.end_reverie.ogna_horn": "欧格娜之角",
+  "item.end_reverie.ocean_brew_base": "海洋药引",
+  "item.minecraft.potion.effect.end_reverie.ocean_potion": "海洋药水",
+  "potion.end_reverie.ocean_potion": "海洋药水",
+  "effect.end_reverie.ocean_attunement": "海洋庇佑"
 }

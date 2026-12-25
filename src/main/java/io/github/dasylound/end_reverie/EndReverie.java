@@ -121,6 +121,17 @@ public final class EndReverie {
                 net.minecraft.world.effect.MobEffectInstance.INFINITE_DURATION,
                 0, false, false, true)
         ));
+    // 海洋药水相关的状态效果与药水：永久水肺 + 海洋生物和平 + 空手巨浪
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> OCEAN_ATTUNEMENT =
+        EFFECTS.register("ocean_attunement", OceanAttunementEffect::new);
+    public static final RegistryObject<net.minecraft.world.item.alchemy.Potion> OCEAN_POTION =
+        POTIONS.register("ocean_potion", () -> new net.minecraft.world.item.alchemy.Potion(
+            "end_reverie.ocean_potion",
+            new net.minecraft.world.effect.MobEffectInstance(
+                OCEAN_ATTUNEMENT.getHolder().orElseThrow(),
+                net.minecraft.world.effect.MobEffectInstance.INFINITE_DURATION,
+                0, false, false, true)
+        ));
     // 数据组件注册器（银特质：临时附魔状态）
     public static final DeferredRegister<DataComponentType<?>> DATA_COMPONENTS =
         DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
@@ -877,7 +888,7 @@ public final class EndReverie {
     public static final RegistryObject<EntityType<OgnaEntity>> OGNA =
         ENTITY_TYPES.register("ogna",
             () -> EntityType.Builder.<OgnaEntity>of(OgnaEntity::new, MobCategory.MONSTER)
-                .sized(24.0F, 20.0F)
+                .sized(6.0F, 6.0F)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("ogna")))
         );
     public static final RegistryObject<Item> OGNA_SPAWN_EGG = ITEMS.register("ogna_spawn_egg",
@@ -885,6 +896,18 @@ public final class EndReverie {
             .setId(ITEMS.key("ogna_spawn_egg"))
             .component(DataComponents.ENTITY_DATA,
                 TypedEntityData.of(OGNA.get(), new CompoundTag())))
+    );
+    /** 海龙掉落材料：海龙鳞片 */
+    public static final RegistryObject<Item> OGNA_SCALE = ITEMS.register("ogna_scale",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("ogna_scale")))
+    );
+    /** 海龙掉落材料：欧格娜之角 */
+    public static final RegistryObject<Item> OGNA_HORN = ITEMS.register("ogna_horn",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("ogna_horn")))
+    );
+    /** 海洋药引：海龙鳞片 + 欧格娜之角 + 影化粉合成，放入酿造台与粗制药水炼成海洋药水 */
+    public static final RegistryObject<Item> OCEAN_BREW_BASE = ITEMS.register("ocean_brew_base",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("ocean_brew_base")))
     );
     /** 海龙毒水炮投射物的渲染物品（蓝色水面球，仅供投掷物外观使用） */
     public static final RegistryObject<Item> OGNA_WATER_CANNON_ITEM = ITEMS.register("ogna_water_cannon",
@@ -955,6 +978,14 @@ public final class EndReverie {
                 output.accept(WEREWOLF_SPAWN_EGG.get());
                 output.accept(TULOMERO_SPAWN_EGG.get());
                 output.accept(OGNA_SPAWN_EGG.get());
+                // 怪力药水：永久怪力
+                output.accept(MIGHTY_BREW_BASE.get());
+                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    net.minecraft.world.item.Items.POTION, MIGHTY_POTION.getHolder().orElseThrow()));
+                // 海洋药水：永久水肺 + 海洋生物和平 + 空手巨浪
+                output.accept(OCEAN_BREW_BASE.get());
+                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    net.minecraft.world.item.Items.POTION, OCEAN_POTION.getHolder().orElseThrow()));
             }).build());
 
     // 新末神匠：武器与工具专用栏，图标用使徒之剑
@@ -1003,6 +1034,16 @@ public final class EndReverie {
                 output.accept(WEREWOLF_FUR.get());
                 output.accept(GARGOYLE_CORE.get());
                 output.accept(GARGOYLE_HORN.get());
+                output.accept(OGNA_SCALE.get());
+                output.accept(OGNA_HORN.get());
+                output.accept(MIGHTY_BREW_BASE.get());
+                // 怪力药水与药引相邻，便于查找
+                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    net.minecraft.world.item.Items.POTION, MIGHTY_POTION.getHolder().orElseThrow()));
+                output.accept(OCEAN_BREW_BASE.get());
+                // 海洋药水与药引相邻，便于查找
+                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    net.minecraft.world.item.Items.POTION, OCEAN_POTION.getHolder().orElseThrow()));
                 output.accept(SILVER_HELMET.get());
                 output.accept(SILVER_CHESTPLATE.get());
                 output.accept(SILVER_LEGGINGS.get());
@@ -1024,6 +1065,9 @@ public final class EndReverie {
                 id("werewolf_den_piece"), () -> WerewolfDenPiece.TYPE);
         });
 
+        // 空手右键巨浪的客户端→服务端网络通道
+        OceanWaveNetwork.register();
+
         // Register the commonSetup method for modloading
         FMLCommonSetupEvent.getBus(modBusGroup).addListener(this::commonSetup);
 
@@ -1044,10 +1088,26 @@ public final class EndReverie {
         POTIONS.register(modBusGroup);
         net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(MightyBrewing::register);
         net.minecraftforge.event.entity.living.MobEffectEvent.Added.BUS.addListener(MightyGripPermanent::onEffectAdded);
+        net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Finish.BUS.addListener(MightyGripPermanent::onPotionFinish);
         net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.BUS.addListener(MightyGripPermanent::onPlayerLoggedIn);
         net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent.BUS.addListener(MightyGripPermanent::onPlayerRespawn);
         EntityJoinLevelEvent.BUS.addListener(MightyGripPermanent::onEntityJoinLevel);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MightyGripPermanent::onPlayerTick);
+        // 海洋药水：酿造、永久水肺与海洋生物和平、空手右键巨浪
+        net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(OceanBrewing::register);
+        net.minecraftforge.event.entity.living.MobEffectEvent.Added.BUS.addListener(OceanAttunementPermanent::onEffectAdded);
+        net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.BUS.addListener(OceanAttunementPermanent::onPlayerLoggedIn);
+        net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent.BUS.addListener(OceanAttunementPermanent::onPlayerRespawn);
+        EntityJoinLevelEvent.BUS.addListener(OceanAttunementPermanent::onEntityJoinLevel);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(OceanAttunementPermanent::onPlayerTick);
+        net.minecraftforge.event.entity.living.LivingHurtEvent.BUS.addListener(OceanPactEvents::onLivingHurt);
+        net.minecraftforge.event.entity.living.LivingChangeTargetEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingChangeTargetEvent>) OceanPactEvents::onChangeTarget);
+        net.minecraftforge.event.entity.living.LivingAttackEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingAttackEvent>) OceanPactEvents::onLivingAttack);
+        PlayerInteractEvent.RightClickEmpty.BUS.addListener(OceanPactEvents::onRightClickEmpty);
+        PlayerInteractEvent.RightClickItem.BUS.addListener(OceanPactEvents::onRightClickItem);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(OceanWave::onLevelTick);
         // 数据组件（银特质）
         DATA_COMPONENTS.register(modBusGroup);
 
@@ -1104,6 +1164,8 @@ public final class EndReverie {
         LivingDropsEvent.BUS.addListener(WerewolfGargoyleDropEvents::onMonsterDrops);
         // 海怪图洛美罗掉落：怪力腕足
         LivingDropsEvent.BUS.addListener(TulomeroDropEvents::onTulomeroDrops);
+        // 海龙欧格娜掉落：海龙鳞片 3~4、欧格娜之角 50% 1 个
+        LivingDropsEvent.BUS.addListener(OgnaDropEvents::onOgnaDrops);
 
         // 宝石：挖砂岩掉托帕石（5%）
         BlockEvent.BreakEvent.BUS.addListener(ModEvents::onBreakSandstone);
