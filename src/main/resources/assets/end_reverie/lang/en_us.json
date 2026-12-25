@@ -160,6 +160,7 @@
   "effect.end_reverie.mighty_grip": "Mighty Grip",
   "item.minecraft.potion.effect.end_reverie.mighty_potion": "Potion of Mighty Grip",
   "potion.end_reverie.mighty_potion": "Potion of Mighty Grip",
+  "entity.end_reverie.end_guardian": "Ender Guardian",
   "entity.end_reverie.ogna": "Ogna Gushifarusha the Sea Dragon",
   "item.end_reverie.ogna_spawn_egg": "Ogna Spawn Egg",
   "block.end_reverie.quench_table": "Quench Table",
@@ -173,5 +174,16 @@
   "item.end_reverie.sleeping_fungus": "Sleeping Fungus",
   "item.end_reverie.rolling_mu": "Rolling Mu",
   "fluid.end_reverie.mu": "Mu",
-  "block.end_reverie.mu_fluid": "Mu"
+  "block.end_reverie.mu_fluid": "Mu",
+  "attribute.end_reverie.undead_resistance": "Undead Attribute Resistance",
+  "item.end_reverie.bailing_alloy": "Bailing Alloy",
+  "item.end_reverie.bailing_boots": "Bailing Alloy Boots",
+  "item.end_reverie.bailing_chestplate": "Bailing Alloy Chestplate",
+  "item.end_reverie.bailing_helmet": "Bailing Alloy Helmet",
+  "item.end_reverie.bailing_leggings": "Bailing Alloy Leggings",
+  "item.end_reverie.transcendence_template": "Transcendence Template",
+  "item.end_reverie.transcendence_template.additions_slot_description": "Place Shan Dai Qing here",
+  "item.end_reverie.transcendence_template.applies_to": "Netherite Armor",
+  "item.end_reverie.transcendence_template.base_slot_description": "Place a piece of Netherite Armor here",
+  "item.end_reverie.transcendence_template.ingredients": "Shan Dai Qing"
 }
