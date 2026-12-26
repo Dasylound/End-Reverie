@@ -47,8 +47,29 @@
     "EnderDragonBreathRateMixin": {
       "method:aiStep": "aiStep"
     },
+    "EnderDragonPatrolDurationMixin": {
+      "method:aiStep": "aiStep"
+    },
+    "EnderDragonCrystalHealMixin": {
+      "method:checkCrystals": "checkCrystals"
+    },
+    "EndDragonFightCrystalTrackerMixin": {
+      "method:onCrystalDestroyed": "onCrystalDestroyed"
+    },
     "EnderDragonHornsMixin": {
-      "method:<init>": "<init>"
+      "method:<init>": "<init>",
+      "field:jaw": "jaw",
+      "field:body": "body",
+      "field:neckParts": "neckParts",
+      "field:tailParts": "tailParts",
+      "field:leftWingTip": "leftWingTip",
+      "field:rightWingTip": "rightWingTip"
+    },
+    "EnderDragonAppearanceMixin": {
+      "method:<clinit>": "<clinit>",
+      "method:withDefaultNamespace": "withDefaultNamespace",
+      "method:submit": "submit",
+      "method:pushPose": "pushPose"
     },
     "ModelPartChildrenMixin": {
       "field:children": "children"

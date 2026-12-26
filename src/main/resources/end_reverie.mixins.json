@@ -15,6 +15,9 @@
     "EnderDragonBuffMixin",
     "FrenziedEndermanPortalMixin",
     "EnderDragonBreathRateMixin",
+    "EnderDragonPatrolDurationMixin",
+    "EnderDragonCrystalHealMixin",
+    "EndDragonFightCrystalTrackerMixin",
     "ChorusGroundMixin",
     "ChorusPlantFeatureMixin",
     "EndCityStructureMixin",
@@ -25,7 +28,8 @@
     "SilverSpecialFoilMixin",
     "SilverGlintBufferMixin",
     "ModelPartChildrenMixin",
-    "EnderDragonHornsMixin"
+    "EnderDragonHornsMixin",
+    "EnderDragonAppearanceMixin"
   ],
   "server": [],
   "injectors": {

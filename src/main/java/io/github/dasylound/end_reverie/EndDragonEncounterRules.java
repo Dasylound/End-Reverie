@@ -1,6 +1,7 @@
 package io.github.dasylound.end_reverie;
 
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.PowerParticleOption;
 import net.minecraft.network.chat.Component;
@@ -8,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -16,16 +18,19 @@ import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 
 /**
- * 末影龙与末影守卫的三重联动锁 + 龙息治疗：
+ * 末影龙、末影守卫与末影水晶的联动锁 + 龙息治疗：
  * 1. 未击杀任何守卫时，末影龙血量最低锁在半血（200 / 400）；
  * 2. 击杀 1 只守卫后，末影龙最低锁在 1 血，必须杀光 2 只才能击杀；
  * 3. 末影龙未降到半血时，第二只守卫完全免伤（含同帧双杀防护）；
- * 4. 守卫处于龙息火焰云范围内时，每秒回复 1 点生命。
+ * 4. 守卫处于龙息火焰云范围内时，每秒回复 1 点生命；
+ * 5. 场上仍有末影水晶时，末影龙最低锁在 1 血，拆完所有水晶才能击杀；
+ * 6. 第一只末影守卫死亡时，复原所有被击破的末影水晶（仅一次）。
  */
 public final class EndDragonEncounterRules {
 
     private static final String KILLED_TAG = "end_reverie_guardians_killed";
     private static final String DOOMED_TAG = "end_reverie_guardian_doomed";
+    private static final String BROKEN_CRYSTALS_TAG = "end_reverie_broken_crystals";
     private static final AABB END_AREA = new AABB(-512.0D, -128.0D, -512.0D, 512.0D, 384.0D, 512.0D);
     private static final float HEAL_PER_SECOND = 1.0F;
     private static final int HEAL_INTERVAL_TICKS = 20;
@@ -39,14 +44,14 @@ public final class EndDragonEncounterRules {
         if (level.isClientSide() || !(level instanceof ServerLevel serverLevel)) return;
 
         if (target instanceof EnderDragon dragon) {
-            applyDragonHealthLock(event, dragon);
+            applyDragonHealthLock(event, dragon, serverLevel);
         } else if (target instanceof EnderGuardianEntity guardian) {
             applyGuardianLock(event, guardian, serverLevel);
         }
     }
 
-    /** 龙血下限：已杀 0 只守卫 -> 半血；已杀 1 只 -> 1 血；已杀 2 只 -> 可击杀 */
-    private static void applyDragonHealthLock(LivingDamageEvent event, EnderDragon dragon) {
+    /** 龙血下限：0 杀 -> 半血；1 杀 -> 1 血；2 杀 -> 看水晶；仍有水晶 -> 最低 1 血 */
+    private static void applyDragonHealthLock(LivingDamageEvent event, EnderDragon dragon, ServerLevel level) {
         int killed = dragon.getPersistentData().getIntOr(KILLED_TAG, 0);
         float floor;
         if (killed <= 0) {
@@ -54,8 +59,12 @@ public final class EndDragonEncounterRules {
         } else if (killed == 1) {
             floor = 1.0F;
         } else {
-            return;
+            floor = 0.0F;
         }
+        if (hasLivingCrystals(level)) {
+            floor = Math.max(floor, 1.0F);
+        }
+        if (floor <= 0.0F) return;
 
         float allowed = dragon.getHealth() - floor;
         if (allowed <= 0.0F) {
@@ -90,7 +99,7 @@ public final class EndDragonEncounterRules {
         }
     }
 
-    /** 守卫死亡时给末影龙记一次击杀，用于解锁后续血量下限 */
+    /** 守卫死亡时给末影龙记一次击杀；第一只死亡时复原所有被击破的末影水晶 */
     public static void onDeath(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof EnderGuardianEntity)) return;
         Level level = event.getEntity().level();
@@ -98,7 +107,55 @@ public final class EndDragonEncounterRules {
         EnderDragon dragon = findDragon(serverLevel);
         if (dragon == null) return;
         int killed = dragon.getPersistentData().getIntOr(KILLED_TAG, 0);
+        if (killed == 0) {
+            restoreBrokenCrystals(serverLevel, dragon);
+        }
         dragon.getPersistentData().putInt(KILLED_TAG, killed + 1);
+    }
+
+    /** 由 EndDragonFightCrystalTrackerMixin 调用，记录被击破水晶的精确坐标 */
+    public static void recordBrokenCrystal(ServerLevel level, EndCrystal crystal) {
+        EnderDragon dragon = findDragon(level);
+        if (dragon == null) return;
+        String raw = dragon.getPersistentData().getStringOr(BROKEN_CRYSTALS_TAG, "");
+        String entry = String.format(Locale.ROOT, "%.3f,%.3f,%.3f",
+            crystal.getX(), crystal.getY(), crystal.getZ());
+        if (!raw.isEmpty()) raw += ";";
+        raw += entry;
+        dragon.getPersistentData().putString(BROKEN_CRYSTALS_TAG, raw);
+    }
+
+    /** 第一只守卫死亡时，把记录中所有被击破的末影水晶一次性复原 */
+    private static void restoreBrokenCrystals(ServerLevel level, EnderDragon dragon) {
+        String raw = dragon.getPersistentData().getStringOr(BROKEN_CRYSTALS_TAG, "");
+        if (raw.isEmpty()) return;
+        for (String entry : raw.split(";")) {
+            String[] parts = entry.split(",");
+            if (parts.length != 3) continue;
+            try {
+                double x = Double.parseDouble(parts[0]);
+                double y = Double.parseDouble(parts[1]);
+                double z = Double.parseDouble(parts[2]);
+                boolean exists = false;
+                AABB near = new AABB(x - 1.0D, y - 1.0D, z - 1.0D, x + 1.0D, y + 1.0D, z + 1.0D);
+                for (EndCrystal other : level.getEntitiesOfClass(EndCrystal.class, near)) {
+                    if (!other.isRemoved()) { exists = true; break; }
+                }
+                if (exists) continue;
+                EndCrystal restored = new EndCrystal(level, x, y, z);
+                level.addFreshEntity(restored);
+            } catch (NumberFormatException ignored) {
+                // 忽略损坏的坐标条目
+            }
+        }
+        dragon.getPersistentData().remove(BROKEN_CRYSTALS_TAG);
+    }
+
+    private static boolean hasLivingCrystals(ServerLevel level) {
+        for (EndCrystal crystal : level.getEntitiesOfClass(EndCrystal.class, END_AREA)) {
+            if (crystal.isAlive() && !crystal.isRemoved()) return true;
+        }
+        return false;
     }
 
     /** 每 20 tick 检查是否处于龙息火焰云内，是则回复 1 点生命 */
