@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": "end_reverie:compressed_iron_block",
+    "H": "end_reverie:heavy_core"
+  },
+  "pattern": [
+    "CHC",
+    "C C",
+    "C C"
+  ],
+  "result": {
+    "count": 1,
+    "id": "end_reverie:heavy_leggings"
+  }
+}

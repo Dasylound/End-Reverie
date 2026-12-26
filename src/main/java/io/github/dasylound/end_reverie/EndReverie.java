@@ -715,6 +715,53 @@ public final class EndReverie {
             .fireResistant())
     );
 
+    // ==================== 沉重核心与沉重套装（压缩铁块 + 沉重核心） ====================
+    // 沉重核心：压缩铁块与下界合金锭压成的配重核心，沉重套装每件必备材料
+    public static final RegistryObject<Item> HEAVY_CORE = ITEMS.register("heavy_core",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_core")).fireResistant())
+    );
+
+    // 沉重套装修复材料：压缩铁块、沉重核心
+    public static final TagKey<Item> HEAVY_ARMOR_REPAIR =
+        TagKey.create(Registries.ITEM, id("heavy_armor_repair"));
+    public static final ResourceKey<EquipmentAsset> HEAVY_EQUIPMENT_ASSET =
+        ResourceKey.create(EquipmentAssets.ROOT_ID, id("heavy"));
+
+    // 耐久基数 37（同下界合金），逐件覆写为 407/592/555/481；护甲值照搬铁套 头2/胸6/腿5/靴2
+    public static final ArmorMaterial HEAVY_ARMOR_MATERIAL = new ArmorMaterial(
+        37,
+        Map.of(
+            ArmorType.BOOTS, 2,
+            ArmorType.LEGGINGS, 5,
+            ArmorType.CHESTPLATE, 6,
+            ArmorType.HELMET, 2,
+            ArmorType.BODY, 5
+        ),
+        15,
+        SoundEvents.ARMOR_EQUIP_NETHERITE,
+        3.0F,
+        0.0F,
+        HEAVY_ARMOR_REPAIR,
+        HEAVY_EQUIPMENT_ASSET
+    );
+
+    public static final RegistryObject<Item> HEAVY_HELMET = ITEMS.register("heavy_helmet",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_helmet"))
+            .humanoidArmor(HEAVY_ARMOR_MATERIAL, ArmorType.HELMET).durability(407).fireResistant())
+    );
+    public static final RegistryObject<Item> HEAVY_CHESTPLATE = ITEMS.register("heavy_chestplate",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_chestplate"))
+            .humanoidArmor(HEAVY_ARMOR_MATERIAL, ArmorType.CHESTPLATE).durability(592).fireResistant())
+    );
+    public static final RegistryObject<Item> HEAVY_LEGGINGS = ITEMS.register("heavy_leggings",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_leggings"))
+            .humanoidArmor(HEAVY_ARMOR_MATERIAL, ArmorType.LEGGINGS).durability(555).fireResistant())
+    );
+    public static final RegistryObject<Item> HEAVY_BOOTS = ITEMS.register("heavy_boots",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_boots"))
+            .humanoidArmor(HEAVY_ARMOR_MATERIAL, ArmorType.BOOTS).durability(481).fireResistant())
+    );
+
     // ==================== 银系材料与方块 ====================
     // 银锭、粗银：属性照搬原版金锭/粗金（可堆叠64），仅换贴图
     public static final RegistryObject<Item> SILVER_INGOT = ITEMS.register("silver_ingot",
@@ -1221,7 +1268,8 @@ public final class EndReverie {
     public static final RegistryObject<EntityType<EndPortalGuardianEntity>> END_PORTAL_GUARDIAN =
         ENTITY_TYPES.register("end_portal_guardian",
             () -> EntityType.Builder.<EndPortalGuardianEntity>of(EndPortalGuardianEntity::new, MobCategory.MONSTER)
-                .sized(2.0F, 4.0F)
+                // 模型视觉仍为 4 格高；受击框收紧至 1.0×3.4，防止卡两格蹭刀无伤
+                .sized(1.0F, 3.4F)
                 .clientTrackingRange(16)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_portal_guardian")))
         );
@@ -1495,6 +1543,12 @@ public final class EndReverie {
                 output.accept(BAILING_CHESTPLATE.get());
                 output.accept(BAILING_LEGGINGS.get());
                 output.accept(BAILING_BOOTS.get());
+                // 沉重核心与沉重套装
+                output.accept(HEAVY_CORE.get());
+                output.accept(HEAVY_HELMET.get());
+                output.accept(HEAVY_CHESTPLATE.get());
+                output.accept(HEAVY_LEGGINGS.get());
+                output.accept(HEAVY_BOOTS.get());
             }).build());
 
     // 新末自然：各种矿石与怪物蛋
@@ -1628,6 +1682,9 @@ public final class EndReverie {
         LivingHurtEvent.BUS.addListener(BloodLustEvents::onLivingHurt);
         // 亡灵属性抗性：原版亡灵 + 吸血鬼/石像鬼伤害按抗性点数减免
         LivingHurtEvent.BUS.addListener(UndeadResistance::onLivingHurt);
+        // 沉重套装：移速 -25%、伤害减半、反磨对手武器耐久、整套 10 点黄血每 2 秒回 1 点
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(HeavyArmorEvents::onPlayerTick);
+        LivingHurtEvent.BUS.addListener(HeavyArmorEvents::onLivingHurt);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 银十字架与高级吸血鬼交易 / 友方输血与治疗
