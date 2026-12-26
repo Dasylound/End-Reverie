@@ -7,7 +7,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -72,9 +74,26 @@ public class EndPortalGuardianEntity extends Monster {
         this.targetSelector.addGoal(2, new HurtByTargetGoal(this));
     }
 
+    /** 守门人不怕岩浆与火焰：不会着火，也不会被岩浆 / 火焰类伤害烧死 */
+    @Override
+    public boolean fireImmune() {
+        return true;
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (source.is(DamageTypeTags.IS_FIRE)) {
+            return false;
+        }
+        return super.hurtServer(level, source, amount);
+    }
+
     @Override
     public void tick() {
         super.tick();
+        if (this.isOnFire()) {
+            this.clearFire();
+        }
         if (this.level().isClientSide() && this.clientSlamTicks > 0) {
             this.clientSlamTicks--;
         }
