@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "end_reverie:item/moon_palace_bow"
+  }
+}

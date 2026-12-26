@@ -73,6 +73,7 @@ import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -800,6 +801,19 @@ public final class EndReverie {
                 .sized(0.35F, 0.35F)
                 .clientTrackingRange(64)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_shuriken_projectile")))
+        );
+    // 蟾宫望月夺云：玉白色三发弓，药水金色名字，2000 耐久自带无限，暂无法制作
+    public static final RegistryObject<Item> MOON_PALACE_BOW = ITEMS.register("moon_palace_bow",
+        () -> new io.github.dasylound.end_reverie.item.MoonPalaceBowItem(
+            new Item.Properties().setId(ITEMS.key("moon_palace_bow"))
+                .durability(2000).enchantable(20))
+    );
+    public static final RegistryObject<EntityType<MoonHookProjectile>> MOON_HOOK_PROJECTILE =
+        ENTITY_TYPES.register("moon_hook_projectile",
+            () -> EntityType.Builder.<MoonHookProjectile>of(MoonHookProjectile::new, MobCategory.MISC)
+                .sized(0.35F, 0.35F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("moon_hook_projectile")))
         );
 
     // ==================== 银系材料与方块 ====================
@@ -1740,6 +1754,13 @@ public final class EndReverie {
         // 末影手里剑：重力效果逐 tick 向下拽
         net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(
             EndShurikenEvents::onLivingTick);
+        // 蟾宫望月夺云：三发锁定、昼夜切换、自带无限、左键钩锁钉墙
+        MoonBowNetwork.register();
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MoonBowEvents::onPlayerTick);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(MoonBowEvents::onLevelTick);
+        net.minecraftforge.event.entity.ProjectileImpactEvent.BUS.addListener(MoonBowEvents::onProjectileImpact);
+        LivingDeathEvent.BUS.addListener(MoonBowEvents::onDeath);
+        PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(MoonBowEvents::onLogout);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 银十字架与高级吸血鬼交易 / 友方输血与治疗
@@ -1929,6 +1950,8 @@ public final class EndReverie {
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 12.0F, true));
         event.registerEntityRenderer(END_SHURIKEN_PROJECTILE.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
+        event.registerEntityRenderer(MOON_HOOK_PROJECTILE.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 
@@ -2010,6 +2033,9 @@ public final class EndReverie {
             // 末影手里剑：手持/蓄力紫色粒子汇聚
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 EndShurikenEvents::onClientPostTick);
+            // 蟾宫望月夺云：左键钩锁信号 + 手持玉白粒子
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                MoonBowEvents::onClientPostTick);
 
             // 墨均第一人称「抚剑入墨」动画（主手拿到即播）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
