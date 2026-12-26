@@ -26,12 +26,17 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.ProjectileImpactEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 渊海重弓的战斗闭环：
  * - 拉弓期间定身（移速归零、水平惯性清零）
+ * - 重型箭无视目标 10 点护甲值（在护甲吸收前临时压低护甲属性，同 tick 末恢复）
  * - 重型箭附带水流拖尾，命中产生 3×3 方块破坏
  * - 命中敌人：减少 80% 移速 5 秒、流血 10 秒（每秒 2 点生命）、锁定 5 秒
  * - 锁定期间：只要无掩体阻挡，渊海重弓的箭必中目标；5 秒未命中则锁定失效
@@ -44,6 +49,7 @@ public final class AbyssalBowEvents {
     private static final String LOCK_KEY = "end_reverie_abyssal_locked_until";
 
     public static final double ARROW_DAMAGE = 40.0D;
+    public static final double ARMOR_PIERCE = 10.0D;
     private static final int SLOW_TICKS = 100;      // 5 秒
     private static final int BLEED_TICKS = 200;     // 10 秒
     private static final int LOCK_TICKS = 100;      // 5 秒
@@ -54,6 +60,12 @@ public final class AbyssalBowEvents {
     private static final AttributeModifier ROOT = new AttributeModifier(
         EndReverie.id("abyssal_heavy_bow.root"), -1.0D,
         AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+
+    /** 破甲：与原版护甲减免公式叠加，等效于目标护甲值少 10 点（下限 0） */
+    private static final AttributeModifier ARMOR_PIERCE_MODIFIER = new AttributeModifier(
+        EndReverie.id("abyssal_heavy_bow.armor_pierce"), -ARMOR_PIERCE,
+        AttributeModifier.Operation.ADD_VALUE);
+    private static final Set<UUID> ARMOR_PIERCE_PENDING = ConcurrentHashMap.newKeySet();
 
     private AbyssalBowEvents() {}
 
@@ -84,6 +96,7 @@ public final class AbyssalBowEvents {
         Level level = event.level();
         if (!(level instanceof ServerLevel serverLevel)) return;
         long now = serverLevel.getGameTime();
+        clearArmorPierce(serverLevel);
 
         List<? extends Arrow> arrows = serverLevel.getEntities(
             EntityTypeTest.forClass(Arrow.class),
@@ -132,6 +145,33 @@ public final class AbyssalBowEvents {
             : BlockPos.containing(impactPos);
         break3x3(serverLevel, center, arrow.getOwner());
         spawnWaterBurst(serverLevel, impactPos);
+    }
+
+    /** 渊海重弓重型箭无视 10 点护甲：LivingHurtEvent 位于原版护甲吸收之前，临时压低护甲属性即可。 */
+    public static void onLivingHurt(LivingHurtEvent event) {
+        if (!(event.getSource().getDirectEntity() instanceof Arrow arrow)) return;
+        if (!arrow.getPersistentData().getBoolean(ARROW_TAG).orElse(false)) return;
+        LivingEntity target = event.getEntity();
+        AttributeInstance armor = target.getAttribute(Attributes.ARMOR);
+        if (armor == null || armor.hasModifier(ARMOR_PIERCE_MODIFIER.id())) return;
+        armor.addTransientModifier(ARMOR_PIERCE_MODIFIER);
+        ARMOR_PIERCE_PENDING.add(target.getUUID());
+    }
+
+    /** 每 tick 末摘除临时破甲修饰器，避免影响其它来源的伤害。 */
+    private static void clearArmorPierce(ServerLevel level) {
+        if (ARMOR_PIERCE_PENDING.isEmpty()) return;
+        for (UUID id : ARMOR_PIERCE_PENDING) {
+            Entity entity = level.getEntity(id);
+            if (entity == null) continue;
+            if (entity instanceof LivingEntity living) {
+                AttributeInstance armor = living.getAttribute(Attributes.ARMOR);
+                if (armor != null && armor.hasModifier(ARMOR_PIERCE_MODIFIER.id())) {
+                    armor.removeModifier(ARMOR_PIERCE_MODIFIER.id());
+                }
+            }
+            ARMOR_PIERCE_PENDING.remove(id);
+        }
     }
 
     /** 命中目标施加：80% 减速 5 秒、流血 10 秒、锁定 5 秒。 */

@@ -1748,6 +1748,7 @@ public final class EndReverie {
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(AbyssalBowEvents::onPlayerTick);
         net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(AbyssalBowEvents::onLevelTick);
         net.minecraftforge.event.entity.ProjectileImpactEvent.BUS.addListener(AbyssalBowEvents::onProjectileImpact);
+        LivingHurtEvent.BUS.addListener(AbyssalBowEvents::onLivingHurt);
         // 弹反长钺：右键格挡完全反弹伤害并跃起四格、高空左键触发风爆
         LivingHurtEvent.BUS.addListener(ParryHalberdEvents::onLivingHurt);
         LivingFallEvent.BUS.addListener(ParryHalberdEvents::onLivingFall);
