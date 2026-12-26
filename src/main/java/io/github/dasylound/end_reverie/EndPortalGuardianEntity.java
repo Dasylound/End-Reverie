@@ -35,14 +35,18 @@ import net.minecraft.world.phys.AABB;
 public class EndPortalGuardianEntity extends Monster {
 
     private static final String PORTAL_KEY = "GuardianPortalCorner";
-    private static final int ATTACKS_PER_SLAM = 3;
     private static final float ATTACK_DAMAGE = 10.0F;
+    /** 主动范围跺脚：每 60 tick（3 秒）一次，半径 4.5 格，12 点伤害 + 击飞 + 缴械 */
+    private static final int SLAM_INTERVAL_TICKS = 60;
+    private static final double SLAM_RADIUS = 4.5D;
+    private static final float SLAM_DAMAGE = 12.0F;
     /** 踩地动画时长（tick），与 EndPortalGuardianModel.SLAM_DURATION 一致 */
     public static final int SLAM_DURATION = 14;
     /** 自定义实体事件：客户端播放踩地动画 + 迸出落地粒子 */
     private static final byte SLAM_EVENT = 62;
 
-    private int attacksSinceSlam;
+    /** 服务端跺脚冷却：初始 20 tick，避免刚现身瞬间贴脸秒踩 */
+    private int slamCooldown = 20;
     /** 仅客户端：踩地动画剩余 tick，由实体事件触发、tick 递减 */
     private int clientSlamTicks;
 
@@ -94,9 +98,40 @@ public class EndPortalGuardianEntity extends Monster {
         if (this.isOnFire()) {
             this.clearFire();
         }
-        if (this.level().isClientSide() && this.clientSlamTicks > 0) {
-            this.clientSlamTicks--;
+        if (this.level().isClientSide()) {
+            if (this.clientSlamTicks > 0) {
+                this.clientSlamTicks--;
+            }
+            return;
         }
+        // 主动范围跺脚不依赖近战命中：卡两格躲近战也能被震出来挨打、掉武器
+        if (this.isAlive() && --this.slamCooldown <= 0) {
+            if (this.hasPlayerInSlamRange()) {
+                this.slam((ServerLevel) this.level());
+                this.slamCooldown = SLAM_INTERVAL_TICKS;
+            } else {
+                this.slamCooldown = 0; // 范围内没人，保持就绪，玩家一靠近立刻跺脚
+            }
+        }
+    }
+
+    /** 跺脚作用范围：以脚底为中心，水平半径 4.5 格、垂直 -1 ~ +4 格 */
+    private AABB slamArea() {
+        double x = this.getX();
+        double y = this.getY();
+        double z = this.getZ();
+        return new AABB(x - SLAM_RADIUS, y - 1.0D, z - SLAM_RADIUS,
+            x + SLAM_RADIUS, y + 4.0D, z + SLAM_RADIUS);
+    }
+
+    /** 范围内是否有存活玩家（不检查方块遮挡，卡位同样命中） */
+    private boolean hasPlayerInSlamRange() {
+        for (Player player : this.level().getEntitiesOfClass(Player.class, this.slamArea())) {
+            if (player.isAlive()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 供渲染器读取，客户端专用 */
@@ -116,7 +151,7 @@ public class EndPortalGuardianEntity extends Monster {
         super.handleEntityEvent(id);
     }
 
-    /** 摔落式方块粒子：以脚下方块为准，5×5 范围内向外迸出 */
+    /** 摔落式方块粒子：以脚下方块为准，覆盖整个 4.5 格跺脚范围向外迸出 */
     private void spawnSlamParticles() {
         Level level = this.level();
         BlockState ground = level.getBlockState(this.blockPosition().below());
@@ -125,9 +160,9 @@ public class EndPortalGuardianEntity extends Monster {
         }
         BlockParticleOption option = new BlockParticleOption(ParticleTypes.BLOCK, ground);
         RandomSource random = level.getRandom();
-        for (int i = 0; i < 90; i++) {
+        for (int i = 0; i < 120; i++) {
             double angle = random.nextDouble() * Math.PI * 2.0D;
-            double radius = 0.25D + random.nextDouble() * 2.3D;
+            double radius = 0.25D + random.nextDouble() * 4.0D;
             double speed = 0.12D + random.nextDouble() * 0.30D;
             level.addParticle(option,
                 this.getX() + Math.cos(angle) * radius,
@@ -150,30 +185,35 @@ public class EndPortalGuardianEntity extends Monster {
             double scale = Math.max(0.0D, 1.0D - resist);
             target.setDeltaMovement(target.getDeltaMovement().add(0.0D, 0.4D * scale, 0.0D));
             target.hurtMarked = true;
-            if (++this.attacksSinceSlam >= ATTACKS_PER_SLAM) {
-                this.attacksSinceSlam = 0;
-                this.slam(level);
-            }
         }
         this.playSound(SoundEvents.IRON_GOLEM_ATTACK, 1.0F, 1.0F);
         return hit;
     }
 
-    /** 每三次攻击后固定踩地：5×5 内玩家击飞 + 10 伤害 + 主手武器掉地 */
+    /**
+     * 主动范围跺脚：每 3 秒一次，4.5 格半径内所有玩家 12 点伤害 + 向外击飞 + 主手武器掉地。
+     * 不再依赖近战命中次数，也不检查方块遮挡，专门封住「卡两格用近战无伤磨 Boss」。
+     */
     private void slam(ServerLevel level) {
         // 迈左腿猛踩的动作 + 落地方块粒子（客户端同步播放）
         level.broadcastEntityEvent(this, SLAM_EVENT);
-        AABB area = new AABB(this.getX() - 2.5D, this.getY() - 1.0D, this.getZ() - 2.5D,
-            this.getX() + 2.5D, this.getY() + 4.0D, this.getZ() + 2.5D);
-        for (Player player : level.getEntitiesOfClass(Player.class, area)) {
-            player.hurtServer(level, this.damageSources().mobAttack(this), ATTACK_DAMAGE);
-            player.setDeltaMovement((player.getX() - this.getX()) * 0.25D, 0.9D,
-                (player.getZ() - this.getZ()) * 0.25D);
+        for (Player player : level.getEntitiesOfClass(Player.class, this.slamArea())) {
+            if (!player.isAlive()) {
+                continue;
+            }
+            player.hurtServer(level, this.damageSources().mobAttack(this), SLAM_DAMAGE);
+            double dx = player.getX() - this.getX();
+            double dz = player.getZ() - this.getZ();
+            double len = Math.max(0.001D, Math.sqrt(dx * dx + dz * dz));
+            double resist = player.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+            double scale = Math.max(0.0D, 1.0D - resist);
+            player.setDeltaMovement(dx / len * 0.55D * scale, 0.95D * scale,
+                dz / len * 0.55D * scale);
             player.hurtMarked = true;
             disarm(level, player);
         }
         level.playSound(null, this.getX(), this.getY(), this.getZ(),
-            SoundEvents.IRON_GOLEM_ATTACK, SoundSource.HOSTILE, 1.0F, 0.6F);
+            SoundEvents.IRON_GOLEM_ATTACK, SoundSource.HOSTILE, 1.2F, 0.6F);
     }
 
     /** 真正把主手武器抛到地上：清空快捷栏选中格 + 带抛掷速度与拾取延迟的掉落物 */

@@ -1221,7 +1221,8 @@ public final class EndReverie {
     public static final RegistryObject<EntityType<EndPortalGuardianEntity>> END_PORTAL_GUARDIAN =
         ENTITY_TYPES.register("end_portal_guardian",
             () -> EntityType.Builder.<EndPortalGuardianEntity>of(EndPortalGuardianEntity::new, MobCategory.MONSTER)
-                .sized(2.0F, 4.0F)
+                // 模型视觉仍为 4 格高；受击框收紧至 1.0×3.4，防止卡两格蹭刀无伤
+                .sized(1.0F, 3.4F)
                 .clientTrackingRange(16)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_portal_guardian")))
         );

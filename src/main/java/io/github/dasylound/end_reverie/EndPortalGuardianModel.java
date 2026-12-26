@@ -20,7 +20,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  * 但拆成可独立旋转的部件（body / head / 双臂 / 双腿），才能播放攻击与踩地动画。
  *
  * 层级：root → bb_main(1.42 倍缩放，脚底 y=24) → body → head / 双臂，
- *       bb_main → 双腿。整体 45px → 64px = 4 格高，与 2×4 碰撞箱对齐。
+ *       bb_main → 双腿。整体 45px → 64px = 4 格高；受击框另收紧为 1.0×3.4。
  */
 @OnlyIn(Dist.CLIENT)
 public class EndPortalGuardianModel extends EntityModel<GuardianRenderState> {
