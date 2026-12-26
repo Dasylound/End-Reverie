@@ -212,5 +212,7 @@
   "item.end_reverie.abyssal_heavy_bow": "Abyssal Heavy Bow",
   "effect.end_reverie.bleeding": "Bleeding",
   "effect.end_reverie.abyssal_slow": "Abyssal Drag",
-  "item.end_reverie.parry_halberd": "Parry Halberd"
+  "item.end_reverie.parry_halberd": "Parry Halberd",
+  "item.end_reverie.end_shuriken": "Ender Shuriken",
+  "effect.end_reverie.gravity": "Gravity"
 }

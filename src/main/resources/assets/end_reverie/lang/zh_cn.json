@@ -212,5 +212,7 @@
   "item.end_reverie.abyssal_heavy_bow": "渊海重弓",
   "effect.end_reverie.bleeding": "流血",
   "effect.end_reverie.abyssal_slow": "渊海滞流",
-  "item.end_reverie.parry_halberd": "弹反长钺"
+  "item.end_reverie.parry_halberd": "弹反长钺",
+  "item.end_reverie.end_shuriken": "末影手里剑",
+  "effect.end_reverie.gravity": "重力"
 }

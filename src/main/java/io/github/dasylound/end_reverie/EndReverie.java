@@ -71,6 +71,7 @@ import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
+import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
@@ -164,6 +165,9 @@ public final class EndReverie {
         EFFECTS.register("bleeding", BleedingEffect::new);
     public static final RegistryObject<net.minecraft.world.effect.MobEffect> ABYSSAL_SLOW =
         EFFECTS.register("abyssal_slow", AbyssalSlowEffect::new);
+    // 末影手里剑：重力（1 秒 1 级，持续向下拽）
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> GRAVITY =
+        EFFECTS.register("gravity", GravityEffect::new);
     public static final RegistryObject<net.minecraft.world.item.alchemy.Potion> ROOT_POTION =
         POTIONS.register("root_potion", () -> new net.minecraft.world.item.alchemy.Potion(
             "end_reverie.root_potion",
@@ -785,6 +789,18 @@ public final class EndReverie {
                 .axe(PARRY_HALBERD_MATERIAL, 14.0F, -3.0F)
                 .durability(2031).fireResistant())
     );
+    // 末影手里剑：可堆叠 20，左键 4 点伤害，右键蓄力直线掷出
+    public static final RegistryObject<Item> END_SHURIKEN = ITEMS.register("end_shuriken",
+        () -> new io.github.dasylound.end_reverie.item.EndShurikenItem(
+            new Item.Properties().setId(ITEMS.key("end_shuriken")))
+    );
+    public static final RegistryObject<EntityType<EndShurikenProjectile>> END_SHURIKEN_PROJECTILE =
+        ENTITY_TYPES.register("end_shuriken_projectile",
+            () -> EntityType.Builder.<EndShurikenProjectile>of(EndShurikenProjectile::new, MobCategory.MISC)
+                .sized(0.35F, 0.35F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_shuriken_projectile")))
+        );
 
     // ==================== 银系材料与方块 ====================
     // 银锭、粗银：属性照搬原版金锭/粗金（可堆叠64），仅换贴图
@@ -1576,6 +1592,8 @@ public final class EndReverie {
                 // 渊海重弓、弹反长钺
                 output.accept(ABYSSAL_HEAVY_BOW.get());
                 output.accept(PARRY_HALBERD.get());
+                // 末影手里剑
+                output.accept(END_SHURIKEN.get());
             }).build());
 
     // 新末自然：各种矿石与怪物蛋
@@ -1718,6 +1736,10 @@ public final class EndReverie {
         net.minecraftforge.event.entity.ProjectileImpactEvent.BUS.addListener(AbyssalBowEvents::onProjectileImpact);
         // 弹反长钺：右键格挡完全反弹伤害并跃起四格、高空左键触发风爆
         LivingHurtEvent.BUS.addListener(ParryHalberdEvents::onLivingHurt);
+        LivingFallEvent.BUS.addListener(ParryHalberdEvents::onLivingFall);
+        // 末影手里剑：重力效果逐 tick 向下拽
+        net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(
+            EndShurikenEvents::onLivingTick);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 银十字架与高级吸血鬼交易 / 友方输血与治疗
@@ -1905,6 +1927,8 @@ public final class EndReverie {
         // 水炮体积在 4 倍雪球基础上再放大 3 倍 → 12 倍
         event.registerEntityRenderer(OGNA_WATER_CANNON.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 12.0F, true));
+        event.registerEntityRenderer(END_SHURIKEN_PROJECTILE.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 
@@ -1983,6 +2007,9 @@ public final class EndReverie {
             // 弹反长钺格挡时身前风息环绕
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 ParryHalberdEvents::onClientPostTick);
+            // 末影手里剑：手持/蓄力紫色粒子汇聚
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                EndShurikenEvents::onClientPostTick);
 
             // 墨均第一人称「抚剑入墨」动画（主手拿到即播）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(

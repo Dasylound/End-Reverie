@@ -8,11 +8,13 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 /**
@@ -28,6 +30,8 @@ public final class ParryHalberdEvents {
     private static final double WIND_TRIGGER_HEIGHT = 3.0D;
     /** 起跳初速：重力 0.08 下约跃起 4 格 */
     private static final double PARRY_LEAP_SPEED = 0.88D;
+    /** 手持长钺免疫的摔落高度上限（格） */
+    private static final double FALL_IMMUNE_DISTANCE = 20.0D;
 
     private ParryHalberdEvents() {}
 
@@ -76,6 +80,16 @@ public final class ParryHalberdEvents {
             spawnWindBurst(level, player.getBoundingBox().getCenter(), 16);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.7F, 1.3F);
+        }
+    }
+
+    /** 主手或副手拿着弹反长钺时，免疫 20 格以内的摔落伤害。 */
+    public static void onLivingFall(LivingFallEvent event) {
+        if (event.getDistance() > FALL_IMMUNE_DISTANCE) return;
+        LivingEntity living = event.getEntity();
+        if (living.getMainHandItem().is(EndReverie.PARRY_HALBERD.get())
+            || living.getOffhandItem().is(EndReverie.PARRY_HALBERD.get())) {
+            event.setDamageMultiplier(0.0F);
         }
     }
 
