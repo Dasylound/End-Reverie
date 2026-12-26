@@ -55,7 +55,6 @@ public class AbyssalHeavyBowItem extends BowItem {
                 SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.0F, 0.7F);
             stack.hurtAndBreak(1, player, player.getUsedItemHand());
         }
-        player.releaseUsingItem();
         return true;
     }
 }

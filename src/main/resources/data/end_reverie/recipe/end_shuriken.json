@@ -6,12 +6,8 @@
     ".I."
   ],
   "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
-    "P": {
-      "item": "minecraft:ender_pearl"
-    }
+    "I": "minecraft:iron_ingot",
+    "P": "minecraft:ender_pearl"
   },
   "result": {
     "id": "end_reverie:end_shuriken",

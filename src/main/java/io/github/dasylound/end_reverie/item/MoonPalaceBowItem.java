@@ -106,7 +106,6 @@ public class MoonPalaceBowItem extends BowItem {
                 SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.0F, night ? 0.65F : 0.85F);
             stack.hurtAndBreak(1, player, player.getUsedItemHand());
         }
-        player.releaseUsingItem();
         return true;
     }
 

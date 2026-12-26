@@ -89,7 +89,6 @@ public class EndShurikenItem extends Item {
         if (!player.isCreative()) {
             stack.shrink(1);
         }
-        player.releaseUsingItem();
         return true;
     }
 }
