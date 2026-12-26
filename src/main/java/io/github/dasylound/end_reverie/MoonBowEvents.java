@@ -1,6 +1,7 @@
 package io.github.dasylound.end_reverie;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.ParticleTypes;
@@ -19,6 +20,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -32,6 +34,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -49,9 +52,10 @@ public final class MoonBowEvents {
 
     private static final int LOCK_TICKS = 100;
     private static final int CLICK_COOLDOWN_TICKS = 6;
-    private static final int PULL_TICKS = 18;
+    private static final double HOOK_RANGE = 50.0D;
+    private static final int PULL_TICKS = 40;
     private static final double PULL_ARRIVE_DIST = 0.9D;
-    private static final double PULL_MAX_SPEED = 2.4D;
+    private static final double PULL_MAX_SPEED = 4.5D;
     private static final double UNPIN_DIST = 2.5D;
     private static final double HOMING_SNAP_DIST = 1.5D;
 
@@ -157,18 +161,81 @@ public final class MoonBowEvents {
         }
         if (!isHoldingBow(player)) return;
 
-        MoonHookProjectile hook = new MoonHookProjectile(
-            EndReverie.MOON_HOOK_PROJECTILE.get(), player, level);
-        hook.shootFromRotation(player, player.getXRot(), player.getYRot(),
-            0.0F, 1.6F, 0.0F);
-        hook.launchStraight();
-        level.addFreshEntity(hook);
+        // 服务端准星射线直接判定钩锁落点，不依赖投射物实体飞行/碰撞回调
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getViewVector(1.0F);
+        Vec3 end = eye.add(look.scale(HOOK_RANGE));
+
+        ClipContext blockCtx = new ClipContext(eye, end,
+            ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player);
+        BlockHitResult blockHit = level.clip(blockCtx);
+        Vec3 hit = blockHit.getType() == HitResult.Type.BLOCK
+            ? blockHit.getLocation() : end;
+        double bestDist = blockHit.getType() == HitResult.Type.BLOCK
+            ? eye.distanceTo(hit) : HOOK_RANGE;
+        Direction hitDir = blockHit.getType() == HitResult.Type.BLOCK
+            ? blockHit.getDirection() : Direction.UP;
+
+        AABB sweep = new AABB(eye, end).inflate(0.5D);
+        for (Entity candidate : level.getEntities(player, sweep,
+            e -> e != player && e.isAlive() && !e.isSpectator())) {
+            Optional<Vec3> hitOpt = candidate.getBoundingBox().clip(eye, end);
+            if (hitOpt.isEmpty()) continue;
+            Vec3 point = hitOpt.get();
+            double d = eye.distanceTo(point);
+            if (d < bestDist) {
+                bestDist = d;
+                hit = point;
+                hitDir = Direction.UP;
+            }
+        }
+
+        if (bestDist >= HOOK_RANGE - 0.01D && blockHit.getType() != HitResult.Type.BLOCK) {
+            EndReverie.logInfo("[MoonBow] hook fired but no hit within " + HOOK_RANGE + " blocks");
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.ENDER_PEARL_THROW, SoundSource.PLAYERS, 0.35F, 1.6F);
+            return;
+        }
+
+        Vec3 anchor = findSafeAnchor(level, hit, hitDir, player);
+        pinPlayer(level, player, anchor);
+        spawnHookTrail(level, eye, hit);
+        EndReverie.logInfo("[MoonBow] hook hit=" + hit + " anchor=" + anchor);
+
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
             SoundEvents.ENDER_PEARL_THROW, SoundSource.PLAYERS, 0.55F, 1.45F);
 
         ItemStack bow = player.getMainHandItem().is(EndReverie.MOON_PALACE_BOW.get())
             ? player.getMainHandItem() : player.getOffhandItem();
         bow.hurtAndBreak(1, player, player.getUsedItemHand());
+    }
+
+    /** 沿准星发光轨迹，让钩锁出手肉眼可见。 */
+    private static void spawnHookTrail(ServerLevel level, Vec3 eye, Vec3 hit) {
+        int steps = 24;
+        for (int i = 1; i <= steps; i++) {
+            Vec3 p = eye.lerp(hit, i / (double) steps);
+            level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 2,
+                0.04D, 0.04D, 0.04D, 0.0D);
+        }
+    }
+
+    /** 在命中面外侧寻找不卡墙的落脚点（脚底坐标），优先贴近命中点。 */
+    private static Vec3 findSafeAnchor(ServerLevel level, Vec3 hit, Direction dir, Player player) {
+        Vec3 outward = hit.add(dir.getStepX() * 0.8D, dir.getStepY() * 0.8D, dir.getStepZ() * 0.8D);
+        double[] yOffsets = {-0.9D, -0.6D, -0.3D, 0.0D, 0.3D, 0.6D, 1.0D, -1.3D, 1.5D};
+        double[] xs = {0.0D, 0.45D, -0.45D};
+        double[] zs = {0.0D, 0.45D, -0.45D};
+        for (double dy : yOffsets) {
+            for (double dx : xs) {
+                for (double dz : zs) {
+                    Vec3 feet = new Vec3(outward.x + dx, hit.y + dy, outward.z + dz);
+                    AABB box = player.getBoundingBox().move(feet.subtract(player.position()));
+                    if (level.noCollision(box)) return feet;
+                }
+            }
+        }
+        return outward;
     }
 
     /** 钩锁命中：进入向锚点的牵引阶段（不是瞬间冻结）。 */
