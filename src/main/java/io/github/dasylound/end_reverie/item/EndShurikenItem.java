@@ -22,7 +22,7 @@ import net.minecraft.world.level.Level;
 /**
  * 末影手里剑：末地风格四臂手里剑，可堆叠 20 个。
  * 左键近战 4 点伤害；右键蓄力直线掷出（无抛物线下坠），
- * 命中造成 4 点伤害、把目标抬升 10 格并附加 1 秒「重力」效果。
+ * 命中造成 2 点伤害、把目标抬升 10 格并附加 1 秒「重力」效果。
  */
 public class EndShurikenItem extends Item {
 

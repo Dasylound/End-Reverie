@@ -20,12 +20,12 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * 末影手里剑投掷体：锁定发射瞬间的速度，每 tick 重设，
- * 完全无空气阻力与重力下坠，沿准星直线飞行；命中时造成 4 点伤害、
+ * 完全无空气阻力与重力下坠，沿准星直线飞行；命中时造成 2 点伤害、
  * 将目标抬升至离原地 10 格高并附加 1 秒「重力」效果。
  */
 public class EndShurikenProjectile extends ThrowableItemProjectile {
 
-    private static final double HIT_DAMAGE = 4.0D;
+    private static final double HIT_DAMAGE = 2.0D;
     private static final int GRAVITY_TICKS = 20;      // 1 秒
     private static final int LIFT_BLOCKS = 10;        // 抬升 10 格
     private static final int MAX_LIFE = 100;          // 5 秒未命中则消散
