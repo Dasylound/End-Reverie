@@ -208,5 +208,9 @@
   "item.end_reverie.heavy_helmet": "沉重头盔",
   "item.end_reverie.heavy_chestplate": "沉重胸甲",
   "item.end_reverie.heavy_leggings": "沉重护腿",
-  "item.end_reverie.heavy_boots": "沉重靴子"
+  "item.end_reverie.heavy_boots": "沉重靴子",
+  "item.end_reverie.abyssal_heavy_bow": "渊海重弓",
+  "effect.end_reverie.bleeding": "流血",
+  "effect.end_reverie.abyssal_slow": "渊海滞流",
+  "item.end_reverie.parry_halberd": "弹反长钺"
 }

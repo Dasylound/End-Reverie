@@ -208,5 +208,9 @@
   "item.end_reverie.heavy_helmet": "Heavy Helmet",
   "item.end_reverie.heavy_chestplate": "Heavy Chestplate",
   "item.end_reverie.heavy_leggings": "Heavy Leggings",
-  "item.end_reverie.heavy_boots": "Heavy Boots"
+  "item.end_reverie.heavy_boots": "Heavy Boots",
+  "item.end_reverie.abyssal_heavy_bow": "Abyssal Heavy Bow",
+  "effect.end_reverie.bleeding": "Bleeding",
+  "effect.end_reverie.abyssal_slow": "Abyssal Drag",
+  "item.end_reverie.parry_halberd": "Parry Halberd"
 }

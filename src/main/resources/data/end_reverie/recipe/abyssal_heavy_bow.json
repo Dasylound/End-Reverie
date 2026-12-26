@@ -1,0 +1,22 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "combat",
+  "pattern": [
+    ".LL..",
+    "HH..S",
+    "HCO.S",
+    ".H..S",
+    "....."
+  ],
+  "key": {
+    "H": "end_reverie:living_marrow_handle",
+    "L": "end_reverie:ogna_scale",
+    "S": "end_reverie:dragon_sinew",
+    "C": "end_reverie:heavy_core",
+    "O": "minecraft:heart_of_the_sea"
+  },
+  "result": {
+    "id": "end_reverie:abyssal_heavy_bow",
+    "count": 1
+  }
+}

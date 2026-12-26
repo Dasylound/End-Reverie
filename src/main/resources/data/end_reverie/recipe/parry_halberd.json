@@ -1,0 +1,19 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "combat",
+  "pattern": [
+    "..SSS",
+    "...H.",
+    "...H.",
+    "...H.",
+    "...H."
+  ],
+  "key": {
+    "S": "end_reverie:shan_dai_qing",
+    "H": "end_reverie:living_marrow_handle"
+  },
+  "result": {
+    "id": "end_reverie:parry_halberd",
+    "count": 1
+  }
+}

@@ -159,6 +159,11 @@ public final class EndReverie {
     // 根源药水相关的状态效果与药水：喝下后进入 60 秒旁观者模式，结束后恢复原模式与坐标
     public static final RegistryObject<net.minecraft.world.effect.MobEffect> ROOT_SPECTATE =
         EFFECTS.register("root_spectate", RootSpectateEffect::new);
+    // 渊海重弓：流血（每秒 2 点生命，10 秒）与渊海滞流（-80% 移速，5 秒）
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> BLEEDING =
+        EFFECTS.register("bleeding", BleedingEffect::new);
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> ABYSSAL_SLOW =
+        EFFECTS.register("abyssal_slow", AbyssalSlowEffect::new);
     public static final RegistryObject<net.minecraft.world.item.alchemy.Potion> ROOT_POTION =
         POTIONS.register("root_potion", () -> new net.minecraft.world.item.alchemy.Potion(
             "end_reverie.root_potion",
@@ -760,6 +765,25 @@ public final class EndReverie {
     public static final RegistryObject<Item> HEAVY_BOOTS = ITEMS.register("heavy_boots",
         () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_boots"))
             .humanoidArmor(HEAVY_ARMOR_MATERIAL, ArmorType.BOOTS).durability(481).fireResistant())
+    );
+    // 渊海重弓：自带重型箭、拉弓定身、40 点伤害 + 水流/减速/流血/3×3 破坏/5 秒锁定必中
+    public static final RegistryObject<Item> ABYSSAL_HEAVY_BOW = ITEMS.register("abyssal_heavy_bow",
+        () -> new io.github.dasylound.end_reverie.item.AbyssalHeavyBowItem(
+            new Item.Properties().setId(ITEMS.key("abyssal_heavy_bow"))
+                .durability(2031).fireResistant())
+    );
+    // 弹反长钺：长柄大钺，15 点伤害（玩家基础 1 + 14），右键格挡反弹 + 跃起四格
+    public static final TagKey<Item> PARRY_HALBERD_REPAIR =
+        TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MODID, "parry_halberd_repair"));
+    public static final ToolMaterial PARRY_HALBERD_MATERIAL = new ToolMaterial(
+        net.minecraft.tags.BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 2031, 6.0F, 0.0F, 18,
+        PARRY_HALBERD_REPAIR
+    );
+    public static final RegistryObject<Item> PARRY_HALBERD = ITEMS.register("parry_halberd",
+        () -> new io.github.dasylound.end_reverie.item.ParryHalberdItem(
+            new Item.Properties().setId(ITEMS.key("parry_halberd"))
+                .axe(PARRY_HALBERD_MATERIAL, 14.0F, -3.0F)
+                .durability(2031).fireResistant())
     );
 
     // ==================== 银系材料与方块 ====================
@@ -1549,6 +1573,9 @@ public final class EndReverie {
                 output.accept(HEAVY_CHESTPLATE.get());
                 output.accept(HEAVY_LEGGINGS.get());
                 output.accept(HEAVY_BOOTS.get());
+                // 渊海重弓、弹反长钺
+                output.accept(ABYSSAL_HEAVY_BOW.get());
+                output.accept(PARRY_HALBERD.get());
             }).build());
 
     // 新末自然：各种矿石与怪物蛋
@@ -1685,6 +1712,12 @@ public final class EndReverie {
         // 沉重套装：移速 -25%、伤害减半、反磨对手武器耐久、整套 10 点黄血每 2 秒回 1 点
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(HeavyArmorEvents::onPlayerTick);
         LivingHurtEvent.BUS.addListener(HeavyArmorEvents::onLivingHurt);
+        // 渊海重弓：拉弓定身、重型箭水流、减速/流血/锁定必中、3×3 破坏
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(AbyssalBowEvents::onPlayerTick);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(AbyssalBowEvents::onLevelTick);
+        net.minecraftforge.event.entity.ProjectileImpactEvent.BUS.addListener(AbyssalBowEvents::onProjectileImpact);
+        // 弹反长钺：右键格挡完全反弹伤害并跃起四格、高空左键触发风爆
+        LivingHurtEvent.BUS.addListener(ParryHalberdEvents::onLivingHurt);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 银十字架与高级吸血鬼交易 / 友方输血与治疗
@@ -1944,6 +1977,12 @@ public final class EndReverie {
             // 手持银特质物品的蓝白光晕粒子
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 SilverGlintParticles::onClientPostTick);
+            // 渊海重弓拉弓时水流朝箭矢方向汇聚
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                AbyssalBowEvents::onClientPostTick);
+            // 弹反长钺格挡时身前风息环绕
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                ParryHalberdEvents::onClientPostTick);
 
             // 墨均第一人称「抚剑入墨」动画（主手拿到即播）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
