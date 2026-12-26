@@ -47,6 +47,9 @@
     "EnderDragonBreathRateMixin": {
       "method:aiStep": "aiStep"
     },
+    "EnderDragonPatrolDurationMixin": {
+      "method:aiStep": "aiStep"
+    },
     "EnderDragonCrystalHealMixin": {
       "method:checkCrystals": "checkCrystals"
     },

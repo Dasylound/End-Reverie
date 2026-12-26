@@ -15,6 +15,7 @@
     "EnderDragonBuffMixin",
     "FrenziedEndermanPortalMixin",
     "EnderDragonBreathRateMixin",
+    "EnderDragonPatrolDurationMixin",
     "EnderDragonCrystalHealMixin",
     "EndDragonFightCrystalTrackerMixin",
     "ChorusGroundMixin",
