@@ -203,5 +203,10 @@
   "effect.end_reverie.root_spectate": "根源",
   "entity.end_reverie.ender_sprite": "末影精灵",
   "item.end_reverie.ender_sprite_spawn_egg": "末影精灵刷怪蛋",
-  "item.end_reverie.bottled_ender_sprite": "瓶装末影精灵"
+  "item.end_reverie.bottled_ender_sprite": "瓶装末影精灵",
+  "item.end_reverie.heavy_core": "沉重核心",
+  "item.end_reverie.heavy_helmet": "沉重头盔",
+  "item.end_reverie.heavy_chestplate": "沉重胸甲",
+  "item.end_reverie.heavy_leggings": "沉重护腿",
+  "item.end_reverie.heavy_boots": "沉重靴子"
 }

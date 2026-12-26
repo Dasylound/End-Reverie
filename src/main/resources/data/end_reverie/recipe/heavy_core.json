@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "end_reverie:compressed_iron_block",
+    "N": "minecraft:netherite_ingot"
+  },
+  "pattern": [
+    " C ",
+    "CNC",
+    " C "
+  ],
+  "result": {
+    "count": 1,
+    "id": "end_reverie:heavy_core"
+  }
+}
