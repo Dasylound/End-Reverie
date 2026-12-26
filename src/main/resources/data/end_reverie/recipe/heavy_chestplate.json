@@ -3,7 +3,7 @@
   "category": "equipment",
   "key": {
     "C": "end_reverie:compressed_iron_block",
-    "H": "end_reverie:heavy_core"
+    "H": "minecraft:heavy_core"
   },
   "pattern": [
     "C C",

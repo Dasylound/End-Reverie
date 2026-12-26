@@ -1,17 +1,23 @@
 package io.github.dasylound.end_reverie;
 
+import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.SimpleExplosionDamageCalculator;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
@@ -30,6 +36,8 @@ public final class ParryHalberdEvents {
     private static final double WIND_TRIGGER_HEIGHT = 3.0D;
     /** 起跳初速：重力 0.08 下约跃起 4 格 */
     private static final double PARRY_LEAP_SPEED = 0.88D;
+    /** 风爆弹起初速：复刻原版风爆附魔的升空手感，可连续空中触发持续爬升 */
+    private static final double WIND_BURST_LAUNCH_SPEED = 1.35D;
     /** 手持长钺免疫的摔落高度上限（格） */
     private static final double FALL_IMMUNE_DISTANCE = 20.0D;
 
@@ -77,10 +85,26 @@ public final class ParryHalberdEvents {
                 player.getPersistentData().getInt(WIND_BONUS_KEY).orElse(0) + WIND_BONUS_PER_TRIGGER);
             player.getPersistentData().putInt(WIND_BONUS_KEY, next);
             player.heal(1.0F);
-            spawnWindBurst(level, player.getBoundingBox().getCenter(), 16);
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.7F, 1.3F);
+            triggerWindBurst(level, player);
         }
+    }
+
+    /** 原版风爆附魔同款爆炸：半径 3.5、击退倍率 1.5、风爆粒子与音效，并把玩家向上弹起。 */
+    private static void triggerWindBurst(ServerLevel level, Player player) {
+        Vec3 center = player.getBoundingBox().getCenter();
+        Optional<HolderSet<net.minecraft.world.level.block.Block>> immuneBlocks =
+            level.registryAccess().lookupOrThrow(Registries.BLOCK)
+                .get(BlockTags.BLOCKS_WIND_CHARGE_EXPLOSIONS)
+                .map(set -> (HolderSet<net.minecraft.world.level.block.Block>) set);
+        SimpleExplosionDamageCalculator calc = new SimpleExplosionDamageCalculator(
+            true, false, Optional.of(1.5F), immuneBlocks);
+        level.explode(player, null, calc, center.x, center.y, center.z, 3.5F, false,
+            Level.ExplosionInteraction.TRIGGER,
+            ParticleTypes.GUST_EMITTER_LARGE, ParticleTypes.GUST_EMITTER_SMALL,
+            WeightedList.of(), SoundEvents.BREEZE_WIND_CHARGE_BURST);
+        player.setDeltaMovement(player.getDeltaMovement().x, WIND_BURST_LAUNCH_SPEED,
+            player.getDeltaMovement().z);
+        player.fallDistance = 0.0F;
     }
 
     /** 主手或副手拿着弹反长钺时，免疫 20 格以内的摔落伤害。 */

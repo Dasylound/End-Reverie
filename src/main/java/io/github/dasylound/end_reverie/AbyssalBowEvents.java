@@ -29,6 +29,7 @@ import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -54,7 +55,7 @@ public final class AbyssalBowEvents {
     private static final int BLEED_TICKS = 200;     // 10 秒
     private static final int LOCK_TICKS = 100;      // 5 秒
     private static final double LOCK_RANGE_SQ = 96.0D * 96.0D;
-    private static final double HOMING_SNAP_DIST = 1.8D;
+    private static final double HOMING_SNAP_DIST = 2.6D;
 
     /** 拉弓定身：ADD_MULTIPLIED_TOTAL -1.0 让最终移速为 0，不靠每 tick 清零速度硬扛输入 */
     private static final AttributeModifier ROOT = new AttributeModifier(
@@ -66,6 +67,9 @@ public final class AbyssalBowEvents {
         EndReverie.id("abyssal_heavy_bow.armor_pierce"), -ARMOR_PIERCE,
         AttributeModifier.Operation.ADD_VALUE);
     private static final Set<UUID> ARMOR_PIERCE_PENDING = ConcurrentHashMap.newKeySet();
+
+    /** 锁定目标的服务端兜底表（目标 UUID -> 过期游戏时间），与实体 NBT 双保险 */
+    private static final Map<UUID, Long> LOCKED_TARGETS = new ConcurrentHashMap<>();
 
     private AbyssalBowEvents() {}
 
@@ -97,6 +101,9 @@ public final class AbyssalBowEvents {
         if (!(level instanceof ServerLevel serverLevel)) return;
         long now = serverLevel.getGameTime();
         clearArmorPierce(serverLevel);
+        if (!LOCKED_TARGETS.isEmpty()) {
+            LOCKED_TARGETS.entrySet().removeIf(entry -> entry.getValue() <= now);
+        }
 
         List<? extends Arrow> arrows = serverLevel.getEntities(
             EntityTypeTest.forClass(Arrow.class),
@@ -120,8 +127,8 @@ public final class AbyssalBowEvents {
                 continue;
             }
             Vec3 motion = arrow.getDeltaMovement();
-            double speed = Math.max(2.0D, motion.length());
-            arrow.lerpMotion(dir.normalize().scale(speed));
+            double speed = Math.max(3.0D, motion.length());
+            arrow.setDeltaMovement(dir.normalize().scale(speed));
         }
     }
 
@@ -147,15 +154,23 @@ public final class AbyssalBowEvents {
         spawnWaterBurst(serverLevel, impactPos);
     }
 
-    /** 渊海重弓重型箭无视 10 点护甲：LivingHurtEvent 位于原版护甲吸收之前，临时压低护甲属性即可。 */
+    /**
+     * 渊海重弓重型箭命中结算：
+     * - 无视 10 点护甲：LivingHurtEvent 位于原版护甲吸收之前，临时压低护甲属性即可
+     * - 同步写入 5 秒锁定、减速、流血：挂在伤害链路上，避免命中事件漏触发导致自动追踪失效
+     */
     public static void onLivingHurt(LivingHurtEvent event) {
         if (!(event.getSource().getDirectEntity() instanceof Arrow arrow)) return;
         if (!arrow.getPersistentData().getBoolean(ARROW_TAG).orElse(false)) return;
         LivingEntity target = event.getEntity();
         AttributeInstance armor = target.getAttribute(Attributes.ARMOR);
-        if (armor == null || armor.hasModifier(ARMOR_PIERCE_MODIFIER.id())) return;
-        armor.addTransientModifier(ARMOR_PIERCE_MODIFIER);
-        ARMOR_PIERCE_PENDING.add(target.getUUID());
+        if (armor != null && !armor.hasModifier(ARMOR_PIERCE_MODIFIER.id())) {
+            armor.addTransientModifier(ARMOR_PIERCE_MODIFIER);
+            ARMOR_PIERCE_PENDING.add(target.getUUID());
+        }
+        if (target.level() instanceof ServerLevel serverLevel) {
+            applyHitEffects(serverLevel, arrow, target);
+        }
     }
 
     /** 每 tick 末摘除临时破甲修饰器，避免影响其它来源的伤害。 */
@@ -180,7 +195,9 @@ public final class AbyssalBowEvents {
             SLOW_TICKS, 0, false, true));
         target.addEffect(new MobEffectInstance(EndReverie.BLEEDING.getHolder().orElseThrow(),
             BLEED_TICKS, 0, false, true));
-        target.getPersistentData().putLong(LOCK_KEY, level.getGameTime() + LOCK_TICKS);
+        long expire = level.getGameTime() + LOCK_TICKS;
+        target.getPersistentData().putLong(LOCK_KEY, expire);
+        LOCKED_TARGETS.put(target.getUUID(), expire);
         spawnWaterBurst(level, target.getBoundingBox().getCenter());
     }
 
@@ -189,7 +206,6 @@ public final class AbyssalBowEvents {
         arrow.getPersistentData().putBoolean(RESOLVED_TAG, true);
         Entity owner = arrow.getOwner();
         target.hurtServer(level, level.damageSources().arrow(arrow, owner), (float) ARROW_DAMAGE);
-        applyHitEffects(level, arrow, target);
         break3x3(level, BlockPos.containing(target.getBoundingBox().getCenter()), owner);
         spawnWaterBurst(level, target.getBoundingBox().getCenter());
         arrow.discard();
@@ -225,7 +241,12 @@ public final class AbyssalBowEvents {
         Entity owner = arrow.getOwner();
         List<? extends LivingEntity> candidates = level.getEntities(
             EntityTypeTest.forClass(LivingEntity.class),
-            e -> e.isAlive() && e != owner && e.getPersistentData().getLong(LOCK_KEY).orElse(0L) > now);
+            e -> {
+                if (!e.isAlive() || e == owner) return false;
+                Long expire = LOCKED_TARGETS.get(e.getUUID());
+                long nbtExpire = e.getPersistentData().getLong(LOCK_KEY).orElse(0L);
+                return Math.max(nbtExpire, expire == null ? 0L : expire) > now;
+            });
         LivingEntity best = null;
         double bestSq = LOCK_RANGE_SQ;
         for (LivingEntity target : candidates) {

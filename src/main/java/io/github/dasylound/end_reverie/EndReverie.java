@@ -725,13 +725,8 @@ public final class EndReverie {
             .fireResistant())
     );
 
-    // ==================== 沉重核心与沉重套装（压缩铁块 + 沉重核心） ====================
-    // 沉重核心：压缩铁块与下界合金锭压成的配重核心，沉重套装每件必备材料
-    public static final RegistryObject<Item> HEAVY_CORE = ITEMS.register("heavy_core",
-        () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_core")).fireResistant())
-    );
-
-    // 沉重套装修复材料：压缩铁块、沉重核心
+    // ==================== 沉重套装（压缩铁块 + 原版沉重核心） ====================
+    // 沉重套装修复材料：压缩铁块、原版沉重核心
     public static final TagKey<Item> HEAVY_ARMOR_REPAIR =
         TagKey.create(Registries.ITEM, id("heavy_armor_repair"));
     public static final ResourceKey<EquipmentAsset> HEAVY_EQUIPMENT_ASSET =
@@ -1597,8 +1592,8 @@ public final class EndReverie {
                 output.accept(BAILING_CHESTPLATE.get());
                 output.accept(BAILING_LEGGINGS.get());
                 output.accept(BAILING_BOOTS.get());
-                // 沉重核心与沉重套装
-                output.accept(HEAVY_CORE.get());
+                // 原版沉重核心与沉重套装
+                output.accept(Items.HEAVY_CORE);
                 output.accept(HEAVY_HELMET.get());
                 output.accept(HEAVY_CHESTPLATE.get());
                 output.accept(HEAVY_LEGGINGS.get());
@@ -1606,8 +1601,9 @@ public final class EndReverie {
                 // 渊海重弓、弹反长钺
                 output.accept(ABYSSAL_HEAVY_BOW.get());
                 output.accept(PARRY_HALBERD.get());
-                // 末影手里剑
+                // 末影手里剑、蟾宫望月夺云（暂不可合成）
                 output.accept(END_SHURIKEN.get());
+                output.accept(MOON_PALACE_BOW.get());
             }).build());
 
     // 新末自然：各种矿石与怪物蛋

@@ -12,7 +12,7 @@
     "H": "end_reverie:living_marrow_handle",
     "L": "end_reverie:ogna_scale",
     "S": "end_reverie:dragon_sinew",
-    "C": "end_reverie:heavy_core",
+    "C": "minecraft:heavy_core",
     "O": "minecraft:heart_of_the_sea"
   },
   "result": {
