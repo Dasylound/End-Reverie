@@ -98,6 +98,10 @@ public class MoonHookProjectile extends ThrowableItemProjectile {
 
     @Override
     protected void onHitEntity(EntityHitResult result) {
+        if (result.getEntity() == this.getOwner()) {
+            this.discard();
+            return;
+        }
         if (this.level() instanceof ServerLevel serverLevel) {
             Entity owner = this.getOwner();
             if (owner instanceof Player player && player.isAlive()) {
@@ -110,12 +114,12 @@ public class MoonHookProjectile extends ThrowableItemProjectile {
         this.discard();
     }
 
-    /** 在命中面外侧寻找不卡墙的落脚点（脚底坐标）。 */
+    /** 在命中面外侧寻找不卡墙的落脚点（脚底坐标），优先贴近命中点。 */
     private static Vec3 findSafeAnchor(ServerLevel level, Vec3 hit, Direction dir, Player player) {
-        Vec3 outward = hit.add(dir.getStepX() * 0.9D, dir.getStepY() * 0.9D, dir.getStepZ() * 0.9D);
-        double[] yOffsets = {-0.9D, -0.4D, 0.0D, 0.5D, 1.0D, -1.4D, 1.6D};
-        double[] xs = {0.0D, 0.6D, -0.6D};
-        double[] zs = {0.0D, 0.6D, -0.6D};
+        Vec3 outward = hit.add(dir.getStepX() * 0.8D, dir.getStepY() * 0.8D, dir.getStepZ() * 0.8D);
+        double[] yOffsets = {-0.9D, -0.6D, -0.3D, 0.0D, 0.3D, 0.6D, 1.0D, -1.3D, 1.5D};
+        double[] xs = {0.0D, 0.45D, -0.45D};
+        double[] zs = {0.0D, 0.45D, -0.45D};
         for (double dy : yOffsets) {
             for (double dx : xs) {
                 for (double dz : zs) {

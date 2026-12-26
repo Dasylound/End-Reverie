@@ -56,14 +56,8 @@
     "EndDragonFightCrystalTrackerMixin": {
       "method:onCrystalDestroyed": "onCrystalDestroyed"
     },
-    "EnderDragonHornsMixin": {
-      "method:<init>": "<init>",
-      "field:jaw": "jaw",
-      "field:body": "body",
-      "field:neckParts": "neckParts",
-      "field:tailParts": "tailParts",
-      "field:leftWingTip": "leftWingTip",
-      "field:rightWingTip": "rightWingTip"
+    "EnderDragonModelRebuildMixin": {
+      "method:createBodyLayer": "createBodyLayer"
     },
     "EnderDragonAppearanceMixin": {
       "method:<clinit>": "<clinit>",

@@ -49,14 +49,21 @@ public final class MoonBowEvents {
 
     private static final int LOCK_TICKS = 100;
     private static final int CLICK_COOLDOWN_TICKS = 6;
+    private static final int PULL_TICKS = 18;
+    private static final double PULL_ARRIVE_DIST = 0.9D;
+    private static final double PULL_MAX_SPEED = 2.4D;
+    private static final double UNPIN_DIST = 2.5D;
     private static final double HOMING_SNAP_DIST = 1.5D;
 
-    private static final Map<UUID, Vec3> HOOK_ANCHORS = new HashMap<>();
+    private static final Map<UUID, HookState> HOOK_ANCHORS = new HashMap<>();
     private static final Map<UUID, LockEntry> VOLLEY_LOCKS = new HashMap<>();
     private static final Map<UUID, Long> LAST_CLICK = new HashMap<>();
     private static volatile long lastClientClickMs = 0L;
+    private static volatile long lastClientJumpMs = 0L;
     private static boolean prevAttackDown = false;
+    private static boolean prevJumpDown = false;
 
+    private record HookState(Vec3 anchor, long pullUntil, boolean pulling) {}
     private record LockEntry(UUID targetId, long expireTick) {}
 
     private MoonBowEvents() {}
@@ -99,25 +106,45 @@ public final class MoonBowEvents {
 
     // ==================== 左键钩锁 ====================
 
-    /** 客户端左键按键边沿检测：点空气/方块/实体统一触发一次钩锁信号。 */
+    /** 客户端输入边沿检测：左键发钩锁/取消信号，跳跃发脱离固定信号。 */
     public static void onClientPostTick(TickEvent.ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        boolean uiOpen = mc.screen != null;
         if (mc.player != null && mc.level != null && isHoldingBow(mc.player)
             && mc.level.getGameTime() % 2L == 0L) {
             spawnHandParticles(mc.player);
         }
-        boolean down = mc.screen == null && mc.options.keyAttack.isDown();
-        boolean pressed = down && !prevAttackDown;
-        prevAttackDown = down;
-        if (!pressed || mc.player == null || !isHoldingBow(mc.player)) return;
-        long now = System.currentTimeMillis();
-        if (now - lastClientClickMs < 80L) return;
-        lastClientClickMs = now;
-        MoonBowNetwork.sendToServer();
+        boolean attackDown = !uiOpen && mc.options.keyAttack.isDown();
+        boolean attackPressed = attackDown && !prevAttackDown;
+        prevAttackDown = attackDown;
+        if (attackPressed && mc.player != null && isHoldingBow(mc.player)) {
+            long now = System.currentTimeMillis();
+            if (now - lastClientClickMs >= 80L) {
+                lastClientClickMs = now;
+                MoonBowNetwork.sendToServer(MoonBowNetwork.MODE_LEFT_CLICK);
+            }
+        }
+        boolean jumpDown = !uiOpen && mc.options.keyJump.isDown();
+        boolean jumpPressed = jumpDown && !prevJumpDown;
+        prevJumpDown = jumpDown;
+        if (jumpPressed && mc.player != null) {
+            long now = System.currentTimeMillis();
+            if (now - lastClientJumpMs >= 120L) {
+                lastClientJumpMs = now;
+                MoonBowNetwork.sendToServer(MoonBowNetwork.MODE_JUMP);
+            }
+        }
     }
 
-    /** 服务端收到左键信号：已固定则取消固定，否则发射钩锁箭。 */
-    public static void handleLeftClick(ServerPlayer player) {
+    /** 服务端统一裁决左键与跳跃输入。 */
+    public static void handleInput(ServerPlayer player, int mode) {
+        if (mode == MoonBowNetwork.MODE_JUMP) {
+            if (HOOK_ANCHORS.containsKey(player.getUUID())) {
+                unpinPlayer(player.level(), player, true);
+            }
+            return;
+        }
+        if (mode != MoonBowNetwork.MODE_LEFT_CLICK) return;
         ServerLevel level = (ServerLevel) player.level();
         long now = level.getGameTime();
         Long last = LAST_CLICK.get(player.getUUID());
@@ -125,7 +152,7 @@ public final class MoonBowEvents {
         LAST_CLICK.put(player.getUUID(), now);
 
         if (HOOK_ANCHORS.containsKey(player.getUUID())) {
-            unpinPlayer(level, player);
+            unpinPlayer(level, player, false);
             return;
         }
         if (!isHoldingBow(player)) return;
@@ -144,41 +171,63 @@ public final class MoonBowEvents {
         bow.hurtAndBreak(1, player, player.getUsedItemHand());
     }
 
-    /** 把玩家拉到锚点并钉在墙上。 */
+    /** 钩锁命中：进入向锚点的牵引阶段（不是瞬间冻结）。 */
     public static void pinPlayer(ServerLevel level, Player player, Vec3 anchor) {
-        HOOK_ANCHORS.put(player.getUUID(), anchor);
+        HOOK_ANCHORS.put(player.getUUID(),
+            new HookState(anchor, level.getGameTime() + PULL_TICKS, true));
         player.setNoGravity(true);
-        player.setDeltaMovement(Vec3.ZERO);
-        player.setPos(anchor);
         player.resetFallDistance();
         level.playSound(null, anchor.x, anchor.y, anchor.z,
             SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 0.7F, 1.1F);
     }
 
-    public static void unpinPlayer(ServerLevel level, Player player) {
+    /** 解除钩锁：恢复重力；jump=true 时给一次向上起跳初速，绝不吞跳跃键。 */
+    public static void unpinPlayer(Level level, Player player, boolean jump) {
         if (HOOK_ANCHORS.remove(player.getUUID()) != null) {
             player.setNoGravity(false);
-            player.setDeltaMovement(Vec3.ZERO);
-            player.resetFallDistance();
+            if (jump) {
+                player.setDeltaMovement(player.getDeltaMovement().x, 0.55D,
+                    player.getDeltaMovement().z);
+                player.resetFallDistance();
+            }
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.CHAIN_BREAK, SoundSource.PLAYERS, 0.6F, 1.2F);
         }
     }
 
-    /** 每 tick 维持钉墙状态、补无限附魔；客户端手持时玉白粒子环绕。 */
+    /** 每 tick 推进牵引/维持贴墙固定，但不再锁死玩家速度与高度。 */
     public static void onPlayerTick(TickEvent.PlayerTickEvent.Post event) {
         Player player = event.player();
         if (player.level() instanceof ServerLevel serverLevel) {
-            Vec3 anchor = HOOK_ANCHORS.get(player.getUUID());
-            if (anchor != null) {
+            HookState state = HOOK_ANCHORS.get(player.getUUID());
+            if (state != null) {
                 if (!player.isAlive()) {
                     HOOK_ANCHORS.remove(player.getUUID());
                     player.setNoGravity(false);
                 } else {
-                    player.setNoGravity(true);
-                    player.setDeltaMovement(Vec3.ZERO);
-                    player.setPos(anchor);
-                    player.resetFallDistance();
+                    Vec3 to = state.anchor().subtract(player.position());
+                    double dist = to.length();
+                    if (state.pulling()) {
+                        player.setNoGravity(true);
+                        if (dist < PULL_ARRIVE_DIST || serverLevel.getGameTime() > state.pullUntil()) {
+                            player.setDeltaMovement(Vec3.ZERO);
+                            player.setPos(state.anchor());
+                            HOOK_ANCHORS.put(player.getUUID(),
+                                new HookState(state.anchor(), 0L, false));
+                        } else {
+                            double speed = Math.min(PULL_MAX_SPEED, Math.max(0.9D, dist * 0.45D));
+                            player.setDeltaMovement(to.normalize().scale(speed));
+                            player.resetFallDistance();
+                        }
+                    } else {
+                        // 固定态：允许自由跳跃与改变高度；只做温和贴合，不覆盖主动移动
+                        player.setNoGravity(true);
+                        if (dist > UNPIN_DIST || player.getDeltaMovement().y > 0.25D) {
+                            unpinPlayer(serverLevel, player, false);
+                        } else if (dist > 0.75D && player.getDeltaMovement().lengthSqr() < 0.04D) {
+                            player.setDeltaMovement(to.normalize().scale(0.35D));
+                        }
+                    }
                 }
             }
             if (player.tickCount % 20 == 0 && isHoldingBow(player)) {
@@ -205,12 +254,14 @@ public final class MoonBowEvents {
     public static void onDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof Player player) {
             HOOK_ANCHORS.remove(player.getUUID());
+            player.setNoGravity(false);
         }
     }
 
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         HOOK_ANCHORS.remove(event.getEntity().getUUID());
         LAST_CLICK.remove(event.getEntity().getUUID());
+        event.getEntity().setNoGravity(false);
     }
 
     // ==================== 三发箭锁定与命中特效 ====================

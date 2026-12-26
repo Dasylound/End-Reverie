@@ -36,8 +36,6 @@ public final class ParryHalberdEvents {
     private static final double WIND_TRIGGER_HEIGHT = 3.0D;
     /** 起跳初速：重力 0.08 下约跃起 4 格 */
     private static final double PARRY_LEAP_SPEED = 0.88D;
-    /** 风爆弹起初速：复刻原版风爆附魔的升空手感，可连续空中触发持续爬升 */
-    private static final double WIND_BURST_LAUNCH_SPEED = 1.35D;
     /** 手持长钺免疫的摔落高度上限（格） */
     private static final double FALL_IMMUNE_DISTANCE = 20.0D;
 
@@ -80,7 +78,7 @@ public final class ParryHalberdEvents {
             player.getPersistentData().putInt(WIND_BONUS_KEY, 0);
         }
 
-        if (heightAboveGround(player) >= WIND_TRIGGER_HEIGHT) {
+        if (heightAboveGround(player) >= WIND_TRIGGER_HEIGHT || player.fallDistance >= 1.5D) {
             int next = Math.min(MAX_WIND_BONUS,
                 player.getPersistentData().getInt(WIND_BONUS_KEY).orElse(0) + WIND_BONUS_PER_TRIGGER);
             player.getPersistentData().putInt(WIND_BONUS_KEY, next);
@@ -89,21 +87,24 @@ public final class ParryHalberdEvents {
         }
     }
 
-    /** 原版风爆附魔同款爆炸：半径 3.5、击退倍率 1.5、风爆粒子与音效，并把玩家向上弹起。 */
+    /**
+     * 严格复刻原版「风爆」附魔的 ExplodeEffect.apply：
+     * source 必须为 null（否则 Level.getEntities 会把玩家自己排除，完全没有击退），
+     * 爆炸中心放在玩家脚底（击退向量朝上），damageType 为空→只击退不伤实体，
+     * 由原版 ClientboundExplodePacket 同步击退给客户端，实现真正的升空。
+     */
     private static void triggerWindBurst(ServerLevel level, Player player) {
-        Vec3 center = player.getBoundingBox().getCenter();
         Optional<HolderSet<net.minecraft.world.level.block.Block>> immuneBlocks =
             level.registryAccess().lookupOrThrow(Registries.BLOCK)
                 .get(BlockTags.BLOCKS_WIND_CHARGE_EXPLOSIONS)
                 .map(set -> (HolderSet<net.minecraft.world.level.block.Block>) set);
         SimpleExplosionDamageCalculator calc = new SimpleExplosionDamageCalculator(
             true, false, Optional.of(1.5F), immuneBlocks);
-        level.explode(player, null, calc, center.x, center.y, center.z, 3.5F, false,
+        Vec3 center = player.position();
+        level.explode(null, null, calc, center.x, center.y, center.z, 3.5F, false,
             Level.ExplosionInteraction.TRIGGER,
             ParticleTypes.GUST_EMITTER_LARGE, ParticleTypes.GUST_EMITTER_SMALL,
-            WeightedList.of(), SoundEvents.BREEZE_WIND_CHARGE_BURST);
-        player.setDeltaMovement(player.getDeltaMovement().x, WIND_BURST_LAUNCH_SPEED,
-            player.getDeltaMovement().z);
+            WeightedList.of(), SoundEvents.WIND_CHARGE_BURST);
         player.fallDistance = 0.0F;
     }
 
