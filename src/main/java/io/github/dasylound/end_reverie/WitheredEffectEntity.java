@@ -136,15 +136,15 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
             if (kind == KIND_TREE) {
                 this.spawnBurst(72, 0.85D);
                 if (this.level() instanceof ServerLevel sl) {
-                    sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                        SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 1.2F, 0.65F);
+                    playWoodBreakChorus(sl, this.getX(), this.getY(), this.getZ(),
+                        6, 0.28F, 0.42F, 2.0D);
                 }
             } else if (kind == KIND_HAND) {
                 this.spawnBurst(24, 0.35D);
             } else if (kind == KIND_DRAGON && this.level() instanceof ServerLevel sl) {
-                // 俯冲前的高空风压呼啸，不做魔法吟唱
-                sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                    SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 1.0F, 0.55F);
+                // 高空木龙嘎吱作响：一小簇原版木板拆解声
+                playWoodBreakChorus(sl, this.getX(), this.getY(), this.getZ(),
+                    4, 0.22F, 0.34F, 2.5D);
             }
         }
 
@@ -275,18 +275,30 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
         }
     }
 
-    /** 枯木龙吟砸地：清爽木屑灵光粒子 + 地面冲击环，不用烟雾免得挡视野。 */
+    /**
+     * 密集叠加原版木板拆解声：模拟一大堆木板在同一瞬间被拆掉。
+     * 每次独立随机音高与落点，避免单声放大造成的塑料感；走 BLOCKS 声道贴合方块破坏。
+     */
+    private static void playWoodBreakChorus(ServerLevel level, double x, double y, double z,
+                                            int count, float volMin, float volMax, double spread) {
+        for (int i = 0; i < count; i++) {
+            var rand = level.getRandom();
+            double dx = (rand.nextDouble() - 0.5D) * spread;
+            double dy = rand.nextDouble() * Math.max(1.0D, spread * 0.6D);
+            double dz = (rand.nextDouble() - 0.5D) * spread;
+            float vol = volMin + rand.nextFloat() * (volMax - volMin);
+            float pitch = 0.85F + rand.nextFloat() * 0.40F;
+            level.playSound(null, x + dx, y + dy, z + dz,
+                SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, vol, pitch);
+        }
+    }
+
+    /** 枯木龙吟砸地：一大片原版木板同时拆解的脆响 + 清爽木屑灵光粒子 + 地面冲击环。 */
     public void playDragonImpactEffects() {
         if (this.level() instanceof ServerLevel sl) {
-            // 真实重物砸地：铁砧闷响 + 低频冲击（配合屏幕震动）+ 枯木崩裂
-            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.8F, 0.55F);
-            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.85F, 0.45F);
-            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                SoundEvents.WOOD_BREAK, SoundSource.PLAYERS, 1.1F, 0.70F);
-            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.65F, 0.45F);
+            // 整条木龙同时崩成几十块木板：只用原版 block.wood.break 密集叠加，不加铁砧/爆炸/风压
+            playWoodBreakChorus(sl, this.getX(), this.getY(), this.getZ(),
+                28, 0.30F, 0.50F, 6.0D);
             // 环形冲击波：贴地横向炸开，颗粒细小不遮视线
             for (int i = 0; i < 96; i++) {
                 double a = (i / 96.0D) * Math.PI * 2.0D;
