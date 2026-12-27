@@ -810,6 +810,19 @@ public final class EndReverie {
                 .clientTrackingRange(64)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("moon_hook_projectile")))
         );
+    // 葬枯枝爪：十三根摧枯朽木三叉戟合成，无耐久，7 点伤害
+    public static final RegistryObject<Item> WITHERED_BRANCH_CLAW = ITEMS.register("withered_branch_claw",
+        () -> new io.github.dasylound.end_reverie.item.WitheredBranchClawItem(
+            new Item.Properties().setId(ITEMS.key("withered_branch_claw")))
+    );
+    // 枯木异象实体：0 枯树 / 1 枯手骨 / 2 枯藤 / 3 木龙
+    public static final RegistryObject<EntityType<WitheredEffectEntity>> WITHERED_EFFECT =
+        ENTITY_TYPES.register("withered_effect",
+            () -> EntityType.Builder.<WitheredEffectEntity>of(WitheredEffectEntity::new, MobCategory.MISC)
+                .sized(1.0F, 1.0F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("withered_effect")))
+        );
 
     // ==================== 银系材料与方块 ====================
     // 银锭、粗银：属性照搬原版金锭/粗金（可堆叠64），仅换贴图
@@ -1604,6 +1617,8 @@ public final class EndReverie {
                 // 末影手里剑、蟾宫望月夺云（暂不可合成）
                 output.accept(END_SHURIKEN.get());
                 output.accept(MOON_PALACE_BOW.get());
+                // 葬枯枝爪
+                output.accept(WITHERED_BRANCH_CLAW.get());
             }).build());
 
     // 新末自然：各种矿石与怪物蛋
@@ -1760,6 +1775,11 @@ public final class EndReverie {
         net.minecraftforge.event.entity.ProjectileImpactEvent.BUS.addListener(MoonBowEvents::onProjectileImpact);
         LivingDeathEvent.BUS.addListener(MoonBowEvents::onDeath);
         PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(MoonBowEvents::onLogout);
+        // 葬枯枝爪：左键 7 伤 + 20% 枯树、右键枯手骨禁锢与枯木龙吟连携
+        LivingHurtEvent.BUS.addListener(WitheredClawEvents::onLivingHurt);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(WitheredClawEvents::onPlayerTick);
+        net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(WitheredClawEvents::onLivingTick);
+        PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(WitheredClawEvents::onLogout);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 银十字架与高级吸血鬼交易 / 友方输血与治疗
@@ -1951,6 +1971,7 @@ public final class EndReverie {
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         event.registerEntityRenderer(MOON_HOOK_PROJECTILE.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
+        event.registerEntityRenderer(WITHERED_EFFECT.get(), WitheredEffectRenderer::new);
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 

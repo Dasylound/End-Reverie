@@ -1,0 +1,18 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "combat",
+  "pattern": [
+    "D.D.D",
+    "D.D.D",
+    "DDDDD",
+    "..D..",
+    "..D.."
+  ],
+  "key": {
+    "D": "end_reverie:decayed_wood"
+  },
+  "result": {
+    "id": "end_reverie:withered_branch_claw",
+    "count": 1
+  }
+}

@@ -214,5 +214,7 @@
   "item.end_reverie.parry_halberd": "弹反长钺",
   "item.end_reverie.end_shuriken": "末影手里剑",
   "effect.end_reverie.gravity": "重力",
-  "item.end_reverie.moon_palace_bow": "蟾宫望月夺云"
+  "item.end_reverie.moon_palace_bow": "蟾宫望月夺云",
+  "item.end_reverie.withered_branch_claw": "葬枯枝爪",
+  "entity.end_reverie.withered_effect": "枯木异象"
 }
