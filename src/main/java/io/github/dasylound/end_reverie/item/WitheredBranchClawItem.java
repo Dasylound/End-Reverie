@@ -1,5 +1,7 @@
 package io.github.dasylound.end_reverie.item;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -16,6 +18,13 @@ public class WitheredBranchClawItem extends Item {
 
     public WitheredBranchClawItem(Properties properties) {
         super(properties);
+    }
+
+    /** 红色粗体名称。 */
+    @Override
+    public Component getName(ItemStack stack) {
+        return Component.translatable(getDescriptionId())
+            .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
     }
 
     @Override

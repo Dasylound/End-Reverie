@@ -3,6 +3,7 @@ package io.github.dasylound.end_reverie;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -158,7 +159,7 @@ public final class WitheredClawEvents {
         level.addFreshEntity(dragon);
 
         player.displayClientMessage(
-            Component.literal("§2§l枯木龙吟"), false);
+            Component.literal("枯木龙吟！").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), false);
         EndReverie.logInfo("[WitheredClaw] 枯木龙吟 triggered! tree=" + treePos + " target=" + target.getName());
     }
 
