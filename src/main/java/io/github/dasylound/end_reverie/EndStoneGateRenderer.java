@@ -34,6 +34,8 @@ public class EndStoneGateRenderer implements BlockEntityRenderer<EndStoneGateBlo
             + state.blockState.getValue(EndStoneGateBlock.ANGLE) * 45.0F;
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
         pose.translate(0.0F, 0.0F, -0.5F);
+        // 模型本体为 1×1×0.5 格，缩放到 2 格宽 × 3 格高
+        pose.scale(2.0F, 3.0F, 1.0F);
         Minecraft mc = Minecraft.getInstance();
         collector.submitBlockModel(pose, ItemBlockRenderTypes.getRenderType(state.blockState),
             mc.getBlockRenderer().getBlockModel(state.blockState), 1.0F, 1.0F, 1.0F,

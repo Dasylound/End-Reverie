@@ -72,6 +72,19 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
         return false;
     }
 
+    /** 确定性判断某坐标是否落在外岛绯菌大区域内，供末地城选点避开绯菌区。 */
+    public static boolean wouldFungusOccur(long seed, int x, int z) {
+        if (Math.hypot(x, z) < MAIN_ISLAND_RADIUS) return false;
+        int cellX = Math.floorDiv(x, ISLAND_CELL);
+        int cellZ = Math.floorDiv(z, ISLAND_CELL);
+        RandomSource cellRand = RandomSource.create(seed
+            ^ (cellX * 341873128712L) ^ (cellZ * 132897987541L));
+        if (cellRand.nextFloat() >= 1.0F / 3.0F) return false;
+        int centerX = cellX * ISLAND_CELL + ISLAND_CELL / 2 + cellRand.nextInt(25) - 12;
+        int centerZ = cellZ * ISLAND_CELL + ISLAND_CELL / 2 + cellRand.nextInt(25) - 12;
+        return Math.hypot(x - centerX, z - centerZ) < 40.0D;
+    }
+
     /** 沿竖直方向测连续实心厚度（岛厚）。 */
     private static int columnThickness(WorldGenLevel level, int x, int y, int z) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();

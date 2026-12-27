@@ -18,6 +18,7 @@
     "EnderDragonBreathRateMixin",
     "EnderDragonPatrolDurationMixin",
     "EnderDragonCrystalHealMixin",
+    "EndDragonHeldCrystalHealMixin",
     "EndDragonFightCrystalTrackerMixin",
     "ChorusGroundMixin",
     "ChorusPlantFeatureMixin",

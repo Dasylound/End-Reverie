@@ -1,7 +1,9 @@
 {
   "itemGroup.end_reverie.tab": "新末",
   "itemGroup.end_reverie.forge_tab": "新末神匠",
-  "itemGroup.end_reverie.nature_tab": "新末自然",
+  "itemGroup.end_reverie.stone_tab": "新末基石",
+  "itemGroup.end_reverie.nature_tab": "新末天然",
+  "itemGroup.end_reverie.module_tab": "新末模块",
   "block.end_reverie.dense_timber": "重实木",
   "item.end_reverie.dense_timber": "重实木",
   "block.end_reverie.rich_soil": "良田",

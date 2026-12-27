@@ -28,7 +28,9 @@ import java.util.Set;
  * 新生成的模板里 Chest 标记由原版 EndCityPiece 自动塞入 END_CITY_TREASURY 战利品。
  */
 public final class EndCityExpansion {
-    private static final int MAX_DEPTH = 16;
+    private static final int MAX_DEPTH = 10;
+    /** 跨批最小间距：不同批次的实心方块之间至少留 1 格空气，不贴着建。 */
+    private static final int CLEARANCE = 1;
     /** 原版 TOWER_BRIDGES：普通塔的四个桥接口。 */
     private static final List<Tuple<Rotation, BlockPos>> TOWER_BRIDGES = List.of(
         new Tuple<>(Rotation.NONE, new BlockPos(1, -1, 0)),
@@ -128,7 +130,7 @@ public final class EndCityExpansion {
     }
 
     /**
-     * 跨批碰撞：允许包围盒交错，只在真实方块坐标重合时判为冲突；
+     * 跨批碰撞：允许包围盒交错，按真实方块坐标并加 1 格间距判冲突；
      * 同批（genDepth 相同，模板接口处）沿用原版允许重叠。
      */
     private static boolean commit(List<StructurePiece> out, List<StructurePiece> pieces,
@@ -170,6 +172,8 @@ public final class EndCityExpansion {
 
     private static final class SolidCache {
         private final Map<StructurePiece, Set<BlockPos>> cache = new IdentityHashMap<>();
+        /** 沿用原版限制：整座末地城最多生成一艘末地船。 */
+        boolean shipCreated;
 
         SolidCache(List<StructurePiece> pieces) {
             for (StructurePiece p : pieces) solidOf(p);
@@ -188,14 +192,24 @@ public final class EndCityExpansion {
         }
 
         boolean overlaps(StructurePiece a, StructurePiece b) {
-            if (!a.getBoundingBox().intersects(b.getBoundingBox())) return false;
+            BoundingBox ba = a.getBoundingBox();
+            BoundingBox bb = b.getBoundingBox();
+            if (ba.minX() - CLEARANCE > bb.maxX() || bb.minX() - CLEARANCE > ba.maxX()
+                || ba.minY() - CLEARANCE > bb.maxY() || bb.minY() - CLEARANCE > ba.maxY()
+                || ba.minZ() - CLEARANCE > bb.maxZ() || bb.minZ() - CLEARANCE > ba.maxZ()) return false;
             Set<BlockPos> sa = solidOf(a);
             Set<BlockPos> sb = solidOf(b);
             if (sa == null || sb == null) return true;
             Set<BlockPos> small = sa.size() <= sb.size() ? sa : sb;
             Set<BlockPos> large = small == sa ? sb : sa;
             for (BlockPos pos : small) {
-                if (large.contains(pos)) return true;
+                for (int dx = -CLEARANCE; dx <= CLEARANCE; dx++) {
+                    for (int dy = -CLEARANCE; dy <= CLEARANCE; dy++) {
+                        for (int dz = -CLEARANCE; dz <= CLEARANCE; dz++) {
+                            if (large.contains(pos.offset(dx, dy, dz))) return true;
+                        }
+                    }
+                }
             }
             return false;
         }
@@ -211,12 +225,12 @@ public final class EndCityExpansion {
         piece = addPiece(mgr, piece, new BlockPos(0, 4, 0), "fat_tower_middle", rotation, true, out);
         palace = merge(palace, piece.getBoundingBox());
         middleBoxes.add(piece.getBoundingBox());
-        for (int i = 0; i < 3 && random.nextInt(4) != 0; i++) {
+        for (int i = 0; i < 2 && random.nextInt(4) != 0; i++) {
             piece = addPiece(mgr, piece, new BlockPos(0, 8, 0), "fat_tower_middle", rotation, true, out);
             palace = merge(palace, piece.getBoundingBox());
             middleBoxes.add(piece.getBoundingBox());
             for (Tuple<Rotation, BlockPos> t : FAT_TOWER_BRIDGES) {
-                if (random.nextInt(10) < 7) {
+                if (random.nextInt(10) < 6) {
                     EndCityPieces.EndCityPiece end = addPiece(mgr, piece, t.getB(), "bridge_end",
                         rotation.getRotated(t.getA()), true, out);
                     recursiveChildren(mgr, BRIDGE_GEN, 2, end, out, random, cache);
@@ -236,7 +250,7 @@ public final class EndCityExpansion {
             new BlockPos(3 + random.nextInt(2), -3, 3 + random.nextInt(2)), "tower_base", rotation, true, out);
         piece = addPiece(mgr, piece, new BlockPos(0, 7, 0), "tower_piece", rotation, true, out);
         EndCityPieces.EndCityPiece branch = random.nextInt(3) == 0 ? piece : null;
-        int i = 2 + random.nextInt(3);
+        int i = 1 + random.nextInt(4);
         for (int j = 0; j < i; j++) {
             piece = addPiece(mgr, piece, new BlockPos(0, 4, 0), "tower_piece", rotation, true, out);
             if (j < i - 1 && random.nextBoolean()) branch = piece;
@@ -251,17 +265,17 @@ public final class EndCityExpansion {
             }
             piece = addPiece(mgr, piece, new BlockPos(-1, 4, -1), "tower_top", rotation, true, out);
         } else {
-            if (depth != 15) return recursiveChildren(mgr, TOWER_GEN, depth + 1, piece, out, random, cache);
+            if (depth < MAX_DEPTH - 1) return recursiveChildren(mgr, TOWER_GEN, depth + 1, piece, out, random, cache);
             piece = addPiece(mgr, piece, new BlockPos(-1, 4, -1), "tower_top", rotation, true, out);
         }
         return true;
     }
 
-    /** 原版 TOWER_BRIDGE_GENERATOR：桥段与台阶，末端接原版塔（不生成末地船）。 */
+    /** 原版 TOWER_BRIDGE_GENERATOR：桥段与台阶，末端按原版限制概率生成末地船或接原版塔。 */
     private static boolean bridge(StructureTemplateManager mgr, int depth, EndCityPieces.EndCityPiece parent,
                                   List<StructurePiece> out, RandomSource random, SolidCache cache) {
         Rotation rotation = parent.getRotation();
-        int i = random.nextInt(6) + 2;
+        int i = random.nextInt(7) + 1;
         EndCityPieces.EndCityPiece piece = addPiece(mgr, parent, new BlockPos(0, 0, -4), "bridge_piece", rotation, true, out);
         piece.setGenDepth(-1);
         int j = 0;
@@ -278,7 +292,16 @@ public final class EndCityExpansion {
                 j = 4;
             }
         }
-        if (!recursiveChildren(mgr, TOWER_GEN, depth + 1, piece, out, random, cache)) return false;
+        // 原版限制：!shipCreated && random.nextInt(10 - depth) == 0 才出末地船，每座城最多一艘
+        if (!cache.shipCreated && random.nextInt(Math.max(1, 10 - depth)) == 0) {
+            EndCityPieces.EndCityPiece ship = addPiece(mgr, piece,
+                new BlockPos(-8 + random.nextInt(8), j, -70 + random.nextInt(10)),
+                "ship", rotation, true, out);
+            ship.setGenDepth(-1);
+            cache.shipCreated = true;
+        } else if (depth < MAX_DEPTH) {
+            if (!recursiveChildren(mgr, TOWER_GEN, depth + 1, piece, out, random, cache)) return false;
+        }
         piece = addPiece(mgr, piece, new BlockPos(4, j, 0), "bridge_end",
             rotation.getRotated(Rotation.CLOCKWISE_180), true, out);
         piece.setGenDepth(-1);
