@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * 葬枯枝爪的枯木异象实体，以 kind 区分四种形态：
  * 0 = 枯树（5 秒后消散）、1 = 枯手骨（自地下伸出按住目标 3 秒）、
- * 2 = 枯藤（两只手骨交织）、3 = 枯木龙（高空蓄势后自敌人头顶俯冲降下，50 点伤害）。
+ * 2 = 枯藤（两只手骨交织）、3 = 枯木龙（整条笔直砸下、50 伤并逐节钻入地下约 4 秒）。
  */
 public class WitheredEffectEntity extends Entity implements TraceableEntity {
 
@@ -43,9 +43,11 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
     private static final int TREE_LIFE = 100;       // 5 秒
     private static final int HAND_LIFE = 60;        // 3 秒
     private static final int VINE_LIFE = 60;
-    private static final int DRAGON_ROAR_TICKS = 14; // 高空蓄势盘旋
-    private static final int DRAGON_DIVE_TICKS = 36; // 14 蓄势 + 22 加速俯冲
-    private static final int DRAGON_MAX_LIFE = 50;
+    private static final int DRAGON_HOVER_TICKS = 8;   // 整条龙悬停蓄势
+    private static final int DRAGON_DIVE_TICKS = 20;   // 8 蓄势 + 12 笔直俯冲触地
+    private static final int DRAGON_BURROW_STEP = 2;   // 每 2 tick 下沉 1 格
+    public static final int DRAGON_BURROW_TICKS = 60;  // 下钻 30 格，整条龙没入地下（3 秒）
+    private static final int DRAGON_MAX_LIFE = DRAGON_DIVE_TICKS + DRAGON_BURROW_TICKS; // 4 秒
 
     private int age = 0;
     private int life = TREE_LIFE;
@@ -79,7 +81,7 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
         if (kind == KIND_HAND) {
             this.setPos(pos.x, pos.y - 2.0D, pos.z);
         } else if (kind == KIND_DRAGON) {
-            this.setPos(pos.x, pos.y + 36.0D, pos.z);
+            this.setPos(pos.x, pos.y + 8.0D, pos.z);
         } else {
             this.setPos(pos);
         }
@@ -166,34 +168,62 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
             Vec3 dest = target != null ? target.position() : this.targetPos;
             if (dest != null) {
                 this.targetPos = dest;
-                float p = Math.max(0.0F, (this.age - DRAGON_ROAR_TICKS)
-                    / (float) (DRAGON_DIVE_TICKS - DRAGON_ROAR_TICKS));
-                p = Math.min(1.0F, p);
+                double y;
+                float p;
+                if (this.age <= DRAGON_HOVER_TICKS) {
+                    // 整条龙笔直立在目标头顶，微微起伏蓄势
+                    p = 0.0F;
+                    y = dest.y + 8.0D + Math.sin(this.age * 0.6D) * 0.5D;
+                } else if (this.age <= DRAGON_DIVE_TICKS) {
+                    // 笔直俯冲：龙头从 dest.y+8 加速砸到 dest.y
+                    p = (this.age - DRAGON_HOVER_TICKS)
+                        / (float) (DRAGON_DIVE_TICKS - DRAGON_HOVER_TICKS);
+                    y = dest.y + 8.0D * (1.0D - p * p);
+                } else {
+                    // 钻地：每 2 tick 下沉 1 格，龙头先入土、龙身逐节跟进
+                    p = 1.0F;
+                    int steps = (this.age - DRAGON_DIVE_TICKS) / DRAGON_BURROW_STEP;
+                    y = dest.y - Math.min(steps, DRAGON_BURROW_TICKS / DRAGON_BURROW_STEP);
+                }
                 this.entityData.set(DATA_PROGRESS, p);
-                double startY = dest.y + 36.0D;
-                double y = startY + (dest.y + 1.0D - startY) * p * p * p;
-                // 整条龙笔直如炮弹，龙头朝下、垂直加速砸落，不横摆
                 this.setPos(dest.x, y, dest.z);
             }
+            // 方块形体每 2 tick 精确重定位：地面以下只放空气，露出部分逐节沉入地下
             if (this.level() instanceof ServerLevel sl) {
                 BlockPos origin = BlockPos.containing(this.getX(), this.getY(), this.getZ());
-                if (!this.blocksBuilt) {
+                if (!this.blocksBuilt || this.age % DRAGON_BURROW_STEP == 0) {
                     this.rebuildBlocks(sl, origin);
-                    EndReverie.logInfo("[WitheredClaw] wood dragon blocks=" + this.placedBlocks.size());
-                } else if (this.age % 3 == 0 || this.age == DRAGON_DIVE_TICKS - 1) {
-                    this.rebuildBlocks(sl, origin);
+                    if (this.age == 1) {
+                        EndReverie.logInfo("[WitheredClaw] wood dragon blocks=" + this.placedBlocks.size());
+                    }
                 }
             }
-            if (this.age < DRAGON_ROAR_TICKS) {
+            if (this.age < DRAGON_HOVER_TICKS) {
+                if (this.age % 3 == 0) this.spawnParticles(8);
+            } else if (this.age < DRAGON_DIVE_TICKS) {
                 if (this.age % 2 == 0) this.spawnParticles(10);
-            } else if (this.age % 2 == 0) {
-                this.spawnParticles(14);
+            } else if (dest != null && this.age % 3 == 0) {
+                // 地面木屑：龙身逐节钻入土里时从地面翻出，不挡视野
+                if (this.level() instanceof ServerLevel sl) {
+                    sl.sendParticles(ParticleTypes.CRIT,
+                        dest.x, dest.y + 0.5D, dest.z, 8,
+                        2.2D, 1.2D, 2.2D, 0.03D);
+                }
             }
+            // 触地瞬间：50 伤 + 震动 + 密集木板拆解声 + 敌人禁锢
             if (!this.dragonImpactDone && this.age >= DRAGON_DIVE_TICKS) {
                 this.dragonImpactDone = true;
                 if (!this.level().isClientSide()) {
                     WitheredClawEvents.onDragonImpact(this);
                 }
+            }
+            // 钻地途中：零星木板拆解声，表现木头一节节往土里钻
+            if (this.age > DRAGON_DIVE_TICKS && this.age % 6 == 0
+                && this.level() instanceof ServerLevel sl) {
+                playWoodBreakChorus(sl, this.getX(), this.getY() + 1.0D, this.getZ(),
+                    3, 0.20F, 0.32F, 3.0D);
+            }
+            if (this.age >= DRAGON_MAX_LIFE) {
                 this.discard();
             }
         } else {

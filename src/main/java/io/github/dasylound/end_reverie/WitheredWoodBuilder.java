@@ -133,9 +133,9 @@ public final class WitheredWoodBuilder {
     }
 
     /**
-     * 中国龙形「炮弹」枯木巨龙：整条龙笔直竖立、龙头朝下张开血盆大口，
-     * 龙身如巨柱向上延伸约 55 格，像一枚炮弹垂直砸向目标一口吞掉。
-     * 无翼，带獠牙、赤红龙眼、鹿角、龙须、四只收拢龙爪与背脊倒刺。
+     * 中国龙形「钻地」枯木巨龙：整条龙笔直竖立、龙头朝下张开血盆大口，
+     * 龙身如巨柱向上延伸约 30 格（粗 9 格、体量等同整棵巨树），
+     * 触地后逐节笔直钻入地下，无翼，带獠牙、赤红龙眼、鹿角、龙须、四只收拢龙爪与背脊倒刺。
      */
     private static List<ShapeBlock> buildWoodDragon() {
         List<ShapeBlock> out = new ArrayList<>();
@@ -199,13 +199,13 @@ public final class WitheredWoodBuilder {
                 }
             }
             // 鹿角状分叉巨角，顺着龙身朝上后方伸展
-            for (int k = 1; k <= 12; k++) {
+            for (int k = 1; k <= 9; k++) {
                 int x = side * (5 + k / 4);
                 int y = 13 + k;
                 int z = 1 + k / 3;
                 out.add(new ShapeBlock(new BlockPos(x, y, z), DARK_OAK_LOG));
-                if (k == 6 || k == 9) {
-                    for (int b = 1; b <= 4; b++) {
+                if (k == 5 || k == 8) {
+                    for (int b = 1; b <= 3; b++) {
                         out.add(new ShapeBlock(new BlockPos(x + side * b, y + b, z - 1), DARK_OAK_LOG));
                     }
                 }
@@ -219,40 +219,40 @@ public final class WitheredWoodBuilder {
         return out;
     }
 
-    /** 笔直如炮弹的龙躯：近似竖直，仅 ±1 格微摆，带背脊倒刺、收拢四爪与尾尖枯枝。 */
+    /** 笔直如巨柱的龙躯：近竖直、粗 9 格、高约 30 格，带背脊倒刺、收拢四爪与尾尖枯枝。 */
     private static List<ShapeBlock> buildVerticalBody() {
         List<ShapeBlock> out = new ArrayList<>();
         int tailX = 0, tailY = 0, tailZ = 0;
-        for (int t = 0; t <= 44; t++) {
-            int y = 14 + t;
-            int cx = (int) Math.round(Math.sin(t * 0.16D) * 1.3D);
-            int cz = (int) Math.round(Math.cos(t * 0.13D) * 1.1D);
-            int radius = t < 6 ? 3 : (t < 26 ? 4 : (t < 36 ? 3 : 2));
+        for (int t = 0; t <= 16; t++) {
+            int y = 12 + t;
+            int cx = (int) Math.round(Math.sin(t * 0.28D) * 1.2D);
+            int cz = (int) Math.round(Math.cos(t * 0.22D) * 1.0D);
+            int radius = t < 4 ? 4 : (t < 12 ? 4 : 3);
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     int d2 = dx * dx + dz * dz;
                     if (d2 > radius * radius + 1) continue;
                     // 粗躯只铺外壳，内部镂空，视觉一致且大幅降低方块更新量
-                    if (radius >= 3 && d2 < (radius - 1.6D) * (radius - 1.6D)) continue;
+                    if (d2 < (radius - 1.6D) * (radius - 1.6D)) continue;
                     out.add(new ShapeBlock(new BlockPos(cx + dx, y, cz + dz),
                         (dx + dz + t) % 5 == 0 ? ACACIA_WOOD : ACACIA_LOG));
                 }
             }
             // 四面背脊倒刺
-            if (t % 2 == 0 && radius >= 2) {
+            if (t % 2 == 0) {
                 out.add(new ShapeBlock(new BlockPos(cx + radius + 1, y, cz), DARK_OAK_LOG));
                 out.add(new ShapeBlock(new BlockPos(cx - radius - 1, y, cz), DARK_OAK_LOG));
                 out.add(new ShapeBlock(new BlockPos(cx, y, cz + radius + 1), DARK_OAK_LOG));
                 out.add(new ShapeBlock(new BlockPos(cx, y, cz - radius - 1), DARK_OAK_LOG));
             }
-            if (t == 44) { tailX = cx; tailY = y; tailZ = cz; }
+            if (t == 16) { tailX = cx; tailY = y; tailZ = cz; }
         }
-        // 四只收拢三趾龙爪：贴身向下勾，保持炮弹流线型
-        for (int t : new int[]{10, 28}) {
-            int y = 14 + t;
-            int cx = (int) Math.round(Math.sin(t * 0.16D) * 1.3D);
-            int cz = (int) Math.round(Math.cos(t * 0.13D) * 1.1D);
-            int radius = t < 26 ? 4 : 3;
+        // 四只收拢三趾龙爪：贴身向下勾，保持笔直钻地的流线型
+        for (int t : new int[]{4, 12}) {
+            int y = 12 + t;
+            int cx = (int) Math.round(Math.sin(t * 0.28D) * 1.2D);
+            int cz = (int) Math.round(Math.cos(t * 0.22D) * 1.0D);
+            int radius = 4;
             for (int side : new int[]{-1, 1}) {
                 int sx = cx + side * (radius + 1);
                 for (int k = 0; k <= 4; k++) {
@@ -264,14 +264,15 @@ public final class WitheredWoodBuilder {
                 }
             }
         }
-        // 尾端渐细与三叉枯枝尾鳍
-        for (int k = 1; k <= 8; k++) {
+        // 尾端三叉枯枝尾鳍，最高到形体 y=30
+        for (int k = 1; k <= 2; k++) {
             int y = tailY + k;
             out.add(new ShapeBlock(new BlockPos(tailX, y, tailZ), DARK_OAK_LOG));
-            if (k >= 4) {
-                out.add(new ShapeBlock(new BlockPos(tailX + 1, y + 1, tailZ), DARK_OAK_LOG));
-                out.add(new ShapeBlock(new BlockPos(tailX - 1, y + 1, tailZ), DARK_OAK_LOG));
-                out.add(new ShapeBlock(new BlockPos(tailX, y + 1, tailZ + 1), DARK_OAK_LOG));
+            if (k == 2) {
+                out.add(new ShapeBlock(new BlockPos(tailX + 1, y, tailZ), DARK_OAK_LOG));
+                out.add(new ShapeBlock(new BlockPos(tailX - 1, y, tailZ), DARK_OAK_LOG));
+                out.add(new ShapeBlock(new BlockPos(tailX, y, tailZ + 1), DARK_OAK_LOG));
+                out.add(new ShapeBlock(new BlockPos(tailX, y, tailZ - 1), DARK_OAK_LOG));
             }
         }
         return out;
