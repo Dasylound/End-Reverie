@@ -1,6 +1,12 @@
 {
   "type": "forge:add_features",
-  "biomes": "minecraft:the_end",
+  "biomes": [
+    "minecraft:the_end",
+    "minecraft:end_highlands",
+    "minecraft:end_midlands",
+    "minecraft:end_barrens",
+    "minecraft:small_end_islands"
+  ],
   "features": "end_reverie:crimson_fungus_patch",
   "step": "surface_structures"
 }

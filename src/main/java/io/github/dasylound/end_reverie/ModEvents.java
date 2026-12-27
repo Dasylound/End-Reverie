@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition;
+import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraftforge.event.LootTableLoadEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
@@ -129,16 +130,25 @@ public final class ModEvents {
      */
     @SubscribeEvent
     public static void onLootTableLoad(LootTableLoadEvent event) {
-        if (!event.getName().equals(Identifier.fromNamespaceAndPath("minecraft", "chests/desert_pyramid"))) return;
         if (event.getTable() == null) return;
-
-        LootPool pool = LootPool.lootPool()
-            .setRolls(net.minecraft.world.level.storage.loot.providers.number.ConstantValue.exactly(1.0F))
-            .add(LootItem.lootTableItem(EndReverie.TOPAZ.get()))
-            .when(LootItemRandomChanceCondition.randomChance(0.2F))
-            .name("end_reverie_topaz")
-            .build();
-        event.getTable().addPool(pool);
+        if (event.getName().equals(Identifier.fromNamespaceAndPath("minecraft", "chests/desert_pyramid"))) {
+            LootPool pool = LootPool.lootPool()
+                .setRolls(ConstantValue.exactly(1.0F))
+                .add(LootItem.lootTableItem(EndReverie.TOPAZ.get()))
+                .when(LootItemRandomChanceCondition.randomChance(0.2F))
+                .name("end_reverie_topaz")
+                .build();
+            event.getTable().addPool(pool);
+        } else if (event.getName().equals(Identifier.fromNamespaceAndPath("minecraft", "chests/end_city_treasure"))) {
+            // 末地城宝箱：追加石榴石与未知合金
+            LootPool cityPool = LootPool.lootPool()
+                .setRolls(ConstantValue.exactly(1.0F))
+                .add(LootItem.lootTableItem(EndReverie.GARNET.get()).setWeight(3))
+                .add(LootItem.lootTableItem(EndReverie.UNKNOWN_ALLOY.get()).setWeight(1))
+                .name("end_reverie_end_city_gems")
+                .build();
+            event.getTable().addPool(cityPool);
+        }
     }
 
     /**

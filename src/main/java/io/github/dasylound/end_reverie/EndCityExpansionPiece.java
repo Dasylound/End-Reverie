@@ -31,7 +31,7 @@ import net.minecraft.world.level.storage.loot.BuiltInLootTables;
  */
 public class EndCityExpansionPiece extends StructurePiece {
     /** 相对末地城起点的半径：覆盖原版扩建与地面房屋区域。 */
-    private static final int RADIUS = 44;
+    private static final int RADIUS = 64;
 
     private final BlockPos origin;
     private final Rotation rotation;
@@ -144,7 +144,7 @@ public class EndCityExpansionPiece extends StructurePiece {
 
     /** 地面大房屋：离城 15~22 格，参考村庄布局但每层净高 6 格、两层 + 高层屋顶。 */
     private void buildGroundHouses(WorldGenLevel level, BoundingBox chunkBox, RandomSource rnd) {
-        int[][] spots = {{17, 14}, {-20, 15}, {15, -18}, {-17, -16}, {24, 2}};
+        int[][] spots = {{32, 28}, {-34, 30}, {30, -32}, {-30, -30}, {40, 4}};
         int count = 2 + rnd.nextInt(2); // 2~3 栋
         int floorY = origin.getY();
         for (int i = 0; i < count; i++) {
@@ -168,17 +168,23 @@ public class EndCityExpansionPiece extends StructurePiece {
         BlockState slab = Blocks.PURPUR_SLAB.defaultBlockState();
         BlockState lamp = Blocks.END_ROD.defaultBlockState().setValue(DirectionalBlock.FACING, Direction.DOWN);
 
-        // 地基（向下 6 格，外扩 1 格）——不依赖读地形，避免悬空
+        // 地基（向下 6 格，外扩 1 格）全用末地石砖，直接覆盖地面末地石，避免悬空或地板被卡掉
         for (int x = -W - 1; x <= W + 1; x++) {
             for (int z = -L - 1; z <= L + 1; z++) {
                 for (int y = -6; y <= -1; y++) {
-                    set(level, chunkBox, new BlockPos(cx + x, floorY + y, cz + z), y <= -2 ? pillar : stone);
+                    set(level, chunkBox, new BlockPos(cx + x, floorY + y, cz + z), stone);
                 }
             }
         }
-        // 地板
+        // 地板：先清掉室内上方凸起的地面末地石，再无脑铺满末地石砖
         for (int x = -W; x <= W; x++) {
             for (int z = -L; z <= L; z++) {
+                for (int y = 1; y <= 2; y++) {
+                    BlockPos p = new BlockPos(cx + x, floorY + y, cz + z);
+                    if (chunkBox.isInside(p) && level.getBlockState(p).is(Blocks.END_STONE)) {
+                        level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
                 set(level, chunkBox, new BlockPos(cx + x, floorY, cz + z), stone);
             }
         }
@@ -203,15 +209,12 @@ public class EndCityExpansionPiece extends StructurePiece {
                         continue;
                     }
                     boolean corner = edgeX && edgeZ;
-                    boolean door = !second && edgeZ && z == L && x == 0 && rel <= 1;
-                    boolean window = !corner && !door && (rel == 3 || rel == 4)
+                    boolean door = !second && edgeZ && z == L && (x == 0 || x == 1) && rel <= 2;
+                    if (door) continue; // 留给高 3 宽 2 的末地石大门
+                    boolean window = !corner && (rel == 3 || rel == 4)
                         && Math.floorMod(edgeZ ? x : z, 4) == 0;
                     BlockState state;
-                    if (door) {
-                        state = Blocks.SPRUCE_DOOR.defaultBlockState()
-                            .setValue(DoorBlock.FACING, Direction.SOUTH)
-                            .setValue(DoorBlock.HALF, rel == 0 ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER);
-                    } else if (corner) {
+                    if (corner) {
                         state = pillar;
                     } else if (window) {
                         state = glass;
@@ -220,6 +223,15 @@ public class EndCityExpansionPiece extends StructurePiece {
                     }
                     set(level, chunkBox, new BlockPos(cx + x, y, cz + z), state);
                 }
+            }
+        }
+        // 末地石大门：门轴在 (cx+1, floorY+1, cz+L)，朝南，沿西侧展开 2 格、向上 3 格
+        BlockState gate = EndReverie.END_STONE_GATE_BLOCK.get().defaultBlockState()
+            .setValue(EndStoneGateBlock.FACING, Direction.SOUTH);
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 2; col++) {
+                set(level, chunkBox, new BlockPos(cx + 1 - col, floorY + 1 + row, cz + L),
+                    gate.setValue(EndStoneGateBlock.SLOT, row * 2 + col));
             }
         }
         // 梯子：靠西墙内侧，从一层地板通到二层

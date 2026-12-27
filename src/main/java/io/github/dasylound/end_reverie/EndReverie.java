@@ -1108,6 +1108,18 @@ public final class EndReverie {
         () -> new BlockItem(CRIMSON_FUNGUS_STONE_BLOCK.get(),
             new Item.Properties().setId(ITEMS.key("crimson_fungus_stone")))
     );
+    // 厚绯菌岩：表面全覆绯菌、侧面更厚，分布在绯菌区域的内围
+    public static final RegistryObject<Block> THICK_CRIMSON_FUNGUS_STONE_BLOCK = BLOCKS.register("thick_crimson_fungus_stone",
+        () -> new CrimsonFungusStoneBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("thick_crimson_fungus_stone"))
+            .mapColor(MapColor.COLOR_PURPLE)
+            .strength(3.0F, 9.0F)
+            .requiresCorrectToolForDrops())
+    );
+    public static final RegistryObject<Item> THICK_CRIMSON_FUNGUS_STONE_ITEM = ITEMS.register("thick_crimson_fungus_stone",
+        () -> new BlockItem(THICK_CRIMSON_FUNGUS_STONE_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("thick_crimson_fungus_stone")))
+    );
     // 绯菌：不主动增殖，剑采集最快，掉落自身，接触幕转为睡菌
     public static final RegistryObject<Block> CRIMSON_FUNGUS_BLOCK = BLOCKS.register("crimson_fungus",
         () -> new CrimsonFungusBlock(BlockBehaviour.Properties.of()
@@ -1153,6 +1165,24 @@ public final class EndReverie {
     public static final RegistryObject<Item> ROLLING_MO = ITEMS.register("rolling_mo",
         () -> new RollingMoItem(new Item.Properties().setId(ITEMS.key("rolling_mo")).stacksTo(16))
     );
+
+    // ==================== 末地石大门（高 3 宽 2，每一次右键推开 45 度）====================
+    public static final RegistryObject<Block> END_STONE_GATE_BLOCK = BLOCKS.register("end_stone_gate",
+        () -> new EndStoneGateBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("end_stone_gate"))
+            .mapColor(MapColor.STONE)
+            .strength(1.5F)
+            .sound(net.minecraft.world.level.block.SoundType.STONE)
+            .requiresCorrectToolForDrops())
+    );
+    public static final RegistryObject<Item> END_STONE_GATE_ITEM = ITEMS.register("end_stone_gate",
+        () -> new EndStoneGateItem(END_STONE_GATE_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("end_stone_gate")))
+    );
+    public static final RegistryObject<BlockEntityType<EndStoneGateBlockEntity>> END_STONE_GATE_BE =
+        BLOCK_ENTITY_TYPES.register("end_stone_gate",
+            () -> new BlockEntityType<>(EndStoneGateBlockEntity::new, Set.of(END_STONE_GATE_BLOCK.get()))
+        );
 
     // ==================== 下级吸血鬼（被银套装克制的特殊生物）====================
     public static final RegistryObject<EntityType<LowerVampireEntity>> LOWER_VAMPIRE =
@@ -1475,9 +1505,11 @@ public final class EndReverie {
                 output.accept(INFERNAL_CHEF_ITEM.get());
                 output.accept(QUENCH_TABLE_ITEM.get());
                 output.accept(CRIMSON_FUNGUS_STONE_ITEM.get());
+                output.accept(THICK_CRIMSON_FUNGUS_STONE_ITEM.get());
                 output.accept(CRIMSON_FUNGUS_ITEM.get());
                 output.accept(SLEEPING_FUNGUS_ITEM.get());
                 output.accept(ROLLING_MO.get());
+                output.accept(END_STONE_GATE_ITEM.get());
                 output.accept(MORTAR_ITEM.get());
                 // 白石链：白石、白鞘
                 output.accept(WHITE_STONE.get());
@@ -1777,10 +1809,17 @@ public final class EndReverie {
         EntityJoinLevelEvent.BUS.addListener(EnderGuardianSpawnEvents::onEntityJoin);
         // 绯菌岩 / 绯菌 / 睡菌 / 幕：死亡蔓延、末影类远离与吸引、剑适宜采集、龙息瓶舀幕
         LivingDeathEvent.BUS.addListener(FungusEvents::onLivingDeath);
+        BlockEvent.BreakEvent.BUS.addListener(FungusEvents::onFungusBroken);
         EntityJoinLevelEvent.BUS.addListener(FungusEvents::onEntityJoin);
         net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed.BUS.addListener(FungusEvents::onBreakSpeed);
         PlayerInteractEvent.RightClickBlock.BUS.addListener(
             (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) RollingMoItem::onRightClickBlock);
+        PlayerInteractEvent.RightClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) event -> {
+                if (event.getLevel().isClientSide() || event.getEntity().isCrouching()) return false;
+                return EndStoneGateBlock.rotateGate(event.getLevel(), event.getPos(),
+                    event.getLevel().getBlockState(event.getPos()));
+            });
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
@@ -1929,6 +1968,7 @@ public final class EndReverie {
         event.registerEntityRenderer(LOWER_VAMPIRE.get(), LowerVampireRenderer::new);
         event.registerEntityRenderer(ADVANCED_VAMPIRE.get(), AdvancedVampireRenderer::new);
         event.registerBlockEntityRenderer(BOUNDARY_LIGHT_HILT_BE.get(), BoundaryLightHiltRenderer::new);
+        event.registerBlockEntityRenderer(END_STONE_GATE_BE.get(), EndStoneGateRenderer::new);
         event.registerEntityRenderer(BLOODTHIRSTY_BAT.get(),
             net.minecraft.client.renderer.entity.BatRenderer::new);
         event.registerEntityRenderer(MAGIC_ORB_ENTITY.get(),

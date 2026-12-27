@@ -79,6 +79,9 @@
     },
     "StructurePiecesBuilderMixin": {
       "field:pieces": "pieces"
+    },
+    "StructureTemplateMixin": {
+      "field:palettes": "palettes"
     }
   }
 }
