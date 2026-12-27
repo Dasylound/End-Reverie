@@ -1,6 +1,8 @@
 package io.github.dasylound.end_reverie;
 
+import java.util.List;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -15,6 +17,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TraceableEntity;
 import net.minecraft.world.level.Level;
+import io.github.dasylound.end_reverie.WitheredWoodBuilder.ShapeBlock;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
@@ -51,6 +54,9 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
     private @Nullable Vec3 targetPos;
     private boolean dragonImpactDone = false;
     private boolean burstSpawned = false;
+    private boolean blocksBuilt = false;
+    private @Nullable BlockPos blockOrigin;
+    private List<ShapeBlock> placedBlocks = List.of();
 
     public WitheredEffectEntity(EntityType<? extends WitheredEffectEntity> type, Level level) {
         super(type, level);
@@ -73,7 +79,7 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
         if (kind == KIND_HAND) {
             this.setPos(pos.x, pos.y - 2.0D, pos.z);
         } else if (kind == KIND_DRAGON) {
-            this.setPos(pos.x, pos.y + 30.0D, pos.z);
+            this.setPos(pos.x, pos.y + 36.0D, pos.z);
         } else {
             this.setPos(pos);
         }
@@ -163,17 +169,26 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
                     / (float) (DRAGON_DIVE_TICKS - DRAGON_ROAR_TICKS));
                 p = Math.min(1.0F, p);
                 this.entityData.set(DATA_PROGRESS, p);
-                double startY = dest.y + 30.0D;
-                double y = startY + (dest.y + 5.0D - startY) * p * p * p;
+                double startY = dest.y + 36.0D;
+                double y = startY + (dest.y + 1.0D - startY) * p * p * p;
                 // 高空蓄势盘旋，俯冲时加速锁定目标砸落
                 double sway = this.age < DRAGON_ROAR_TICKS
                     ? Math.sin(this.age * 0.55D) * 2.4D : 0.0D;
                 this.setPos(dest.x + sway, y, dest.z);
             }
+            if (this.level() instanceof ServerLevel sl) {
+                BlockPos origin = BlockPos.containing(this.getX(), this.getY() - 3.0D, this.getZ());
+                if (!this.blocksBuilt) {
+                    this.rebuildBlocks(sl, origin);
+                    EndReverie.logInfo("[WitheredClaw] wood dragon blocks=" + this.placedBlocks.size());
+                } else if (this.age % 4 == 0 || this.age == DRAGON_DIVE_TICKS - 1) {
+                    this.rebuildBlocks(sl, origin);
+                }
+            }
             if (this.age < DRAGON_ROAR_TICKS) {
-                if (this.age % 2 == 0) this.spawnParticles(14);
+                if (this.age % 2 == 0) this.spawnParticles(10);
             } else if (this.age % 2 == 0) {
-                this.spawnParticles(18);
+                this.spawnParticles(14);
             }
             if (!this.dragonImpactDone && this.age >= DRAGON_DIVE_TICKS) {
                 this.dragonImpactDone = true;
@@ -183,12 +198,42 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
                 this.discard();
             }
         } else {
-            // 巨型枯萎灌丛：8 tick 长成，持续 5 秒，最后 12 tick 崩解
+            // 巨型金合欢原木树：真实方块直接生成，持续 5 秒后连根清除
+            if (this.level() instanceof ServerLevel sl && !this.blocksBuilt) {
+                this.rebuildBlocks(sl, BlockPos.containing(this.getX(), this.getY(), this.getZ()));
+                EndReverie.logInfo("[WitheredClaw] acacia tree blocks=" + this.placedBlocks.size());
+            }
             this.entityData.set(DATA_PROGRESS, Math.min(1.0F, this.age / 8.0F));
             if (this.age % 4 == 0) this.spawnParticles(10);
             if (this.age >= this.life - 12 && this.age % 2 == 0) this.spawnParticles(18);
             if (this.age >= this.life) this.discard();
         }
+    }
+
+    /** 以真实方块重建当前形体：先精确回收上一帧，再放置新一帧。 */
+    private void rebuildBlocks(ServerLevel level, BlockPos origin) {
+        if (this.blockOrigin != null && !this.placedBlocks.isEmpty()) {
+            WitheredWoodBuilder.clear(level, this.blockOrigin, this.placedBlocks);
+        }
+        this.placedBlocks = WitheredWoodBuilder.place(level, origin, WitheredWoodBuilder.shape(this.getKind()));
+        this.blockOrigin = origin;
+        this.blocksBuilt = true;
+    }
+
+    private void removeBlocks() {
+        if (this.blockOrigin != null && !this.placedBlocks.isEmpty()
+            && this.level() instanceof ServerLevel sl) {
+            WitheredWoodBuilder.clear(sl, this.blockOrigin, this.placedBlocks);
+        }
+        this.blockOrigin = null;
+        this.placedBlocks = List.of();
+        this.blocksBuilt = false;
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        this.removeBlocks();
+        super.remove(reason);
     }
 
     private @Nullable LivingEntity resolveTarget() {

@@ -23,28 +23,13 @@ public final class WitheredEffectModel {
 
     // 贴图分区（128×128）
     private static final int UV_BARK = 0;          // 枯木 (0,0)-(64,128)
-    private static final int UV_BRANCH_U = 64;       // 陈旧骨 (64,0)-(128,64)
+    private static final int UV_BRANCH_U = 64;       // 断茬枝 (64,0)-(128,64)
     private static final int UV_VINE_U = 64, UV_VINE_V = 64; // 枯藤 (64,64)-(112,128)
-    private static final int UV_EYE_U = 114, UV_EYE_V = 66;  // 赤红龙眼 (112,64)-(128,80)
 
     public static final class PartModel extends EntityModel<WitheredEffectRenderer.WitheredEffectRenderState> {
         public PartModel(ModelPart root) {
             super(root);
         }
-    }
-
-    /** 0 巨型枯萎灌丛：四片交叉平面，直接映射原版 dead_bush 放大贴图（128×128 整张 UV）。 */
-    public static PartModel tree() {
-        MeshDefinition mesh = new MeshDefinition();
-        PartDefinition root = mesh.getRoot();
-        java.util.Set<net.minecraft.core.Direction> frontOnly =
-            java.util.Set.of(net.minecraft.core.Direction.SOUTH);
-        for (int i = 0; i < 4; i++) {
-            root.addOrReplaceChild("bush_" + i, CubeListBuilder.create()
-                .texOffs(0, 0).addBox(-64.0F, -128.0F, -0.001F, 128.0F, 128.0F, 0.001F, frontOnly),
-                PartPose.rotation(0.0F, i * (float) (Math.PI / 4.0), 0.0F));
-        }
-        return new PartModel(LayerDefinition.create(mesh, 128, 128).bakeRoot());
     }
 
     /** 1 枯掌枝：掌骨形状的枯枝（不是骨头！），深褐树皮与断茬分叉，自地下探出擒拿。 */
@@ -94,58 +79,4 @@ public final class WitheredEffectModel {
         return new PartModel(LayerDefinition.create(mesh, 128, 128).bakeRoot());
     }
 
-    /** 3 木龙：长吻龙头、赤红龙眼、枯枝巨角、扭曲长颈、七格展翼与长尾。 */
-    public static PartModel dragon() {
-        MeshDefinition mesh = new MeshDefinition();
-        PartDefinition root = mesh.getRoot();
-        root.addOrReplaceChild("head", CubeListBuilder.create()
-            .texOffs(UV_BARK, 0).addBox(-8.0F, -12.0F, -16.0F, 16.0F, 12.0F, 16.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(-5.0F, -6.0F, -28.0F, 10.0F, 6.0F, 13.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(-3.0F, -15.0F, -12.0F, 6.0F, 4.0F, 12.0F, CubeDeformation.NONE)
-            .texOffs(UV_EYE_U, UV_EYE_V).addBox(-8.6F, -9.0F, -15.0F, 2.5F, 2.5F, 4.0F, CubeDeformation.NONE)
-            .texOffs(UV_EYE_U, UV_EYE_V).addBox(6.1F, -9.0F, -15.0F, 2.5F, 2.5F, 4.0F, CubeDeformation.NONE),
-            PartPose.ZERO);
-        root.addOrReplaceChild("horn_l", CubeListBuilder.create()
-            .texOffs(UV_BARK, 0).addBox(-13.0F, -28.0F, -11.0F, 4.0F, 16.0F, 4.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(-19.0F, -34.0F, -8.0F, 7.0F, 4.0F, 4.0F, CubeDeformation.NONE),
-            PartPose.rotation(0.0F, 0.0F, -0.4F));
-        root.addOrReplaceChild("horn_r", CubeListBuilder.create()
-            .texOffs(UV_BARK, 0).addBox(9.0F, -28.0F, -11.0F, 4.0F, 16.0F, 4.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(12.0F, -34.0F, -8.0F, 7.0F, 4.0F, 4.0F, CubeDeformation.NONE),
-            PartPose.rotation(0.0F, 0.0F, 0.4F));
-        // 长颈 2 段 + 龙躯 2 段
-        root.addOrReplaceChild("neck", CubeListBuilder.create()
-            .texOffs(UV_BARK, 0).addBox(-5.0F, -6.0F, 0.0F, 10.0F, 10.0F, 14.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(-6.0F, -7.0F, 13.0F, 12.0F, 11.0F, 14.0F, CubeDeformation.NONE),
-            PartPose.ZERO);
-        root.addOrReplaceChild("body", CubeListBuilder.create()
-            .texOffs(UV_BARK, 0).addBox(-8.0F, -9.0F, 26.0F, 16.0F, 14.0F, 16.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(-6.0F, -7.0F, 41.0F, 12.0F, 11.0F, 14.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(-2.0F, -13.0F, 30.0F, 4.0F, 5.0F, 4.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(-2.0F, -13.0F, 42.0F, 4.0F, 5.0F, 4.0F, CubeDeformation.NONE),
-            PartPose.ZERO);
-        // 双翼：每侧四段，展开约 8.5 格（渲染时再整体放大到整棵灌丛体量）
-        root.addOrReplaceChild("wing_l", CubeListBuilder.create()
-            .texOffs(UV_VINE_U, UV_VINE_V).addBox(-20.0F, -16.0F, 24.0F, 12.0F, 3.0F, 10.0F, CubeDeformation.NONE)
-            .texOffs(UV_VINE_U, UV_VINE_V).addBox(-32.0F, -13.0F, 27.0F, 12.0F, 3.0F, 10.0F, CubeDeformation.NONE)
-            .texOffs(UV_VINE_U, UV_VINE_V).addBox(-44.0F, -9.0F, 30.0F, 12.0F, 3.0F, 10.0F, CubeDeformation.NONE)
-            .texOffs(UV_VINE_U, UV_VINE_V).addBox(-56.0F, -6.0F, 33.0F, 12.0F, 3.0F, 10.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(-9.0F, -15.0F, 26.0F, 5.0F, 5.0F, 14.0F, CubeDeformation.NONE),
-            PartPose.rotation(0.0F, 0.0F, -0.22F));
-        root.addOrReplaceChild("wing_r", CubeListBuilder.create()
-            .texOffs(UV_VINE_U, UV_VINE_V).addBox(8.0F, -16.0F, 24.0F, 12.0F, 3.0F, 10.0F, CubeDeformation.NONE)
-            .texOffs(UV_VINE_U, UV_VINE_V).addBox(20.0F, -13.0F, 27.0F, 12.0F, 3.0F, 10.0F, CubeDeformation.NONE)
-            .texOffs(UV_VINE_U, UV_VINE_V).addBox(32.0F, -9.0F, 30.0F, 12.0F, 3.0F, 10.0F, CubeDeformation.NONE)
-            .texOffs(UV_VINE_U, UV_VINE_V).addBox(44.0F, -6.0F, 33.0F, 12.0F, 3.0F, 10.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(4.0F, -15.0F, 26.0F, 5.0F, 5.0F, 14.0F, CubeDeformation.NONE),
-            PartPose.rotation(0.0F, 0.0F, 0.22F));
-        // 长尾 4 段
-        root.addOrReplaceChild("tail", CubeListBuilder.create()
-            .texOffs(UV_BARK, 0).addBox(-4.0F, -4.0F, 54.0F, 8.0F, 8.0F, 14.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(-3.0F, -3.0F, 67.0F, 6.0F, 6.0F, 14.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(-2.0F, -2.0F, 80.0F, 4.0F, 4.0F, 12.0F, CubeDeformation.NONE)
-            .texOffs(UV_BARK, 0).addBox(-1.0F, -1.0F, 91.0F, 3.0F, 3.0F, 10.0F, CubeDeformation.NONE),
-            PartPose.ZERO);
-        return new PartModel(LayerDefinition.create(mesh, 128, 128).bakeRoot());
-    }
 }

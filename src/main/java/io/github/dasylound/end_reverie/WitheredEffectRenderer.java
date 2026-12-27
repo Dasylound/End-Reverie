@@ -13,60 +13,43 @@ import net.minecraft.resources.Identifier;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
-/** 枯木异象渲染器：枯树用原版枯萎灌丛的巨大化十字平面，其余用程序化枯木模型。 */
+/** 枯木异象渲染器：枯树与木龙由服务端真实方块生成，仅掌骨与枯藤用程序化模型。 */
 @OnlyIn(Dist.CLIENT)
 public class WitheredEffectRenderer extends EntityRenderer<WitheredEffectEntity, WitheredEffectRenderer.WitheredEffectRenderState> {
 
     private static final Identifier WOOD_TEXTURE =
         Identifier.fromNamespaceAndPath(EndReverie.MODID, "textures/entity/withered_wood.png");
-    private static final Identifier BUSH_TEXTURE =
-        Identifier.fromNamespaceAndPath(EndReverie.MODID, "textures/entity/withered_bush.png");
 
-    private final WitheredEffectModel.PartModel tree;
     private final WitheredEffectModel.PartModel hand;
     private final WitheredEffectModel.PartModel vine;
-    private final WitheredEffectModel.PartModel dragon;
 
     public WitheredEffectRenderer(EntityRendererProvider.Context context) {
         super(context);
-        this.tree = WitheredEffectModel.tree();
         this.hand = WitheredEffectModel.hand();
         this.vine = WitheredEffectModel.vine();
-        this.dragon = WitheredEffectModel.dragon();
-        EndReverie.logInfo("[WitheredClaw] renderer baked 4 models (dead_bush cross + wood 128x128)");
+        EndReverie.logInfo("[WitheredClaw] renderer baked 2 models (hand + vine); tree/dragon are real blocks");
     }
 
     @Override
     public void submit(WitheredEffectRenderState state, PoseStack poseStack,
                        SubmitNodeCollector collector, CameraRenderState camera) {
-        boolean isTree = state.kind == WitheredEffectEntity.KIND_TREE;
-        WitheredEffectModel.PartModel model = switch (state.kind) {
-            case WitheredEffectEntity.KIND_HAND -> this.hand;
-            case WitheredEffectEntity.KIND_VINE -> this.vine;
-            case WitheredEffectEntity.KIND_DRAGON -> this.dragon;
-            default -> this.tree;
-        };
+        // 枯树（巨型金合欢原木树）与木龙（中国龙形枯木巨龙）均已在世界中放置真实方块，
+        // 不再叠加任何贴图模型，避免透明裁切或模型遮挡导致看不见。
+        if (state.kind == WitheredEffectEntity.KIND_TREE
+            || state.kind == WitheredEffectEntity.KIND_DRAGON) return;
+        WitheredEffectModel.PartModel model = state.kind == WitheredEffectEntity.KIND_VINE
+            ? this.vine : this.hand;
         poseStack.pushPose();
-        if (isTree) {
-            // 巨型原版枯萎灌丛：16 格基准高 × 1.15 ≈ 18.4 格，宽约 14.4 格
-            float grow = 0.30F + 0.85F * state.progress;
-            poseStack.scale(0.9F, grow, 0.9F);
-        } else if (state.kind == WitheredEffectEntity.KIND_HAND) {
+        if (state.kind == WitheredEffectEntity.KIND_HAND) {
             poseStack.mulPose(Axis.XP.rotationDegrees(14.0F * (1.0F - state.progress)));
-        } else if (state.kind == WitheredEffectEntity.KIND_VINE) {
+        } else {
             poseStack.mulPose(Axis.YP.rotationDegrees(state.progress * 210.0F));
-        } else if (state.kind == WitheredEffectEntity.KIND_DRAGON) {
-            // 整棵枯灌体量（翼展约 20 格、体长约 24 格）自高空俯冲砸落
-            poseStack.translate(0.0F, 3.0F * state.progress, 0.0F);
-            poseStack.scale(2.4F, 2.4F, 2.4F);
-            poseStack.mulPose(Axis.XP.rotationDegrees(-78.0F * state.progress));
-            poseStack.mulPose(Axis.YP.rotationDegrees((1.0F - state.progress) * 45.0F));
         }
         collector.submitModel(
             model,
             state,
             poseStack,
-            RenderTypes.entityCutoutNoCull(isTree ? BUSH_TEXTURE : WOOD_TEXTURE),
+            RenderTypes.entityCutoutNoCull(WOOD_TEXTURE),
             state.lightCoords,
             OverlayTexture.NO_OVERLAY,
             state.outlineColor,
