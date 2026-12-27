@@ -40,9 +40,9 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
     private static final int TREE_LIFE = 100;       // 5 秒
     private static final int HAND_LIFE = 60;        // 3 秒
     private static final int VINE_LIFE = 60;
-    private static final int DRAGON_ROAR_TICKS = 8; // 高空蓄势
-    private static final int DRAGON_DIVE_TICKS = 24;// 8 蓄势 + 16 俯冲
-    private static final int DRAGON_MAX_LIFE = 45;
+    private static final int DRAGON_ROAR_TICKS = 14; // 高空蓄势盘旋
+    private static final int DRAGON_DIVE_TICKS = 36; // 14 蓄势 + 22 加速俯冲
+    private static final int DRAGON_MAX_LIFE = 50;
 
     private int age = 0;
     private int life = TREE_LIFE;
@@ -73,7 +73,7 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
         if (kind == KIND_HAND) {
             this.setPos(pos.x, pos.y - 2.0D, pos.z);
         } else if (kind == KIND_DRAGON) {
-            this.setPos(pos.x, pos.y + 14.0D, pos.z);
+            this.setPos(pos.x, pos.y + 30.0D, pos.z);
         } else {
             this.setPos(pos);
         }
@@ -128,7 +128,7 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
         if (!this.burstSpawned) {
             this.burstSpawned = true;
             if (kind == KIND_TREE) {
-                this.spawnBurst(48, 0.55D);
+                this.spawnBurst(72, 0.85D);
                 if (this.level() instanceof ServerLevel sl) {
                     sl.playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 1.2F, 0.65F);
@@ -163,17 +163,17 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
                     / (float) (DRAGON_DIVE_TICKS - DRAGON_ROAR_TICKS));
                 p = Math.min(1.0F, p);
                 this.entityData.set(DATA_PROGRESS, p);
-                double startY = dest.y + 14.0D;
-                double y = startY + (dest.y + 0.6D - startY) * p * p;
-                // 高空蓄势盘旋，俯冲时锁定目标
+                double startY = dest.y + 30.0D;
+                double y = startY + (dest.y + 5.0D - startY) * p * p * p;
+                // 高空蓄势盘旋，俯冲时加速锁定目标砸落
                 double sway = this.age < DRAGON_ROAR_TICKS
-                    ? Math.sin(this.age * 0.65D) * 1.4D : 0.0D;
+                    ? Math.sin(this.age * 0.55D) * 2.4D : 0.0D;
                 this.setPos(dest.x + sway, y, dest.z);
             }
             if (this.age < DRAGON_ROAR_TICKS) {
-                if (this.age % 2 == 0) this.spawnParticles(10);
+                if (this.age % 2 == 0) this.spawnParticles(14);
             } else if (this.age % 2 == 0) {
-                this.spawnParticles(12);
+                this.spawnParticles(18);
             }
             if (!this.dragonImpactDone && this.age >= DRAGON_DIVE_TICKS) {
                 this.dragonImpactDone = true;
@@ -183,10 +183,10 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
                 this.discard();
             }
         } else {
-            // 枯树：8 tick 长成，持续 5 秒，最后 12 tick 崩解
+            // 巨型枯萎灌丛：8 tick 长成，持续 5 秒，最后 12 tick 崩解
             this.entityData.set(DATA_PROGRESS, Math.min(1.0F, this.age / 8.0F));
-            if (this.age % 4 == 0) this.spawnParticles(8);
-            if (this.age >= this.life - 12 && this.age % 2 == 0) this.spawnParticles(12);
+            if (this.age % 4 == 0) this.spawnParticles(10);
+            if (this.age >= this.life - 12 && this.age % 2 == 0) this.spawnParticles(18);
             if (this.age >= this.life) this.discard();
         }
     }
@@ -235,18 +235,18 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
     public void playDragonImpactEffects() {
         if (this.level() instanceof ServerLevel sl) {
             sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                SoundEvents.WIND_CHARGE_BURST, SoundSource.PLAYERS, 1.8F, 0.5F);
+                SoundEvents.WIND_CHARGE_BURST, SoundSource.PLAYERS, 2.4F, 0.4F);
             sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1.4F, 0.5F);
+                SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 2.0F, 0.45F);
             sl.sendParticles(ParticleTypes.CRIMSON_SPORE,
-                this.getX(), this.getY(), this.getZ(), 64,
-                3.0D, 1.8D, 3.0D, 0.35D);
+                this.getX(), this.getY(), this.getZ(), 144,
+                5.0D, 3.0D, 5.0D, 0.45D);
             sl.sendParticles(ParticleTypes.CRIT,
-                this.getX(), this.getY(), this.getZ(), 48,
-                2.6D, 1.4D, 2.6D, 0.38D);
+                this.getX(), this.getY(), this.getZ(), 96,
+                4.5D, 2.4D, 4.5D, 0.45D);
             sl.sendParticles(ParticleTypes.SQUID_INK,
-                this.getX(), this.getY(), this.getZ(), 32,
-                2.2D, 1.2D, 2.2D, 0.3D);
+                this.getX(), this.getY(), this.getZ(), 64,
+                4.0D, 2.0D, 4.0D, 0.4D);
         }
     }
 

@@ -819,8 +819,8 @@ public final class EndReverie {
     public static final RegistryObject<EntityType<WitheredEffectEntity>> WITHERED_EFFECT =
         ENTITY_TYPES.register("withered_effect",
             () -> EntityType.Builder.<WitheredEffectEntity>of(WitheredEffectEntity::new, MobCategory.MISC)
-                .sized(2.0F, 4.0F)
-                .clientTrackingRange(96)
+                .sized(4.0F, 20.0F)
+                .clientTrackingRange(128)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("withered_effect")))
         );
 

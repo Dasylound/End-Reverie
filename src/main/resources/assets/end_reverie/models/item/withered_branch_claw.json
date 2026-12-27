@@ -7,22 +7,22 @@
     "thirdperson_righthand": {
       "rotation": [-55, 200, -25],
       "translation": [0, -1, 1],
-      "scale": [1.2, 1.2, 1.2]
+      "scale": [1.6, 1.6, 1.6]
     },
     "thirdperson_lefthand": {
       "rotation": [-55, -200, 25],
       "translation": [0, -1, 1],
-      "scale": [1.2, 1.2, 1.2]
+      "scale": [1.6, 1.6, 1.6]
     },
     "firstperson_righthand": {
       "rotation": [0, -90, 20],
       "translation": [1.0, 2.6, 1.0],
-      "scale": [0.85, 0.85, 0.85]
+      "scale": [1.25, 1.25, 1.25]
     },
     "firstperson_lefthand": {
       "rotation": [0, 90, -20],
       "translation": [1.0, 2.6, 1.0],
-      "scale": [0.85, 0.85, 0.85]
+      "scale": [1.25, 1.25, 1.25]
     }
   }
 }
