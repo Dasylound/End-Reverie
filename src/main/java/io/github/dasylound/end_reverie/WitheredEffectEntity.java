@@ -3,6 +3,7 @@ package io.github.dasylound.end_reverie;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -17,6 +18,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TraceableEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import io.github.dasylound.end_reverie.WitheredWoodBuilder.ShapeBlock;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -40,13 +42,19 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
     private static final EntityDataAccessor<Float> DATA_PROGRESS =
         SynchedEntityData.defineId(WitheredEffectEntity.class, EntityDataSerializers.FLOAT);
 
+    /** 原版金合欢原木/木块的方块碎片粒子，即拆掉金合欢木时飞出的带木纹木屑。 */
+    private static final BlockParticleOption ACACIA_LOG_CHIPS =
+        new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ACACIA_LOG.defaultBlockState());
+    private static final BlockParticleOption ACACIA_WOOD_CHIPS =
+        new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ACACIA_WOOD.defaultBlockState());
+
     private static final int TREE_LIFE = 100;       // 5 秒
     private static final int HAND_LIFE = 60;        // 3 秒
     private static final int VINE_LIFE = 60;
-    private static final int DRAGON_HOVER_TICKS = 4;   // 短促蓄势
-    private static final int DRAGON_DIVE_TICKS = 10;   // 4 蓄势 + 6 tick 极速俯冲触地
+    private static final int DRAGON_HOVER_TICKS = 2;   // 极短蓄势
+    private static final int DRAGON_DIVE_TICKS = 5;    // 2 蓄势 + 3 tick 俯冲（速度翻倍：约 6.7 格/tick）
     public static final int DRAGON_BURROW_TICKS = 66;  // 每 tick 下沉 1 格，整条 64 格龙没入地下（3.3 秒）
-    private static final int DRAGON_MAX_LIFE = DRAGON_DIVE_TICKS + DRAGON_BURROW_TICKS; // 3.8 秒
+    private static final int DRAGON_MAX_LIFE = DRAGON_DIVE_TICKS + DRAGON_BURROW_TICKS; // 3.55 秒
 
     private int age = 0;
     private int life = TREE_LIFE;
@@ -138,14 +146,14 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
                 this.spawnBurst(72, 0.85D);
                 if (this.level() instanceof ServerLevel sl) {
                     playWoodBreakChorus(sl, this.getX(), this.getY(), this.getZ(),
-                        6, 0.28F, 0.42F, 2.0D);
+                        6, 0.60F, 0.85F, 2.0D);
                 }
             } else if (kind == KIND_HAND) {
                 this.spawnBurst(24, 0.35D);
             } else if (kind == KIND_DRAGON && this.level() instanceof ServerLevel sl) {
-                // 高空木龙嘎吱作响：一小簇原版木板拆解声
+                // 高空木龙嘎吱作响：响亮的原版木板拆解声
                 playWoodBreakChorus(sl, this.getX(), this.getY(), this.getZ(),
-                    4, 0.22F, 0.34F, 2.5D);
+                    6, 0.60F, 0.90F, 3.0D);
             }
         }
 
@@ -194,42 +202,47 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
                 }
             }
             if (this.age < DRAGON_DIVE_TICKS) {
-                // 高速俯冲：沿整条龙身翻卷木屑与灵光，木板拆解声一路不停
-                if (this.age % 2 == 0 && this.level() instanceof ServerLevel sl) {
-                    for (int i = 0; i < 28; i++) {
-                        sl.sendParticles(i % 2 == 0 ? ParticleTypes.CRIT : ParticleTypes.CRIMSON_SPORE,
+                // 高速俯冲：沿整条龙身爆出大量原版金合欢木屑方块粒子
+                if (this.level() instanceof ServerLevel sl) {
+                    for (int i = 0; i < 48; i++) {
+                        sl.sendParticles(i % 2 == 0 ? ACACIA_LOG_CHIPS : ACACIA_WOOD_CHIPS,
                             this.getX() + (sl.getRandom().nextDouble() - 0.5D) * 7.0D,
                             this.getY() + sl.getRandom().nextDouble() * 44.0D,
                             this.getZ() + (sl.getRandom().nextDouble() - 0.5D) * 7.0D,
-                            1, 0.4D, 1.2D, 0.4D, 0.04D);
+                            1, 1.2D, 2.0D, 1.2D, 0.06D);
                     }
-                    playWoodBreakChorus(sl, this.getX(), this.getY() + 4.0D, this.getZ(),
-                        3, 0.20F, 0.32F, 4.0D);
+                    if (this.age % 2 == 0) {
+                        playWoodBreakChorus(sl, this.getX(), this.getY() + 4.0D, this.getZ(),
+                            3, 0.65F, 0.95F, 4.0D);
+                    }
                 }
             } else if (dest != null && this.level() instanceof ServerLevel sl) {
                 int sunk = Math.max(0, Math.min(this.age - DRAGON_DIVE_TICKS, DRAGON_BURROW_TICKS));
-                // 地面接触点每 tick 大量木屑翻涌
-                sl.sendParticles(ParticleTypes.CRIT,
-                    dest.x, dest.y + 0.4D, dest.z, 20,
-                    5.5D, 2.8D, 5.5D, 0.04D);
-                sl.sendParticles(ParticleTypes.SQUID_INK,
-                    dest.x, dest.y + 0.6D, dest.z, 14,
-                    4.2D, 2.2D, 4.2D, 0.05D);
-                // 露出地面的整段龙身环绕粒子，随龙下沉逐节缩短
+                // 地面接触点每 tick 大量原版金合欢木屑翻涌炸开
+                sl.sendParticles(ACACIA_LOG_CHIPS,
+                    dest.x, dest.y + 0.4D, dest.z, 48,
+                    7.5D, 4.0D, 7.5D, 0.06D);
+                sl.sendParticles(ACACIA_WOOD_CHIPS,
+                    dest.x, dest.y + 0.6D, dest.z, 36,
+                    5.0D, 5.5D, 5.0D, 0.07D);
+                sl.sendParticles(ParticleTypes.CRIMSON_SPORE,
+                    dest.x, dest.y + 0.8D, dest.z, 20,
+                    3.5D, 2.0D, 3.5D, 0.03D);
+                // 露出地面的整段龙身环绕金合欢木屑，随龙下沉逐节缩短
                 if (this.age % 2 == 0 && sunk < DRAGON_BURROW_TICKS) {
                     double span = Math.max(2.0D, 64.0D - sunk);
-                    for (int i = 0; i < 22; i++) {
-                        sl.sendParticles(i % 3 == 0 ? ParticleTypes.SQUID_INK : ParticleTypes.CRIMSON_SPORE,
+                    for (int i = 0; i < 36; i++) {
+                        sl.sendParticles(i % 2 == 0 ? ACACIA_LOG_CHIPS : ACACIA_WOOD_CHIPS,
                             dest.x + (sl.getRandom().nextDouble() - 0.5D) * 7.0D,
                             dest.y + 0.5D + sl.getRandom().nextDouble() * span,
                             dest.z + (sl.getRandom().nextDouble() - 0.5D) * 7.0D,
-                            1, 0.4D, 0.8D, 0.4D, 0.03D);
+                            1, 1.0D, 1.8D, 1.0D, 0.06D);
                     }
                 }
-                // 木板拆解声一直响到整条龙完全钻入地下
+                // 响亮的木板拆解声一直响到整条龙完全钻入地下
                 if (this.age % 2 == 0 || this.age == DRAGON_MAX_LIFE - 1) {
                     playWoodBreakChorus(sl, dest.x, dest.y + 1.0D, dest.z,
-                        4, 0.24F, 0.38F, 4.5D);
+                        4, 0.75F, 1.10F, 4.5D);
                 }
             }
             // 触地瞬间：50 伤 + 强震动 + 密集木板合奏 + 敌人禁锢
@@ -342,28 +355,28 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
     /** 枯木龙吟砸地：一大片原版木板同时拆解的脆响 + 清爽木屑灵光粒子 + 地面冲击环。 */
     public void playDragonImpactEffects() {
         if (this.level() instanceof ServerLevel sl) {
-            // 整条木龙猛砸触地：只用原版 block.wood.break 密集叠加
+            // 整条木龙猛砸触地：响亮的原版 block.wood.break 密集叠加
             playWoodBreakChorus(sl, this.getX(), this.getY(), this.getZ(),
-                36, 0.30F, 0.50F, 6.0D);
-            // 环形冲击波：贴地高速横向炸开，颗粒细小不遮视线
-            for (int i = 0; i < 120; i++) {
-                double a = (i / 120.0D) * Math.PI * 2.0D;
-                double r = 2.0D + sl.getRandom().nextDouble() * 2.8D;
-                sl.sendParticles(ParticleTypes.CRIT,
+                36, 0.85F, 1.20F, 6.0D);
+            // 原版金合欢木屑环形冲击波：贴地高速横向炸开
+            for (int i = 0; i < 160; i++) {
+                double a = (i / 160.0D) * Math.PI * 2.0D;
+                double r = 1.8D + sl.getRandom().nextDouble() * 3.0D;
+                sl.sendParticles(i % 2 == 0 ? ACACIA_LOG_CHIPS : ACACIA_WOOD_CHIPS,
                     this.getX() + Math.cos(a) * r, this.getY() + 0.4D,
                     this.getZ() + Math.sin(a) * r, 1,
-                    Math.cos(a) * 9.0D, 1.2D, Math.sin(a) * 9.0D, 0.02D);
+                    Math.cos(a) * 11.0D, 2.0D, Math.sin(a) * 11.0D, 0.06D);
             }
-            // 大量木屑飞溅与枯木灵光：颗粒明亮、不糊屏
-            sl.sendParticles(ParticleTypes.SQUID_INK,
+            // 大片带木纹的金合欢木屑向上飞溅 + 少量枯木灵光点缀
+            sl.sendParticles(ACACIA_LOG_CHIPS,
                 this.getX(), this.getY() + 1.0D, this.getZ(), 128,
-                6.5D, 3.8D, 6.5D, 0.04D);
+                7.0D, 6.0D, 7.0D, 0.07D);
+            sl.sendParticles(ACACIA_WOOD_CHIPS,
+                this.getX(), this.getY() + 1.2D, this.getZ(), 96,
+                5.5D, 4.5D, 5.5D, 0.07D);
             sl.sendParticles(ParticleTypes.CRIMSON_SPORE,
-                this.getX(), this.getY() + 2.0D, this.getZ(), 96,
-                5.0D, 2.4D, 5.0D, 0.03D);
-            sl.sendParticles(ParticleTypes.CRIT,
-                this.getX(), this.getY() + 1.2D, this.getZ(), 64,
-                4.0D, 5.0D, 4.0D, 0.03D);
+                this.getX(), this.getY() + 2.0D, this.getZ(), 48,
+                4.0D, 2.2D, 4.0D, 0.03D);
         }
     }
 
