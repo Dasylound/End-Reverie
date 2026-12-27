@@ -220,5 +220,7 @@
   "item.end_reverie.parry_halberd": "Parry Halberd",
   "item.end_reverie.end_shuriken": "Ender Shuriken",
   "effect.end_reverie.gravity": "Gravity",
-  "item.end_reverie.moon_palace_bow": "Moon Palace Cloud-Catcher"
+  "item.end_reverie.moon_palace_bow": "Moon Palace Cloud-Catcher",
+  "item.end_reverie.withered_branch_claw": "Funeral Withered Branch Claw",
+  "entity.end_reverie.withered_effect": "Withered Wood Manifestation"
 }
