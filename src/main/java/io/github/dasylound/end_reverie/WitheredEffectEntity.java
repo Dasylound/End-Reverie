@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * 葬枯枝爪的枯木异象实体，以 kind 区分四种形态：
  * 0 = 枯树（5 秒后消散）、1 = 枯手骨（自地下伸出按住目标 3 秒）、
- * 2 = 枯藤（两只手骨交织）、3 = 枯木龙（自敌人头顶俯冲降下，50 点伤害）。
+ * 2 = 枯藤（两只手骨交织）、3 = 枯木龙（高空蓄势后自敌人头顶俯冲降下，50 点伤害）。
  */
 public class WitheredEffectEntity extends Entity implements TraceableEntity {
 
@@ -37,11 +37,12 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
     private static final EntityDataAccessor<Float> DATA_PROGRESS =
         SynchedEntityData.defineId(WitheredEffectEntity.class, EntityDataSerializers.FLOAT);
 
-    private static final int TREE_LIFE = 100;      // 5 秒
-    private static final int HAND_LIFE = 60;       // 3 秒
-    private static final int VINE_LIFE = 60;       // 与禁锢同步
-    private static final int DRAGON_DIVE_TICKS = 12;
-    private static final int DRAGON_MAX_LIFE = 40;
+    private static final int TREE_LIFE = 100;       // 5 秒
+    private static final int HAND_LIFE = 60;        // 3 秒
+    private static final int VINE_LIFE = 60;
+    private static final int DRAGON_ROAR_TICKS = 8; // 高空蓄势
+    private static final int DRAGON_DIVE_TICKS = 24;// 8 蓄势 + 16 俯冲
+    private static final int DRAGON_MAX_LIFE = 45;
 
     private int age = 0;
     private int life = TREE_LIFE;
@@ -49,6 +50,7 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
     private @Nullable UUID targetUuid;
     private @Nullable Vec3 targetPos;
     private boolean dragonImpactDone = false;
+    private boolean burstSpawned = false;
 
     public WitheredEffectEntity(EntityType<? extends WitheredEffectEntity> type, Level level) {
         super(type, level);
@@ -69,9 +71,9 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
             default -> TREE_LIFE;
         };
         if (kind == KIND_HAND) {
-            this.setPos(pos.x, pos.y - 1.6D, pos.z);
+            this.setPos(pos.x, pos.y - 2.0D, pos.z);
         } else if (kind == KIND_DRAGON) {
-            this.setPos(pos.x, pos.y + 10.0D, pos.z);
+            this.setPos(pos.x, pos.y + 14.0D, pos.z);
         } else {
             this.setPos(pos);
         }
@@ -123,32 +125,57 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
         byte kind = this.getKind();
         this.age++;
 
+        if (!this.burstSpawned) {
+            this.burstSpawned = true;
+            if (kind == KIND_TREE) {
+                this.spawnBurst(48, 0.55D);
+                if (this.level() instanceof ServerLevel sl) {
+                    sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 1.2F, 0.65F);
+                }
+            } else if (kind == KIND_HAND) {
+                this.spawnBurst(24, 0.35D);
+            } else if (kind == KIND_DRAGON && this.level() instanceof ServerLevel sl) {
+                sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1.6F, 0.45F);
+            }
+        }
+
         if (kind == KIND_HAND) {
-            // 自地下伸出：6 tick 完成破土上升
-            float rise = Math.min(1.0F, this.age / 6.0F);
+            // 自地下 2 格破土伸出：8 tick 完成
+            float rise = Math.min(1.0F, this.age / 8.0F);
             this.entityData.set(DATA_PROGRESS, rise);
             if (this.targetPos != null) {
-                this.setPos(this.targetPos.x, this.targetPos.y - 1.6D + 1.9D * rise, this.targetPos.z);
+                this.setPos(this.targetPos.x, this.targetPos.y - 2.0D + 2.3D * rise, this.targetPos.z);
             }
-            if (this.age % 4 == 0) this.spawnParticles(3);
+            if (this.age % 3 == 0) this.spawnParticles(6);
             if (this.age >= this.life) this.discard();
         } else if (kind == KIND_VINE) {
             this.entityData.set(DATA_PROGRESS, Math.min(1.0F, this.age / 12.0F));
-            if (this.age % 3 == 0) this.spawnParticles(2);
+            if (this.age % 2 == 0) this.spawnParticles(5);
             if (this.age >= this.life) this.discard();
         } else if (kind == KIND_DRAGON) {
             LivingEntity target = this.resolveTarget();
             Vec3 dest = target != null ? target.position() : this.targetPos;
             if (dest != null) {
                 this.targetPos = dest;
-                float p = Math.min(1.0F, this.age / (float) DRAGON_DIVE_TICKS);
+                float p = Math.max(0.0F, (this.age - DRAGON_ROAR_TICKS)
+                    / (float) (DRAGON_DIVE_TICKS - DRAGON_ROAR_TICKS));
+                p = Math.min(1.0F, p);
                 this.entityData.set(DATA_PROGRESS, p);
-                double startY = dest.y + 10.0D;
-                double y = startY + (dest.y + 0.4D - startY) * p;
-                this.setPos(dest.x, y, dest.z);
+                double startY = dest.y + 14.0D;
+                double y = startY + (dest.y + 0.6D - startY) * p * p;
+                // 高空蓄势盘旋，俯冲时锁定目标
+                double sway = this.age < DRAGON_ROAR_TICKS
+                    ? Math.sin(this.age * 0.65D) * 1.4D : 0.0D;
+                this.setPos(dest.x + sway, y, dest.z);
             }
-            if (this.age % 2 == 0) this.spawnParticles(5);
-            if (!this.dragonImpactDone && (this.age >= DRAGON_DIVE_TICKS || this.age >= this.life)) {
+            if (this.age < DRAGON_ROAR_TICKS) {
+                if (this.age % 2 == 0) this.spawnParticles(10);
+            } else if (this.age % 2 == 0) {
+                this.spawnParticles(12);
+            }
+            if (!this.dragonImpactDone && this.age >= DRAGON_DIVE_TICKS) {
                 this.dragonImpactDone = true;
                 if (!this.level().isClientSide()) {
                     WitheredClawEvents.onDragonImpact(this);
@@ -156,9 +183,10 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
                 this.discard();
             }
         } else {
-            // 枯树：生长动画 + 持续 5 秒
+            // 枯树：8 tick 长成，持续 5 秒，最后 12 tick 崩解
             this.entityData.set(DATA_PROGRESS, Math.min(1.0F, this.age / 8.0F));
-            if (this.age % 6 == 0) this.spawnParticles(3);
+            if (this.age % 4 == 0) this.spawnParticles(8);
+            if (this.age >= this.life - 12 && this.age % 2 == 0) this.spawnParticles(12);
             if (this.age >= this.life) this.discard();
         }
     }
@@ -172,29 +200,53 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
         return null;
     }
 
-    private void spawnParticles(int count) {
+    /** 破土/出现的爆发粒子：黑墨、木屑、暗红孢子齐飞。 */
+    private void spawnBurst(int count, double speed) {
         if (!(this.level() instanceof ServerLevel sl)) return;
-        double y = this.getKind() == KIND_DRAGON ? this.getY() : this.getY() + 0.8D;
+        double y = this.getY() + 0.6D;
         for (int i = 0; i < count; i++) {
-            sl.sendParticles(i % 3 == 0 ? ParticleTypes.CRIMSON_SPORE : ParticleTypes.SQUID_INK,
-                this.getX() + (sl.getRandom().nextDouble() - 0.5D) * 1.6D,
-                y + (sl.getRandom().nextDouble() - 0.5D) * 1.4D,
-                this.getZ() + (sl.getRandom().nextDouble() - 0.5D) * 1.6D,
-                1, 0.06D, 0.12D, 0.06D, 0.02D);
+            var type = i % 3 == 0 ? ParticleTypes.CRIMSON_SPORE
+                : (i % 3 == 1 ? ParticleTypes.SQUID_INK : ParticleTypes.CRIT);
+            double ang = sl.getRandom().nextDouble() * Math.PI * 2.0D;
+            double r = sl.getRandom().nextDouble() * speed;
+            sl.sendParticles(type,
+                this.getX() + (sl.getRandom().nextDouble() - 0.5D) * 1.8D,
+                y + (sl.getRandom().nextDouble() - 0.5D) * 1.0D,
+                this.getZ() + (sl.getRandom().nextDouble() - 0.5D) * 1.8D,
+                1, Math.cos(ang) * r, 0.12D + sl.getRandom().nextDouble() * speed,
+                Math.sin(ang) * r, 0.03D);
         }
     }
 
-    /** 枯木龙吟降下时的音效与爆裂木屑。 */
+    /** 持续存在的枯木气息粒子。 */
+    private void spawnParticles(int count) {
+        if (!(this.level() instanceof ServerLevel sl)) return;
+        double y = this.getKind() == KIND_DRAGON ? this.getY() : this.getY() + 1.2D;
+        for (int i = 0; i < count; i++) {
+            sl.sendParticles(i % 3 == 0 ? ParticleTypes.CRIMSON_SPORE : ParticleTypes.SQUID_INK,
+                this.getX() + (sl.getRandom().nextDouble() - 0.5D) * 2.4D,
+                y + (sl.getRandom().nextDouble() - 0.5D) * 2.2D,
+                this.getZ() + (sl.getRandom().nextDouble() - 0.5D) * 2.4D,
+                1, 0.06D, 0.16D, 0.06D, 0.02D);
+        }
+    }
+
+    /** 枯木龙吟降下时的音效与大规模木屑爆发。 */
     public void playDragonImpactEffects() {
         if (this.level() instanceof ServerLevel sl) {
             sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1.4F, 0.55F);
+                SoundEvents.WIND_CHARGE_BURST, SoundSource.PLAYERS, 1.8F, 0.5F);
+            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1.4F, 0.5F);
             sl.sendParticles(ParticleTypes.CRIMSON_SPORE,
-                this.getX(), this.getY(), this.getZ(), 36,
-                1.8D, 1.2D, 1.8D, 0.25D);
+                this.getX(), this.getY(), this.getZ(), 64,
+                3.0D, 1.8D, 3.0D, 0.35D);
             sl.sendParticles(ParticleTypes.CRIT,
-                this.getX(), this.getY(), this.getZ(), 24,
-                1.6D, 1.0D, 1.6D, 0.28D);
+                this.getX(), this.getY(), this.getZ(), 48,
+                2.6D, 1.4D, 2.6D, 0.38D);
+            sl.sendParticles(ParticleTypes.SQUID_INK,
+                this.getX(), this.getY(), this.getZ(), 32,
+                2.2D, 1.2D, 2.2D, 0.3D);
         }
     }
 

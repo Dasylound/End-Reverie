@@ -1,6 +1,7 @@
 package io.github.dasylound.end_reverie;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -29,6 +30,7 @@ public class WitheredEffectRenderer extends EntityRenderer<WitheredEffectEntity,
         this.hand = WitheredEffectModel.hand();
         this.vine = WitheredEffectModel.vine();
         this.dragon = WitheredEffectModel.dragon();
+        EndReverie.logInfo("[WitheredClaw] renderer baked 4 models (128x128)");
     }
 
     @Override
@@ -42,12 +44,16 @@ public class WitheredEffectRenderer extends EntityRenderer<WitheredEffectEntity,
         };
         poseStack.pushPose();
         if (state.kind == WitheredEffectEntity.KIND_TREE) {
-            float grow = 0.2F + 0.8F * state.progress;
+            float grow = 0.25F + 0.75F * state.progress;
             poseStack.scale(1.0F, grow, 1.0F);
+        } else if (state.kind == WitheredEffectEntity.KIND_HAND) {
+            poseStack.mulPose(Axis.XP.rotationDegrees(14.0F * (1.0F - state.progress)));
         } else if (state.kind == WitheredEffectEntity.KIND_VINE) {
-            poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(state.progress * 180.0F));
+            poseStack.mulPose(Axis.YP.rotationDegrees(state.progress * 210.0F));
         } else if (state.kind == WitheredEffectEntity.KIND_DRAGON) {
-            poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-18.0F * (1.0F - state.progress)));
+            // 高空蓄势时水平盘旋，俯冲时龙头朝下砸落
+            poseStack.mulPose(Axis.XP.rotationDegrees(-78.0F * state.progress));
+            poseStack.mulPose(Axis.YP.rotationDegrees((1.0F - state.progress) * 45.0F));
         }
         collector.submitModel(
             model,
