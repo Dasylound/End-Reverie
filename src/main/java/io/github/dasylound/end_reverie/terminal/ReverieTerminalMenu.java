@@ -1,5 +1,6 @@
 package io.github.dasylound.end_reverie.terminal;
 
+import io.github.dasylound.end_reverie.EndReverie;
 import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,6 +40,15 @@ public class ReverieTerminalMenu extends AbstractCraftingMenu {
     private static final int GRID_END = GRID_START + ReverieTerminalBlockEntity.SIZE; // 26
     private static final int POWER_SLOT = GRID_END;                                   // 26
     private static final int INV_START = GRID_END + 1;                                // 27
+
+    /** 彩蛋「葬枯枝爪」：13 根摧枯朽木摆成三叉戟，不注册进配方表，任何配方书/查看器都查不到。 */
+    private static final String[] SECRET_CLAW_PATTERN = {
+        "D.D.D",
+        "D.D.D",
+        "DDDDD",
+        "..D..",
+        "..D.."
+    };
 
     private final ContainerLevelAccess access;
     private final Player player;
@@ -138,6 +148,19 @@ public class ReverieTerminalMenu extends AbstractCraftingMenu {
         super.broadcastChanges();
     }
 
+    /** 彩蛋判定：5×5 网格必须精确摆出 13 根摧枯朽木的三叉戟，多一根少一根都不算。 */
+    private static boolean matchesSecretClaw(CraftingContainer grid) {
+        int size = ReverieTerminalBlockEntity.GRID;
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                boolean need = SECRET_CLAW_PATTERN[y].charAt(x) == 'D';
+                ItemStack stack = grid.getItem(x + y * size);
+                if (need != stack.is(EndReverie.DECAYED_WOOD.get())) return false;
+            }
+        }
+        return true;
+    }
+
     /** 查配方：终端专用配方优先，其次原版工作台配方（终端是上位，2×2/3×3 都能做）。 */
     private Optional<RecipeHolder<? extends CraftingRecipe>> findRecipe(CraftingInput input, ServerLevel level) {
         RecipeManager manager = level.getServer().getRecipeManager();
@@ -158,12 +181,16 @@ public class ReverieTerminalMenu extends AbstractCraftingMenu {
 
         ItemStack result = ItemStack.EMPTY;
         if (isPowered()) {
-            CraftingInput input = craftSlots.asCraftInput();
-            Optional<RecipeHolder<? extends CraftingRecipe>> found = findRecipe(input, serverLevel);
-            if (found.isPresent()) {
-                RecipeHolder<? extends CraftingRecipe> holder = found.get();
-                if (resultSlots.setRecipeUsed(serverPlayer, holder)) {
-                    result = holder.value().assemble(input, serverLevel.registryAccess());
+            if (matchesSecretClaw(craftSlots)) {
+                result = new ItemStack(EndReverie.WITHERED_BRANCH_CLAW.get());
+            } else {
+                CraftingInput input = craftSlots.asCraftInput();
+                Optional<RecipeHolder<? extends CraftingRecipe>> found = findRecipe(input, serverLevel);
+                if (found.isPresent()) {
+                    RecipeHolder<? extends CraftingRecipe> holder = found.get();
+                    if (resultSlots.setRecipeUsed(serverPlayer, holder)) {
+                        result = holder.value().assemble(input, serverLevel.registryAccess());
+                    }
                 }
             }
         }
@@ -188,6 +215,14 @@ public class ReverieTerminalMenu extends AbstractCraftingMenu {
                 }
                 if (!(player.level() instanceof ServerLevel serverLevel)) return;
                 CraftingContainer grid = ReverieTerminalMenu.this.craftSlots;
+                if (matchesSecretClaw(grid)) {
+                    // 彩蛋配方：精确扣掉 13 根摧枯朽木，不走配方表
+                    for (int i = 0; i < grid.getContainerSize(); i++) {
+                        if (!grid.getItem(i).isEmpty()) grid.removeItem(i, 1);
+                    }
+                    checkTakeAchievements(stack);
+                    return;
+                }
                 CraftingInput input = grid.asCraftInput();
                 // 与产出使用同一个 findRecipe，保证「能产出就必扣料」
                 Optional<RecipeHolder<? extends CraftingRecipe>> found = findRecipe(input, serverLevel);
