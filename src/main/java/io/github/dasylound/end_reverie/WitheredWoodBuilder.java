@@ -134,7 +134,7 @@ public final class WitheredWoodBuilder {
 
     /**
      * 完整中国龙形「钻地」枯木巨龙：龙头朝下张开血盆大口，长颈、粗壮四爪龙躯、
-     * 渐细长尾与三叉尾鳍一应俱全，总长约 64 格，整体近笔直如巨矛垂直钻入地下。
+     * 渐细长尾与三叉尾鳍一应俱全，总长约 70 格，整体近笔直如巨矛垂直钻入地下。
      */
     private static List<ShapeBlock> buildWoodDragon() {
         List<ShapeBlock> out = new ArrayList<>();
@@ -231,7 +231,7 @@ public final class WitheredWoodBuilder {
         }
     }
 
-    /** 完整龙躯：长颈 y=12..24 → 粗壮四爪龙躯 y=25..44 → 渐细长尾 y=45..61，尾尖至 y=64。 */
+    /** 完整龙躯：长颈 y=12..24 → 粗壮四爪龙躯 y=25..44 → 渐细长尾 y=45..66，尾尖至 y=70。 */
     private static List<ShapeBlock> buildVerticalBody() {
         List<ShapeBlock> out = new ArrayList<>();
 
@@ -279,24 +279,24 @@ public final class WitheredWoodBuilder {
             }
         }
 
-        // 渐细长尾：半径 3→2→1→0，一路摆动收束到尾尖
+        // 渐细长尾：半径 3→2→1→0，一路摆动收束到尾尖，比上一版加长 5 格
         int tailX = 0, tailZ = 0;
-        for (int y = 45; y <= 61; y++) {
+        for (int y = 45; y <= 66; y++) {
             int t = y - 45;
             int cx = (int) Math.round(Math.sin(t * 0.22D + 2.6D) * 2.0D);
             int cz = (int) Math.round(Math.cos(t * 0.18D + 2.0D) * 1.6D);
-            int radius = t < 4 ? 3 : (t < 9 ? 2 : (t < 14 ? 1 : 0));
+            int radius = t < 4 ? 3 : (t < 9 ? 2 : (t < 15 ? 1 : 0));
             addRing(out, cx, y, cz, radius, t);
             if (t % 3 == 0 && radius >= 2) {
                 out.add(new ShapeBlock(new BlockPos(cx, y, cz + radius + 1), DARK_OAK_LOG));
                 out.add(new ShapeBlock(new BlockPos(cx, y, cz - radius - 1), DARK_OAK_LOG));
             }
-            if (y == 61) { tailX = cx; tailZ = cz; }
+            if (y == 66) { tailX = cx; tailZ = cz; }
         }
 
-        // 尾端三叉枯枝尾鳍，最高到 y=64
+        // 尾端三叉枯枝尾鳍，最高到 y=70
         for (int k = 0; k <= 3; k++) {
-            int y = 62 + k;
+            int y = 67 + k;
             out.add(new ShapeBlock(new BlockPos(tailX, y, tailZ), DARK_OAK_LOG));
             out.add(new ShapeBlock(new BlockPos(tailX + k / 2, y, tailZ + 1), DARK_OAK_LOG));
             out.add(new ShapeBlock(new BlockPos(tailX - k / 2, y, tailZ - 1), DARK_OAK_LOG));
