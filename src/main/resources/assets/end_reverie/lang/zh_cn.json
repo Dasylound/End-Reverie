@@ -204,9 +204,15 @@
   "entity.end_reverie.ender_sprite": "末影精灵",
   "item.end_reverie.ender_sprite_spawn_egg": "末影精灵刷怪蛋",
   "item.end_reverie.bottled_ender_sprite": "瓶装末影精灵",
-  "item.end_reverie.heavy_core": "沉重核心",
   "item.end_reverie.heavy_helmet": "沉重头盔",
   "item.end_reverie.heavy_chestplate": "沉重胸甲",
   "item.end_reverie.heavy_leggings": "沉重护腿",
-  "item.end_reverie.heavy_boots": "沉重靴子"
+  "item.end_reverie.heavy_boots": "沉重靴子",
+  "item.end_reverie.abyssal_heavy_bow": "渊海重弓",
+  "effect.end_reverie.bleeding": "流血",
+  "effect.end_reverie.abyssal_slow": "渊海滞流",
+  "item.end_reverie.parry_halberd": "弹反长钺",
+  "item.end_reverie.end_shuriken": "末影手里剑",
+  "effect.end_reverie.gravity": "重力",
+  "item.end_reverie.moon_palace_bow": "蟾宫望月夺云"
 }

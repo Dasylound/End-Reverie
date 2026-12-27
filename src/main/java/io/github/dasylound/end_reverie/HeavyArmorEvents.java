@@ -33,6 +33,10 @@ public final class HeavyArmorEvents {
         AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
     private static final float MAX_ABSORPTION = 10.0F;
+    /** 1.21.11 的 setAbsorptionAmount 会被 MAX_ABSORPTION 属性（默认 0）夹断，穿齐整套时必须先解锁上限 */
+    private static final AttributeModifier ABSORPTION_CAP = new AttributeModifier(
+        EndReverie.id("heavy_armor.absorption_cap"), MAX_ABSORPTION,
+        AttributeModifier.Operation.ADD_VALUE);
     private static final float ABSORPTION_PER_REGEN = 1.0F;
     private static final int REGEN_INTERVAL_TICKS = 40;
     private static final int WEAPON_EXTRA_DAMAGE = 2;
@@ -74,6 +78,18 @@ public final class HeavyArmorEvents {
         }
     }
 
+    /** 同步吸收护盾上限：穿齐整套 +10，脱下撤销 */
+    private static void applyAbsorptionCap(Player player, boolean active) {
+        AttributeInstance max = player.getAttribute(Attributes.MAX_ABSORPTION);
+        if (max == null) return;
+        boolean present = max.hasModifier(ABSORPTION_CAP.id());
+        if (active && !present) {
+            max.addPermanentModifier(ABSORPTION_CAP);
+        } else if (!active && present) {
+            max.removeModifier(ABSORPTION_CAP.id());
+        }
+    }
+
     /** 每 tick 维护移速惩罚与整套 10 点黄血 / 每 2 秒回 1 点 */
     public static void onPlayerTick(TickEvent.PlayerTickEvent.Post event) {
         Player player = event.player();
@@ -88,6 +104,7 @@ public final class HeavyArmorEvents {
         }
 
         if (full) {
+            applyAbsorptionCap(player, true);
             if (!Boolean.TRUE.equals(HAD_FULL.put(player, true))) {
                 // 刚穿齐整套：立刻补满 10 点黄血
                 player.setAbsorptionAmount(MAX_ABSORPTION);
@@ -104,6 +121,7 @@ public final class HeavyArmorEvents {
             }
             REGEN_TIMERS.put(player, timer);
         } else if (Boolean.TRUE.equals(HAD_FULL.put(player, false))) {
+            applyAbsorptionCap(player, false);
             player.setAbsorptionAmount(0.0F);
             REGEN_TIMERS.remove(player);
         }

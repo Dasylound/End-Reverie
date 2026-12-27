@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "IPI",
+    " I "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "P": "minecraft:ender_pearl"
+  },
+  "result": {
+    "id": "end_reverie:end_shuriken",
+    "count": 1
+  }
+}

@@ -71,7 +71,9 @@ import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
+import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -159,6 +161,14 @@ public final class EndReverie {
     // 根源药水相关的状态效果与药水：喝下后进入 60 秒旁观者模式，结束后恢复原模式与坐标
     public static final RegistryObject<net.minecraft.world.effect.MobEffect> ROOT_SPECTATE =
         EFFECTS.register("root_spectate", RootSpectateEffect::new);
+    // 渊海重弓：流血（每秒 2 点生命，10 秒）与渊海滞流（-80% 移速，5 秒）
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> BLEEDING =
+        EFFECTS.register("bleeding", BleedingEffect::new);
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> ABYSSAL_SLOW =
+        EFFECTS.register("abyssal_slow", AbyssalSlowEffect::new);
+    // 末影手里剑：重力（1 秒 1 级，持续向下拽）
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> GRAVITY =
+        EFFECTS.register("gravity", GravityEffect::new);
     public static final RegistryObject<net.minecraft.world.item.alchemy.Potion> ROOT_POTION =
         POTIONS.register("root_potion", () -> new net.minecraft.world.item.alchemy.Potion(
             "end_reverie.root_potion",
@@ -715,13 +725,8 @@ public final class EndReverie {
             .fireResistant())
     );
 
-    // ==================== 沉重核心与沉重套装（压缩铁块 + 沉重核心） ====================
-    // 沉重核心：压缩铁块与下界合金锭压成的配重核心，沉重套装每件必备材料
-    public static final RegistryObject<Item> HEAVY_CORE = ITEMS.register("heavy_core",
-        () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_core")).fireResistant())
-    );
-
-    // 沉重套装修复材料：压缩铁块、沉重核心
+    // ==================== 沉重套装（压缩铁块 + 原版沉重核心） ====================
+    // 沉重套装修复材料：压缩铁块、原版沉重核心
     public static final TagKey<Item> HEAVY_ARMOR_REPAIR =
         TagKey.create(Registries.ITEM, id("heavy_armor_repair"));
     public static final ResourceKey<EquipmentAsset> HEAVY_EQUIPMENT_ASSET =
@@ -761,6 +766,50 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_boots"))
             .humanoidArmor(HEAVY_ARMOR_MATERIAL, ArmorType.BOOTS).durability(481).fireResistant())
     );
+    // 渊海重弓：自带重型箭、拉弓定身、40 点伤害 + 水流/减速/流血/3×3 破坏/5 秒锁定必中
+    public static final RegistryObject<Item> ABYSSAL_HEAVY_BOW = ITEMS.register("abyssal_heavy_bow",
+        () -> new io.github.dasylound.end_reverie.item.AbyssalHeavyBowItem(
+            new Item.Properties().setId(ITEMS.key("abyssal_heavy_bow"))
+                .durability(2031).fireResistant())
+    );
+    // 弹反长钺：长柄大钺，15 点伤害（玩家基础 1 + 14），右键格挡反弹 + 跃起四格
+    public static final TagKey<Item> PARRY_HALBERD_REPAIR =
+        TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MODID, "parry_halberd_repair"));
+    public static final ToolMaterial PARRY_HALBERD_MATERIAL = new ToolMaterial(
+        net.minecraft.tags.BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 2031, 6.0F, 0.0F, 18,
+        PARRY_HALBERD_REPAIR
+    );
+    public static final RegistryObject<Item> PARRY_HALBERD = ITEMS.register("parry_halberd",
+        () -> new io.github.dasylound.end_reverie.item.ParryHalberdItem(
+            new Item.Properties().setId(ITEMS.key("parry_halberd"))
+                .axe(PARRY_HALBERD_MATERIAL, 14.0F, -3.0F)
+                .durability(2031).fireResistant())
+    );
+    // 末影手里剑：可堆叠 20，左键 4 点伤害，右键蓄力直线掷出
+    public static final RegistryObject<Item> END_SHURIKEN = ITEMS.register("end_shuriken",
+        () -> new io.github.dasylound.end_reverie.item.EndShurikenItem(
+            new Item.Properties().setId(ITEMS.key("end_shuriken")))
+    );
+    public static final RegistryObject<EntityType<EndShurikenProjectile>> END_SHURIKEN_PROJECTILE =
+        ENTITY_TYPES.register("end_shuriken_projectile",
+            () -> EntityType.Builder.<EndShurikenProjectile>of(EndShurikenProjectile::new, MobCategory.MISC)
+                .sized(0.35F, 0.35F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_shuriken_projectile")))
+        );
+    // 蟾宫望月夺云：玉白色三发弓，药水金色名字，2000 耐久自带无限，暂无法制作
+    public static final RegistryObject<Item> MOON_PALACE_BOW = ITEMS.register("moon_palace_bow",
+        () -> new io.github.dasylound.end_reverie.item.MoonPalaceBowItem(
+            new Item.Properties().setId(ITEMS.key("moon_palace_bow"))
+                .durability(2000).enchantable(20))
+    );
+    public static final RegistryObject<EntityType<MoonHookProjectile>> MOON_HOOK_PROJECTILE =
+        ENTITY_TYPES.register("moon_hook_projectile",
+            () -> EntityType.Builder.<MoonHookProjectile>of(MoonHookProjectile::new, MobCategory.MISC)
+                .sized(0.35F, 0.35F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("moon_hook_projectile")))
+        );
 
     // ==================== 银系材料与方块 ====================
     // 银锭、粗银：属性照搬原版金锭/粗金（可堆叠64），仅换贴图
@@ -1543,12 +1592,18 @@ public final class EndReverie {
                 output.accept(BAILING_CHESTPLATE.get());
                 output.accept(BAILING_LEGGINGS.get());
                 output.accept(BAILING_BOOTS.get());
-                // 沉重核心与沉重套装
-                output.accept(HEAVY_CORE.get());
+                // 原版沉重核心与沉重套装
+                output.accept(Items.HEAVY_CORE);
                 output.accept(HEAVY_HELMET.get());
                 output.accept(HEAVY_CHESTPLATE.get());
                 output.accept(HEAVY_LEGGINGS.get());
                 output.accept(HEAVY_BOOTS.get());
+                // 渊海重弓、弹反长钺
+                output.accept(ABYSSAL_HEAVY_BOW.get());
+                output.accept(PARRY_HALBERD.get());
+                // 末影手里剑、蟾宫望月夺云（暂不可合成）
+                output.accept(END_SHURIKEN.get());
+                output.accept(MOON_PALACE_BOW.get());
             }).build());
 
     // 新末自然：各种矿石与怪物蛋
@@ -1685,6 +1740,26 @@ public final class EndReverie {
         // 沉重套装：移速 -25%、伤害减半、反磨对手武器耐久、整套 10 点黄血每 2 秒回 1 点
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(HeavyArmorEvents::onPlayerTick);
         LivingHurtEvent.BUS.addListener(HeavyArmorEvents::onLivingHurt);
+        // 渊海重弓：拉弓定身、重型箭水流、减速/流血/锁定必中、3×3 破坏
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(AbyssalBowEvents::onPlayerTick);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(AbyssalBowEvents::onLevelTick);
+        net.minecraftforge.event.entity.ProjectileImpactEvent.BUS.addListener(AbyssalBowEvents::onProjectileImpact);
+        LivingHurtEvent.BUS.addListener(AbyssalBowEvents::onLivingHurt);
+        // 弹反长钺：右键格挡完全反弹伤害并跃起四格、高空左键触发风爆
+        LivingHurtEvent.BUS.addListener(ParryHalberdEvents::onLivingHurt);
+        LivingFallEvent.BUS.addListener(ParryHalberdEvents::onLivingFall);
+        // 末影手里剑：重力效果逐 tick 向下拽
+        net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(
+            EndShurikenEvents::onLivingTick);
+        // 蟾宫望月夺云：左键快射单箭、右键蓄力钩爪、昼夜切换、自带无限
+        MoonBowNetwork.register();
+        net.minecraftforge.event.entity.player.AttackEntityEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.player.AttackEntityEvent>) MoonBowEvents::onAttackEntity);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MoonBowEvents::onPlayerTick);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(MoonBowEvents::onLevelTick);
+        net.minecraftforge.event.entity.ProjectileImpactEvent.BUS.addListener(MoonBowEvents::onProjectileImpact);
+        LivingDeathEvent.BUS.addListener(MoonBowEvents::onDeath);
+        PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(MoonBowEvents::onLogout);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 银十字架与高级吸血鬼交易 / 友方输血与治疗
@@ -1872,6 +1947,10 @@ public final class EndReverie {
         // 水炮体积在 4 倍雪球基础上再放大 3 倍 → 12 倍
         event.registerEntityRenderer(OGNA_WATER_CANNON.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 12.0F, true));
+        event.registerEntityRenderer(END_SHURIKEN_PROJECTILE.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
+        event.registerEntityRenderer(MOON_HOOK_PROJECTILE.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 
@@ -1944,6 +2023,18 @@ public final class EndReverie {
             // 手持银特质物品的蓝白光晕粒子
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 SilverGlintParticles::onClientPostTick);
+            // 渊海重弓拉弓时水流朝箭矢方向汇聚
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                AbyssalBowEvents::onClientPostTick);
+            // 弹反长钺格挡时身前风息环绕
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                ParryHalberdEvents::onClientPostTick);
+            // 末影手里剑：手持/蓄力紫色粒子汇聚
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                EndShurikenEvents::onClientPostTick);
+            // 蟾宫望月夺云：左键钩锁信号 + 手持玉白粒子
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                MoonBowEvents::onClientPostTick);
 
             // 墨均第一人称「抚剑入墨」动画（主手拿到即播）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(

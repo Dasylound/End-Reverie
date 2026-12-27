@@ -28,7 +28,7 @@
     "SilverSpecialFoilMixin",
     "SilverGlintBufferMixin",
     "ModelPartChildrenMixin",
-    "EnderDragonHornsMixin",
+    "EnderDragonModelRebuildMixin",
     "EnderDragonAppearanceMixin"
   ],
   "server": [],
