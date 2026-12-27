@@ -161,17 +161,20 @@ public final class WitheredClawEvents {
         EndReverie.logInfo("[WitheredClaw] 枯木龙吟 triggered! tree=" + treePos + " target=" + target.getName());
     }
 
-    /** 木龙俯冲抵达：对目标造成 50 点伤害（召唤者免伤）。 */
+    /** 木龙触地：最近目标 50 伤（召唤者免伤），周围敌人整段钻地期间无法移动。 */
     public static void onDragonImpact(WitheredEffectEntity dragon) {
         if (!(dragon.level() instanceof ServerLevel level)) return;
         dragon.playDragonImpactEffects();
         WitheredShakeNetwork.broadcast(level, dragon.position(), 36.0D, 0.9F, 18);
         LivingEntity owner = dragon.getOwner();
         LivingEntity target = null;
+        long rootUntil = level.getGameTime() + WitheredEffectEntity.DRAGON_BURROW_TICKS;
         for (LivingEntity e : level.getEntitiesOfClass(
             LivingEntity.class, new AABB(dragon.position().add(-5.0D, -3.0D, -5.0D),
                 dragon.position().add(5.0D, 7.0D, 5.0D)))) {
             if (e == owner || !e.isAlive() || e.isInvulnerable()) continue;
+            ROOTED.put(e.getUUID(), new RootState(e.position(), rootUntil,
+                owner == null ? e.getUUID() : owner.getUUID()));
             if (target == null || e.position().distanceToSqr(dragon.position())
                 < target.position().distanceToSqr(dragon.position())) {
                 target = e;
@@ -179,7 +182,8 @@ public final class WitheredClawEvents {
         }
         if (target != null) {
             target.hurtServer(level, level.damageSources().magic(), DRAGON_DAMAGE);
-            EndReverie.logInfo("[WitheredClaw] dragon impact 50 dmg -> " + target.getName());
+            EndReverie.logInfo("[WitheredClaw] dragon impact 50 dmg -> " + target.getName()
+                + " rooted=" + WitheredEffectEntity.DRAGON_BURROW_TICKS + " ticks");
         }
     }
 
