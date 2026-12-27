@@ -171,17 +171,15 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
                 this.entityData.set(DATA_PROGRESS, p);
                 double startY = dest.y + 36.0D;
                 double y = startY + (dest.y + 1.0D - startY) * p * p * p;
-                // 高空蓄势盘旋，俯冲时加速锁定目标砸落
-                double sway = this.age < DRAGON_ROAR_TICKS
-                    ? Math.sin(this.age * 0.55D) * 2.4D : 0.0D;
-                this.setPos(dest.x + sway, y, dest.z);
+                // 整条龙笔直如炮弹，龙头朝下、垂直加速砸落，不横摆
+                this.setPos(dest.x, y, dest.z);
             }
             if (this.level() instanceof ServerLevel sl) {
-                BlockPos origin = BlockPos.containing(this.getX(), this.getY() - 3.0D, this.getZ());
+                BlockPos origin = BlockPos.containing(this.getX(), this.getY(), this.getZ());
                 if (!this.blocksBuilt) {
                     this.rebuildBlocks(sl, origin);
                     EndReverie.logInfo("[WitheredClaw] wood dragon blocks=" + this.placedBlocks.size());
-                } else if (this.age % 4 == 0 || this.age == DRAGON_DIVE_TICKS - 1) {
+                } else if (this.age % 3 == 0 || this.age == DRAGON_DIVE_TICKS - 1) {
                     this.rebuildBlocks(sl, origin);
                 }
             }

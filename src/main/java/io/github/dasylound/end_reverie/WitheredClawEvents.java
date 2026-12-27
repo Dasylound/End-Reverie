@@ -168,8 +168,8 @@ public final class WitheredClawEvents {
         LivingEntity owner = dragon.getOwner();
         LivingEntity target = null;
         for (LivingEntity e : level.getEntitiesOfClass(
-            LivingEntity.class, new AABB(dragon.position().add(-6.0D, -4.0D, -6.0D),
-                dragon.position().add(6.0D, 8.0D, 6.0D)))) {
+            LivingEntity.class, new AABB(dragon.position().add(-5.0D, -3.0D, -5.0D),
+                dragon.position().add(5.0D, 7.0D, 5.0D)))) {
             if (e == owner || !e.isAlive() || e.isInvulnerable()) continue;
             if (target == null || e.position().distanceToSqr(dragon.position())
                 < target.position().distanceToSqr(dragon.position())) {

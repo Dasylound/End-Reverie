@@ -133,109 +133,146 @@ public final class WitheredWoodBuilder {
     }
 
     /**
-     * 中国龙形枯木巨龙：无翼，蜿蜒 S 形长躯（约 50 格）、长吻鹿角与龙须、
-     * 赤红龙眼、背脊枯刺与四只三趾龙爪，全部由金合欢原木等不透明方块搭成。
+     * 中国龙形「炮弹」枯木巨龙：整条龙笔直竖立、龙头朝下张开血盆大口，
+     * 龙身如巨柱向上延伸约 55 格，像一枚炮弹垂直砸向目标一口吞掉。
+     * 无翼，带獠牙、赤红龙眼、鹿角、龙须、四只收拢龙爪与背脊倒刺。
      */
     private static List<ShapeBlock> buildWoodDragon() {
         List<ShapeBlock> out = new ArrayList<>();
+        out.addAll(buildDownwardHead());
+        out.addAll(buildVerticalBody());
+        return out;
+    }
 
-        // 龙头：长吻朝 -Z 俯冲方向，高额头 + 赤红龙眼
-        for (int z = -15; z <= -10; z++) {
-            int halfW = z < -13 ? 2 : 3;
-            for (int x = -halfW; x <= halfW; x++) {
-                for (int y = 2; y <= 5; y++) {
-                    out.add(new ShapeBlock(new BlockPos(x, y, z), ACACIA_LOG));
+    /** 朝下张口的龙头：y=0 为口沿，向上接龙颈；两颚沿 Z 轴裂开，暗红咽喉与倒挂獠牙。 */
+    private static List<ShapeBlock> buildDownwardHead() {
+        List<ShapeBlock> out = new ArrayList<>();
+        // 两片向前（朝下）略微张开的巨颚
+        for (int y = 0; y <= 6; y++) {
+            int flare = y < 3 ? 1 : 0;
+            for (int z = -4 - flare; z <= -1; z++) {
+                for (int x = -3; x <= 3; x++) {
+                    if (Math.abs(x) + Math.abs(z) <= 6) {
+                        out.add(new ShapeBlock(new BlockPos(x, y, z), ACACIA_LOG));
+                    }
                 }
             }
-            for (int x = -halfW + 1; x <= halfW - 1; x++) {
-                out.add(new ShapeBlock(new BlockPos(x, 1, z), DARK_OAK_LOG));
+            for (int z = 1; z <= 4 + flare; z++) {
+                for (int x = -3; x <= 3; x++) {
+                    if (Math.abs(x) + Math.abs(z) <= 6) {
+                        out.add(new ShapeBlock(new BlockPos(x, y, z), ACACIA_LOG));
+                    }
+                }
             }
         }
-        for (int z = -10; z <= -5; z++) {
-            for (int x = -5; x <= 5; x++) {
-                for (int y = 1; y <= 7; y++) {
+        // 暗红血盆大口 / 咽喉
+        for (int y = 1; y <= 7; y++) {
+            for (int x = -2; x <= 2; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    out.add(new ShapeBlock(new BlockPos(x, y, z), EYE));
+                }
+            }
+        }
+        // 倒挂獠牙：口沿向下刺出
+        for (int z : new int[]{-4, -3, 3, 4}) {
+            for (int x : new int[]{-3, -1, 1, 3}) {
+                out.add(new ShapeBlock(new BlockPos(x, -1, z), DARK_OAK_LOG));
+                out.add(new ShapeBlock(new BlockPos(x, -2, z), DARK_OAK_LOG));
+            }
+        }
+        // 头颅：y=6..13，高额宽颊
+        for (int y = 6; y <= 13; y++) {
+            int half = y < 10 ? 5 : 4;
+            for (int x = -half; x <= half; x++) {
+                for (int z = -4; z <= 4; z++) {
+                    if ((x + y + z) % 4 == 0) continue; // 镂空减负，外观不变
                     out.add(new ShapeBlock(new BlockPos(x, y, z),
-                        (x + y + z) % 4 == 0 ? ACACIA_WOOD : ACACIA_LOG));
+                        (x + y + z) % 3 == 0 ? ACACIA_WOOD : ACACIA_LOG));
                 }
             }
         }
         for (int side : new int[]{-1, 1}) {
-            // 赤红龙眼
-            for (int x = side * 5; side * x <= 5; x += side) {
-                for (int y = 5; y <= 6; y++) {
-                    for (int z = -11; z <= -10; z++) {
-                        out.add(new ShapeBlock(new BlockPos(x, y, z), EYE));
-                    }
+            // 赤红龙眼，朝外下方俯视猎物
+            for (int y = 8; y <= 10; y++) {
+                for (int z = -5; z <= -4; z++) {
+                    out.add(new ShapeBlock(new BlockPos(side * 5, y, z), EYE));
                 }
             }
-            // 鹿角状分叉巨角，向后上方伸展
-            for (int k = 1; k <= 11; k++) {
-                int x = side * (5 + k / 3);
-                int y = 7 + k;
-                int z = -7 + k / 2;
+            // 鹿角状分叉巨角，顺着龙身朝上后方伸展
+            for (int k = 1; k <= 12; k++) {
+                int x = side * (5 + k / 4);
+                int y = 13 + k;
+                int z = 1 + k / 3;
                 out.add(new ShapeBlock(new BlockPos(x, y, z), DARK_OAK_LOG));
                 if (k == 6 || k == 9) {
                     for (int b = 1; b <= 4; b++) {
-                        out.add(new ShapeBlock(
-                            new BlockPos(x + side * b, y + b / 2, z - b), DARK_OAK_LOG));
+                        out.add(new ShapeBlock(new BlockPos(x + side * b, y + b, z - 1), DARK_OAK_LOG));
                     }
                 }
             }
-            // 飘逸龙须：自吻侧向外后方延伸
-            for (int k = 1; k <= 9; k++) {
+            // 龙须自口侧向下飘荡
+            for (int k = 1; k <= 8; k++) {
                 out.add(new ShapeBlock(
-                    new BlockPos(side * (3 + k / 2), 3 + k / 4, -13 + k), DARK_OAK_LOG));
+                    new BlockPos(side * (4 + k / 3), 5 - k, -3 + k / 3), DARK_OAK_LOG));
             }
         }
+        return out;
+    }
 
-        // 蜿蜒 S 形长躯 + 背脊枯刺：t=0..46，龙头后方一路盘绕至尾尖
-        for (int t = 0; t <= 46; t++) {
-            int z = -5 + t;
-            int cx = (int) Math.round(Math.sin(t * 0.21D) * 5.5D);
-            int cy = 4 + (int) Math.round(Math.sin(t * 0.15D) * 2.0D) + t / 10;
-            int radius = t < 8 ? 4 : (t < 26 ? 3 : (t < 38 ? 2 : 1));
+    /** 笔直如炮弹的龙躯：近似竖直，仅 ±1 格微摆，带背脊倒刺、收拢四爪与尾尖枯枝。 */
+    private static List<ShapeBlock> buildVerticalBody() {
+        List<ShapeBlock> out = new ArrayList<>();
+        int tailX = 0, tailY = 0, tailZ = 0;
+        for (int t = 0; t <= 44; t++) {
+            int y = 14 + t;
+            int cx = (int) Math.round(Math.sin(t * 0.16D) * 1.3D);
+            int cz = (int) Math.round(Math.cos(t * 0.13D) * 1.1D);
+            int radius = t < 6 ? 3 : (t < 26 ? 4 : (t < 36 ? 3 : 2));
             for (int dx = -radius; dx <= radius; dx++) {
-                for (int dy = -radius; dy <= radius; dy++) {
-                    if (dx * dx + dy * dy > radius * radius + 1) continue;
-                    out.add(new ShapeBlock(new BlockPos(cx + dx, cy + dy, z),
-                        (dx + dy + t) % 5 == 0 ? ACACIA_WOOD : ACACIA_LOG));
+                for (int dz = -radius; dz <= radius; dz++) {
+                    int d2 = dx * dx + dz * dz;
+                    if (d2 > radius * radius + 1) continue;
+                    // 粗躯只铺外壳，内部镂空，视觉一致且大幅降低方块更新量
+                    if (radius >= 3 && d2 < (radius - 1.6D) * (radius - 1.6D)) continue;
+                    out.add(new ShapeBlock(new BlockPos(cx + dx, y, cz + dz),
+                        (dx + dz + t) % 5 == 0 ? ACACIA_WOOD : ACACIA_LOG));
                 }
             }
+            // 四面背脊倒刺
             if (t % 2 == 0 && radius >= 2) {
-                for (int s = 1; s <= 2; s++) {
-                    out.add(new ShapeBlock(new BlockPos(cx, cy + radius + s, z), DARK_OAK_LOG));
-                }
+                out.add(new ShapeBlock(new BlockPos(cx + radius + 1, y, cz), DARK_OAK_LOG));
+                out.add(new ShapeBlock(new BlockPos(cx - radius - 1, y, cz), DARK_OAK_LOG));
+                out.add(new ShapeBlock(new BlockPos(cx, y, cz + radius + 1), DARK_OAK_LOG));
+                out.add(new ShapeBlock(new BlockPos(cx, y, cz - radius - 1), DARK_OAK_LOG));
             }
+            if (t == 44) { tailX = cx; tailY = y; tailZ = cz; }
         }
-
-        // 四只三趾龙爪：前爪 t=11、后爪 t=29，各向左右伸出
-        for (int t : new int[]{11, 29}) {
-            int z = -5 + t;
-            int cx = (int) Math.round(Math.sin(t * 0.21D) * 5.5D);
-            int cy = 4 + (int) Math.round(Math.sin(t * 0.15D) * 2.0D) + t / 10;
-            int radius = t < 26 ? 3 : 2;
+        // 四只收拢三趾龙爪：贴身向下勾，保持炮弹流线型
+        for (int t : new int[]{10, 28}) {
+            int y = 14 + t;
+            int cx = (int) Math.round(Math.sin(t * 0.16D) * 1.3D);
+            int cz = (int) Math.round(Math.cos(t * 0.13D) * 1.1D);
+            int radius = t < 26 ? 4 : 3;
             for (int side : new int[]{-1, 1}) {
-                for (int k = 1; k <= 5; k++) {
-                    int x = cx + side * (radius + k);
-                    int y = cy - k / 2;
-                    out.add(new ShapeBlock(new BlockPos(x, y, z), ACACIA_LOG));
-                    if (k >= 3) {
-                        // 三趾利爪
-                        for (int toe = -1; toe <= 1; toe++) {
-                            out.add(new ShapeBlock(new BlockPos(x + side, y - 1, z + toe * 2), DARK_OAK_LOG));
-                            out.add(new ShapeBlock(new BlockPos(x + side * 2, y - 2, z + toe * 3), DARK_OAK_LOG));
-                        }
-                    }
+                int sx = cx + side * (radius + 1);
+                for (int k = 0; k <= 4; k++) {
+                    out.add(new ShapeBlock(new BlockPos(sx + side * (k == 0 ? 1 : 0), y - k, cz), ACACIA_LOG));
+                }
+                for (int toe = -1; toe <= 1; toe++) {
+                    out.add(new ShapeBlock(new BlockPos(sx + side, y - 5, cz + toe * 2), DARK_OAK_LOG));
+                    out.add(new ShapeBlock(new BlockPos(sx + side, y - 6, cz + toe * 2), DARK_OAK_LOG));
                 }
             }
         }
-
-        // 尾端枯枝尾鳍
-        int tailX = (int) Math.round(Math.sin(46 * 0.21D) * 5.5D);
-        int tailY = 4 + (int) Math.round(Math.sin(46 * 0.15D) * 2.0D) + 46 / 10;
-        for (int k = 1; k <= 6; k++) {
-            out.add(new ShapeBlock(new BlockPos(tailX + k / 3, tailY + k / 2, 41 + k), DARK_OAK_LOG));
-            out.add(new ShapeBlock(new BlockPos(tailX - k / 3, tailY + k / 2, 41 + k), DARK_OAK_LOG));
+        // 尾端渐细与三叉枯枝尾鳍
+        for (int k = 1; k <= 8; k++) {
+            int y = tailY + k;
+            out.add(new ShapeBlock(new BlockPos(tailX, y, tailZ), DARK_OAK_LOG));
+            if (k >= 4) {
+                out.add(new ShapeBlock(new BlockPos(tailX + 1, y + 1, tailZ), DARK_OAK_LOG));
+                out.add(new ShapeBlock(new BlockPos(tailX - 1, y + 1, tailZ), DARK_OAK_LOG));
+                out.add(new ShapeBlock(new BlockPos(tailX, y + 1, tailZ + 1), DARK_OAK_LOG));
+            }
         }
         return out;
     }
