@@ -28,14 +28,15 @@ import static io.github.dasylound.end_reverie.EndReverie.id;
 
 /**
  * 蟾宫望月夺云：玉白色单发弓，名字为药水金色，2000 耐久自带无限，暂不可制作。
- * 手持增加移速与一格跳跃高度；左键直接快速射出一发带击退的箭（不消耗耐久），
+ * 箭矢 9 点伤害（夜间 18 点）；手持增加移速与一格跳跃高度；
+ * 左键直接快速射出一发带击退的箭（不消耗耐久），
  * 右键长按蓄力发射钩爪快速位移（消耗 1 点耐久）。
  * 夜晚伤害翻倍，白天附带火矢 II。
  */
 public class MoonPalaceBowItem extends BowItem {
 
-    /** 箭矢伤害：中箭 25 点（夜间 50 点）。 */
-    public static final double CENTER_ARROW_DAMAGE = 25.0D;
+    /** 箭矢伤害：9 点（夜间翻倍为 18 点）。 */
+    public static final double CENTER_ARROW_DAMAGE = 9.0D;
     public static final int MAX_DURABILITY = 2000;
 
     public MoonPalaceBowItem(Properties properties) {
