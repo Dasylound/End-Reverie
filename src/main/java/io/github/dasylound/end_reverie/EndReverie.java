@@ -1121,6 +1121,18 @@ public final class EndReverie {
         () -> new BlockItem(CRIMSON_FUNGUS_STONE_BLOCK.get(),
             new Item.Properties().setId(ITEMS.key("crimson_fungus_stone")))
     );
+    // 厚绯菌岩：表面全覆绯菌、侧面更厚，分布在绯菌区域的内围
+    public static final RegistryObject<Block> THICK_CRIMSON_FUNGUS_STONE_BLOCK = BLOCKS.register("thick_crimson_fungus_stone",
+        () -> new CrimsonFungusStoneBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("thick_crimson_fungus_stone"))
+            .mapColor(MapColor.COLOR_PURPLE)
+            .strength(3.0F, 9.0F)
+            .requiresCorrectToolForDrops())
+    );
+    public static final RegistryObject<Item> THICK_CRIMSON_FUNGUS_STONE_ITEM = ITEMS.register("thick_crimson_fungus_stone",
+        () -> new BlockItem(THICK_CRIMSON_FUNGUS_STONE_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("thick_crimson_fungus_stone")))
+    );
     // 绯菌：不主动增殖，剑采集最快，掉落自身，接触幕转为睡菌
     public static final RegistryObject<Block> CRIMSON_FUNGUS_BLOCK = BLOCKS.register("crimson_fungus",
         () -> new CrimsonFungusBlock(BlockBehaviour.Properties.of()
@@ -1166,6 +1178,24 @@ public final class EndReverie {
     public static final RegistryObject<Item> ROLLING_MO = ITEMS.register("rolling_mo",
         () -> new RollingMoItem(new Item.Properties().setId(ITEMS.key("rolling_mo")).stacksTo(16))
     );
+
+    // ==================== 末地石大门（高 3 宽 2，每一次右键推开 45 度）====================
+    public static final RegistryObject<Block> END_STONE_GATE_BLOCK = BLOCKS.register("end_stone_gate",
+        () -> new EndStoneGateBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("end_stone_gate"))
+            .mapColor(MapColor.STONE)
+            .strength(1.5F)
+            .sound(net.minecraft.world.level.block.SoundType.STONE)
+            .requiresCorrectToolForDrops())
+    );
+    public static final RegistryObject<Item> END_STONE_GATE_ITEM = ITEMS.register("end_stone_gate",
+        () -> new EndStoneGateItem(END_STONE_GATE_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("end_stone_gate")))
+    );
+    public static final RegistryObject<BlockEntityType<EndStoneGateBlockEntity>> END_STONE_GATE_BE =
+        BLOCK_ENTITY_TYPES.register("end_stone_gate",
+            () -> new BlockEntityType<>(EndStoneGateBlockEntity::new, Set.of(END_STONE_GATE_BLOCK.get()))
+        );
 
     // ==================== 下级吸血鬼（被银套装克制的特殊生物）====================
     public static final RegistryObject<EntityType<LowerVampireEntity>> LOWER_VAMPIRE =
@@ -1467,68 +1497,97 @@ public final class EndReverie {
         return net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, path);
     }
 
-    // End Reverie 主栏：方块与杂项，图标用重实木
+    // 新末：其他（不好归类的杂项），图标用重实木
     public static final RegistryObject<CreativeModeTab> END_REVERIE_TAB = CREATIVE_MODE_TABS.register("end_reverie_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.tab"))
             .icon(() -> DENSE_TIMBER_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
-                output.accept(DENSE_TIMBER_ITEM.get());
-                output.accept(RICH_SOIL_ITEM.get());
-                output.accept(CAIN_SOIL_ITEM.get());
-                output.accept(CAIN_LOG_ITEM.get());
-                output.accept(CAIN_PLANKS_ITEM.get());
-                output.accept(CAIN_LEAVES_ITEM.get());
-                output.accept(CAIN_SAPLING_ITEM.get());
+                output.accept(MAGIC_ORB.get());
+                output.accept(OGNA_WATER_CANNON_ITEM.get());
+            }).build());
+
+    // 新末基石：材料与药引专用栏，图标用未知合金
+    public static final RegistryObject<CreativeModeTab> END_REVERIE_STONE_TAB = CREATIVE_MODE_TABS.register("end_reverie_stone_tab", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.end_reverie.stone_tab"))
+            .icon(() -> UNKNOWN_ALLOY.get().getDefaultInstance())
+            .displayItems((parameters, output) -> {
+                // 药引
+                output.accept(MIGHTY_BREW_BASE.get());
+                output.accept(OCEAN_BREW_BASE.get());
+                output.accept(ROOT_BREW_BASE.get());
+                // 银与金属链
                 output.accept(RAW_SILVER.get());
                 output.accept(SILVER_INGOT.get());
                 output.accept(SILVER_BLOCK_ITEM.get());
-                output.accept(SILVER_GENERATOR_ITEM.get());
-                output.accept(REDSTONE_BLOCKER_ITEM.get());
+                output.accept(SILVER_WIRE.get());
+                output.accept(SILVER_POWDER.get());
+                output.accept(SILVER_BONE.get());
+                output.accept(BLACK_IRON_INGOT.get());
+                output.accept(COMPRESSED_IRON_BLOCK_ITEM.get());
+                output.accept(UNKNOWN_ALLOY.get());
+                output.accept(SHAN_DAI_QING.get());
+                output.accept(BAILING_ALLOY.get());
+                output.accept(TRANSCENDENCE_TEMPLATE.get());
+                // 宝石与晶体
+                output.accept(SAPPHIRE.get());
+                output.accept(TOPAZ.get());
+                output.accept(GARNET.get());
+                output.accept(BLACK_TOURMALINE.get());
+                output.accept(MOONSTONE.get());
+                output.accept(STONE_CRYSTAL.get());
+                output.accept(CRYSTAL_SHADOW_TEAR.get());
+                output.accept(INK_STONE_ITEM.get());
+                output.accept(WHITE_STONE.get());
+                output.accept(YIN_YANG_JADE.get());
+                output.accept(MOJUN_BLADE.get());
+                // 通用材料
+                output.accept(DECAYED_WOOD.get());
+                output.accept(ENDER_POWDER.get());
+                output.accept(SHADOW_POWDER.get());
+                output.accept(OBSIDIAN_TEAR.get());
+                output.accept(LIVING_MARROW_HANDLE.get());
+                output.accept(WHITE_SCABBARD.get());
+                output.accept(ARTIFACT_HANDLE.get());
+                output.accept(RED_ENDER_EYE.get());
+                output.accept(ETHEREAL_PUMPKIN.get());
+                // 生物掉落材料
+                output.accept(VAMPIRE_HEART.get());
+                output.accept(CAIN_TABLET.get());
+                output.accept(BLOOD_SEALED_EYES.get());
+                output.accept(AZURE_EYES.get());
+                output.accept(WILD_CLAWS.get());
+                output.accept(WEREWOLF_FUR.get());
+                output.accept(GARGOYLE_CORE.get());
+                output.accept(GARGOYLE_HORN.get());
+                output.accept(OGNA_SCALE.get());
+                output.accept(OGNA_HORN.get());
+                output.accept(TULOMERO_EYE.get());
+                output.accept(KRAKEN_INK_SAC.get());
+                output.accept(DRAGON_SINEW.get());
+                output.accept(GUSHIFARUSHA_TOOTH.get());
+                output.accept(MIGHTY_TENTACLE.get());
+            }).build());
+
+    // 新末模块：功能方块专用栏，图标用新末终端
+    public static final RegistryObject<CreativeModeTab> END_REVERIE_MODULE_TAB = CREATIVE_MODE_TABS.register("end_reverie_module_tab", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.end_reverie.module_tab"))
+            .icon(() -> REVERIE_TERMINAL_ITEM.get().getDefaultInstance())
+            .displayItems((parameters, output) -> {
                 output.accept(REVERIE_TERMINAL_ITEM.get());
                 output.accept(INFERNAL_CHEF_ITEM.get());
                 output.accept(QUENCH_TABLE_ITEM.get());
-                output.accept(CRIMSON_FUNGUS_STONE_ITEM.get());
-                output.accept(CRIMSON_FUNGUS_ITEM.get());
-                output.accept(SLEEPING_FUNGUS_ITEM.get());
-                output.accept(ROLLING_MO.get());
                 output.accept(MORTAR_ITEM.get());
-                // 白石链：白石、白鞘
-                output.accept(WHITE_STONE.get());
-                output.accept(WHITE_SCABBARD.get());
-                // 墨均链方块
-                output.accept(COMPRESSED_IRON_BLOCK_ITEM.get());
-                output.accept(INK_STONE_ITEM.get());
-                output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
-                output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
-                output.accept(GARGOYLE_SPAWN_EGG.get());
-                output.accept(WEREWOLF_SPAWN_EGG.get());
-                output.accept(TULOMERO_SPAWN_EGG.get());
-                output.accept(FRENZIED_ENDERMAN_SPAWN_EGG.get());
-                output.accept(END_PORTAL_GUARDIAN_SPAWN_EGG.get());
-                output.accept(RED_ENDER_EYE.get());
-                output.accept(ETHEREAL_PUMPKIN.get());
-                output.accept(OGNA_SPAWN_EGG.get());
-                output.accept(ENDER_SPRITE_SPAWN_EGG.get());
-                output.accept(BOTTLED_ENDER_SPRITE.get());
-                // 怪力药水：永久怪力
-                output.accept(MIGHTY_BREW_BASE.get());
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, MIGHTY_POTION.getHolder().orElseThrow()));
-                // 海洋药水：永久水肺 + 海洋生物和平 + 空手巨浪
-                output.accept(OCEAN_BREW_BASE.get());
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, OCEAN_POTION.getHolder().orElseThrow()));
-                // 根源药水：60 秒旁观者模式，结束后恢复原模式与坐标
-                output.accept(ROOT_BREW_BASE.get());
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, ROOT_POTION.getHolder().orElseThrow()));
+                output.accept(SILVER_GENERATOR_ITEM.get());
+                output.accept(REDSTONE_BLOCKER_ITEM.get());
+                output.accept(END_STONE_GATE_ITEM.get());
             }).build());
 
-    // 新末神匠：武器与工具专用栏，图标用使徒之剑
+    // 新末神匠：武器、工具、护甲与药水专用栏，图标用使徒之剑
     public static final RegistryObject<CreativeModeTab> END_REVERIE_FORGE_TAB = CREATIVE_MODE_TABS.register("end_reverie_forge_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.forge_tab"))
             .icon(() -> SWORD_OF_APOSTLES.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
+                // 武器与特殊道具
                 output.accept(SWORD_OF_APOSTLES.get());
                 output.accept(PUNISHING_AXE.get());
                 output.accept(FRAIL_CRYSTAL_GRASP.get());
@@ -1537,75 +1596,28 @@ public final class EndReverie {
                 output.accept(BOUNDARY_LIGHT.get());
                 output.accept(VIOLET_SURGE.get());
                 output.accept(IRON_WILL.get());
-                // 宝石与矿石（新材料默认进神匠栏）
-                output.accept(SAPPHIRE.get());
-                output.accept(TOPAZ.get());
-                output.accept(GARNET.get());
-                output.accept(BLACK_TOURMALINE.get());
-                output.accept(MOONSTONE.get());
-                output.accept(STONE_CRYSTAL.get());
-                output.accept(CRYSTAL_SHADOW_TEAR.get());
-                output.accept(DECAYED_WOOD.get());
-                output.accept(ENDER_POWDER.get());
-                output.accept(SHADOW_POWDER.get());
-                output.accept(OBSIDIAN_TEAR.get());
-                output.accept(LIVING_MARROW_HANDLE.get());
-                output.accept(UNKNOWN_ALLOY.get());
-                output.accept(SHAN_DAI_QING.get());
-                output.accept(SILVER_BONE.get());
-                output.accept(ARTIFACT_HANDLE.get());
-                output.accept(BLACK_IRON_INGOT.get());
-                output.accept(MOJUN_BLADE.get());
-                output.accept(YIN_YANG_JADE.get());
                 output.accept(MOJUN.get());
-                output.accept(SILVER_WIRE.get());
-                output.accept(SILVER_POWDER.get());
-                output.accept(MORTAR_ITEM.get());
+                output.accept(SILVER_SPEAR.get());
+                output.accept(SILVER_CROSS.get());
+                output.accept(ABYSSAL_HEAVY_BOW.get());
+                output.accept(PARRY_HALBERD.get());
+                output.accept(END_SHURIKEN.get());
+                output.accept(MOON_PALACE_BOW.get());
+                // 银工具
                 output.accept(SILVER_SWORD.get());
                 output.accept(SILVER_AXE.get());
                 output.accept(SILVER_PICKAXE.get());
                 output.accept(SILVER_SHOVEL.get());
                 output.accept(SILVER_HOE.get());
-                output.accept(SILVER_SPEAR.get());
-                output.accept(SILVER_CROSS.get());
-                output.accept(VAMPIRE_HEART.get());
-                output.accept(CAIN_TABLET.get());
-                output.accept(BLOOD_SEALED_EYES.get());
-                output.accept(AZURE_EYES.get());
-                output.accept(AZURE_LIFE_POTION.get());
-                output.accept(WILD_CLAWS.get());
-                output.accept(WEREWOLF_FUR.get());
-                output.accept(GARGOYLE_CORE.get());
-                output.accept(GARGOYLE_HORN.get());
-                output.accept(OGNA_SCALE.get());
-                output.accept(OGNA_HORN.get());
-                output.accept(DRAGON_SINEW.get());
-                output.accept(GUSHIFARUSHA_TOOTH.get());
-                output.accept(TULOMERO_EYE.get());
-                output.accept(KRAKEN_INK_SAC.get());
-                output.accept(MIGHTY_BREW_BASE.get());
-                // 怪力药水与药引相邻，便于查找
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, MIGHTY_POTION.getHolder().orElseThrow()));
-                output.accept(OCEAN_BREW_BASE.get());
-                // 海洋药水与药引相邻，便于查找
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, OCEAN_POTION.getHolder().orElseThrow()));
-                output.accept(ROOT_BREW_BASE.get());
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, ROOT_POTION.getHolder().orElseThrow()));
+                // 护甲
                 output.accept(SILVER_HELMET.get());
                 output.accept(SILVER_CHESTPLATE.get());
                 output.accept(SILVER_LEGGINGS.get());
                 output.accept(SILVER_BOOTS.get());
-                // 百灵合金、超越模板与百灵合金套
-                output.accept(BAILING_ALLOY.get());
-                output.accept(TRANSCENDENCE_TEMPLATE.get());
                 output.accept(BAILING_HELMET.get());
                 output.accept(BAILING_CHESTPLATE.get());
                 output.accept(BAILING_LEGGINGS.get());
                 output.accept(BAILING_BOOTS.get());
-                // 原版沉重核心与沉重套装
                 output.accept(Items.HEAVY_CORE);
                 output.accept(HEAVY_HELMET.get());
                 output.accept(HEAVY_CHESTPLATE.get());
@@ -1619,22 +1631,53 @@ public final class EndReverie {
                 output.accept(MOON_PALACE_BOW.get());
                 // 葬枯枝爪
                 output.accept(WITHERED_BRANCH_CLAW.get());
+                // 药水
+                output.accept(AZURE_LIFE_POTION.get());
+                output.accept(BOTTLED_ENDER_SPRITE.get());
+                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    net.minecraft.world.item.Items.POTION, MIGHTY_POTION.getHolder().orElseThrow()));
+                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    net.minecraft.world.item.Items.POTION, OCEAN_POTION.getHolder().orElseThrow()));
+                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    net.minecraft.world.item.Items.POTION, ROOT_POTION.getHolder().orElseThrow()));
             }).build());
 
-    // 新末自然：各种矿石与怪物蛋
+    // 新末天然：矿石、树木、菌类、刷怪蛋等天然产物，图标用蓝宝石矿石
     public static final RegistryObject<CreativeModeTab> END_REVERIE_NATURE_TAB = CREATIVE_MODE_TABS.register("end_reverie_nature_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.nature_tab"))
             .icon(() -> SAPPHIRE_ORE_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
+                // 矿石
                 output.accept(SILVER_ORE_ITEM.get());
                 output.accept(DEEPSLATE_SILVER_ORE_ITEM.get());
                 output.accept(SAPPHIRE_ORE_ITEM.get());
                 output.accept(BLACK_TOURMALINE_ORE_ITEM.get());
                 output.accept(MOONSTONE_ORE_ITEM.get());
                 output.accept(WHITE_STONE_ORE_ITEM.get());
+                // 树木与土壤
+                output.accept(DENSE_TIMBER_ITEM.get());
+                output.accept(RICH_SOIL_ITEM.get());
+                output.accept(CAIN_SOIL_ITEM.get());
+                output.accept(CAIN_LOG_ITEM.get());
+                output.accept(CAIN_PLANKS_ITEM.get());
+                output.accept(CAIN_LEAVES_ITEM.get());
+                output.accept(CAIN_SAPLING_ITEM.get());
+                // 菌类与幕
+                output.accept(CRIMSON_FUNGUS_STONE_ITEM.get());
+                output.accept(THICK_CRIMSON_FUNGUS_STONE_ITEM.get());
+                output.accept(CRIMSON_FUNGUS_ITEM.get());
+                output.accept(SLEEPING_FUNGUS_ITEM.get());
+                output.accept(ROLLING_MO.get());
+                // 刷怪蛋
                 output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
                 output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
+                output.accept(GARGOYLE_SPAWN_EGG.get());
+                output.accept(WEREWOLF_SPAWN_EGG.get());
+                output.accept(TULOMERO_SPAWN_EGG.get());
                 output.accept(FRENZIED_ENDERMAN_SPAWN_EGG.get());
+                output.accept(END_PORTAL_GUARDIAN_SPAWN_EGG.get());
+                output.accept(OGNA_SPAWN_EGG.get());
+                output.accept(ENDER_SPRITE_SPAWN_EGG.get());
             }).build());
 
     public EndReverie(FMLJavaModLoadingContext context) {
@@ -1723,6 +1766,8 @@ public final class EndReverie {
         net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.BUS.addListener(AzureEyesCapability::onLogin);
         // 苍蓝生命药水：粗制药水 + 都蓝眼眸的酿造台配方
         net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(AzureLifePotionRecipe::register);
+        // 晶影泪炼制浓稠药水：浓稠药水 + 晶影泪 -> 火药，完成后固定爆炸（每瓶浓稠药水 0.4 倍末影水晶爆炸）
+        net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(ThickPotionBrewing::register);
 
         // 下级吸血鬼：属性、生成规则、伤害事件
         EntityAttributeCreationEvent.BUS.addListener(EndReverie::onEntityAttributes);
@@ -1798,10 +1843,17 @@ public final class EndReverie {
         EntityJoinLevelEvent.BUS.addListener(EnderGuardianSpawnEvents::onEntityJoin);
         // 绯菌岩 / 绯菌 / 睡菌 / 幕：死亡蔓延、末影类远离与吸引、剑适宜采集、龙息瓶舀幕
         LivingDeathEvent.BUS.addListener(FungusEvents::onLivingDeath);
+        BlockEvent.BreakEvent.BUS.addListener(FungusEvents::onFungusBroken);
         EntityJoinLevelEvent.BUS.addListener(FungusEvents::onEntityJoin);
         net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed.BUS.addListener(FungusEvents::onBreakSpeed);
         PlayerInteractEvent.RightClickBlock.BUS.addListener(
             (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) RollingMoItem::onRightClickBlock);
+        PlayerInteractEvent.RightClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) event -> {
+                if (event.getLevel().isClientSide() || event.getEntity().isCrouching()) return false;
+                return EndStoneGateBlock.rotateGate(event.getLevel(), event.getPos(),
+                    event.getLevel().getBlockState(event.getPos()));
+            });
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
@@ -1950,6 +2002,7 @@ public final class EndReverie {
         event.registerEntityRenderer(LOWER_VAMPIRE.get(), LowerVampireRenderer::new);
         event.registerEntityRenderer(ADVANCED_VAMPIRE.get(), AdvancedVampireRenderer::new);
         event.registerBlockEntityRenderer(BOUNDARY_LIGHT_HILT_BE.get(), BoundaryLightHiltRenderer::new);
+        event.registerBlockEntityRenderer(END_STONE_GATE_BE.get(), EndStoneGateRenderer::new);
         event.registerEntityRenderer(BLOODTHIRSTY_BAT.get(),
             net.minecraft.client.renderer.entity.BatRenderer::new);
         event.registerEntityRenderer(MAGIC_ORB_ENTITY.get(),
