@@ -64,6 +64,12 @@
     },
     "StructurePiecesBuilderMixin": {
       "field:pieces": "pieces"
+    },
+    "BlockUseWaveMixin": {
+      "method:useItemOn": "useItemOn"
+    },
+    "EntityInteractWaveMixin": {
+      "method:interactOn": "interactOn"
     }
   }
 }

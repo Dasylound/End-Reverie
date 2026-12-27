@@ -18,7 +18,9 @@
     "ChorusGroundMixin",
     "ChorusPlantFeatureMixin",
     "EndCityStructureMixin",
-    "StructurePiecesBuilderMixin"
+    "StructurePiecesBuilderMixin",
+    "BlockUseWaveMixin",
+    "EntityInteractWaveMixin"
   ],
   "client": [
     "SilverFoilMixin",

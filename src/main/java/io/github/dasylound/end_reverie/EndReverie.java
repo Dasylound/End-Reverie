@@ -1264,7 +1264,10 @@ public final class EndReverie {
     public static final RegistryObject<EntityType<OgnaEntity>> OGNA =
         ENTITY_TYPES.register("ogna",
             () -> EntityType.Builder.<OgnaEntity>of(OgnaEntity::new, MobCategory.MONSTER)
-                .sized(6.0F, 6.0F)
+                // 模型主体位于脚底上方 +4.1~+43 格、水平前后约 ±15.6 格、侧向约 -1.45~+3.45 格；
+                // 碰撞箱需覆盖躯干全高与核心宽度，防止玩家贴近时钻进模型内部看到黑影/内壁。
+                // 模型横向加宽 1.4 倍后，宽度同步由 16 放宽到 22，高度不变。
+                .sized(22.0F, 44.0F)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("ogna")))
         );
     public static final RegistryObject<Item> OGNA_SPAWN_EGG = ITEMS.register("ogna_spawn_egg",
@@ -1530,6 +1533,8 @@ public final class EndReverie {
 
         // 空手右键巨浪的客户端→服务端网络通道
         OceanWaveNetwork.register();
+        // 玻璃瓶捕捉末影精灵的客户端→服务端网络通道（多人延迟下服务端位置判定兜底）
+        EnderSpriteCatchNetwork.register();
 
         // Register the commonSetup method for modloading
         FMLCommonSetupEvent.getBus(modBusGroup).addListener(this::commonSetup);
@@ -1560,6 +1565,8 @@ public final class EndReverie {
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MightyGripPermanent::onPlayerTick);
         // 海洋药水：酿造、永久水肺与海洋生物和平、空手右键巨浪
         net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(OceanBrewing::register);
+        // 药引按瓶消耗：一瓶药引只酿一瓶药水（3 粗制 + 1 药引 → 1 药水 + 2 粗制）
+        net.minecraftforge.event.brewing.PotionBrewEvent.Post.BUS.addListener(PotionBrewFixEvents::onBrewed);
         net.minecraftforge.event.entity.living.MobEffectEvent.Added.BUS.addListener(OceanAttunementPermanent::onEffectAdded);
         net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.BUS.addListener(OceanAttunementPermanent::onPlayerLoggedIn);
         net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent.BUS.addListener(OceanAttunementPermanent::onPlayerRespawn);
@@ -1572,10 +1579,14 @@ public final class EndReverie {
             (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingAttackEvent>) OceanPactEvents::onLivingAttack);
         PlayerInteractEvent.RightClickEmpty.BUS.addListener(OceanPactEvents::onRightClickEmpty);
         PlayerInteractEvent.RightClickItem.BUS.addListener(OceanPactEvents::onRightClickItem);
+        // 末影精灵：手持玻璃瓶右键时通知服务端尝试捕捉（扩大范围 + 延迟兜底）
         PlayerInteractEvent.EntityInteract.BUS.addListener(
-            (java.util.function.Predicate<PlayerInteractEvent.EntityInteract>) OceanPactEvents::onEntityInteract);
-        PlayerInteractEvent.RightClickBlock.BUS.addListener(
-            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) OceanPactEvents::onRightClickBlock);
+            (java.util.function.Predicate<PlayerInteractEvent.EntityInteract>) EnderSpriteCatchEvents::onEntityInteract);
+        PlayerInteractEvent.RightClickItem.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickItem>) EnderSpriteCatchEvents::onRightClickItem);
+        // 方块/实体右键的巨浪判定已移到服务端交互结束后的 Mixin（BlockUseWaveMixin / EntityInteractWaveMixin），
+        // 避免打开箱子等有效交互也被当成空手右键触发。
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(OceanPactEvents::onPlayerTick);
         net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(OceanWave::onLevelTick);
         // 根源药水：60 秒旁观者模式与恢复
         net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(RootBrewing::register);

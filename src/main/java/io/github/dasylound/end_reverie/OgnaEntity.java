@@ -74,20 +74,28 @@ public class OgnaEntity extends PathfinderMob {
     private static final double TULOMERO_RANGE = 100.0D;
     /**
      * 龙身实际模型包围盒（4 倍模型逐 cube 实测，相对实体原点、以龙自身朝向为基准）：
-     * 前向 -44.4（尾尖）~ +15.6（吻端）、侧向 -0.5 ~ +2.5、高度 +4.1 ~ +43.0。
+     * 前向 -44.4（尾尖）~ +15.6（吻端）、侧向 -1.45 ~ +3.45、高度 +4.1 ~ +43.0。
+     * 侧向区间为模型横向加宽 1.4 倍（{@code OgnaModel.WIDTH_SCALE}）后的数值，
+     * 加宽前为 -0.5 ~ +2.5（中心线偏 +1.0 格）。
      */
     private static final double BODY_MIN_FORWARD = -44.5D;
     private static final double BODY_MAX_FORWARD = 15.6D;
-    private static final double BODY_MIN_LATERAL = -0.5D;
-    private static final double BODY_MAX_LATERAL = 2.5D;
+    private static final double BODY_MIN_LATERAL = -1.5D;
+    private static final double BODY_MAX_LATERAL = 3.5D;
     private static final double BODY_MIN_UP = 4.1D;
     private static final double BODY_MAX_UP = 43.0D;
     /** 头颈枢轴与嘴部锚点（head_neck 局部模型单位）：锚点取张开的上下颚前端咬合处，随头颈俯仰绕枢轴转动 */
     private static final double PIVOT_X = -45.0D, PIVOT_Y = -25.0D, PIVOT_Z = 3.0D;
     private static final double MOUTH_REL_X = 103.5D, MOUTH_REL_Y = -100.0D, MOUTH_REL_Z = -0.0156D;
-    /** bb_main：T(-27.9375,-22.1875,2.0625) * Ry(+90°) * S(4.0)，即模型 4 倍放大并让头部朝实体正前方 */
+    /**
+     * bb_main：T(-27.9375 - WIDEN_SHIFT_X, -22.1875, 2.0625) * Ry(+90°) * S(4.0, 4.0, 4.0*WIDTH_SCALE)，
+     * 即模型 4 倍放大并让头部朝实体正前方；WIDTH_SCALE 为 {@code OgnaModel.WIDTH_SCALE}（横向加宽 1.4 倍），
+     * WIDEN_SHIFT_X = PIVOT_Z * 4 * (WIDTH_SCALE - 1) 用于抵消加宽引起的侧向中线偏移。
+     */
     private static final double BB_OFFSET_X = -27.9375D, BB_OFFSET_Y = -22.1875D, BB_OFFSET_Z = 2.0625D;
     private static final double BB_SCALE = 4.0D;
+    private static final double BB_WIDTH_SCALE = 1.4D;
+    private static final double BB_WIDEN_SHIFT_X = PIVOT_Z * BB_SCALE * (BB_WIDTH_SCALE - 1.0D);
     /**
      * 巡航时原点压到海面下方 36 格（受海床限制）：模型高度 +4.1 ~ +43.0 格，
      * 这样常态躯干与颈项基本沉入海中，仅背脊随游动起伏露出水面，攻击昂首时才抬出水面。
@@ -354,7 +362,7 @@ public class OgnaEntity extends PathfinderMob {
         double qx = PIVOT_X + rx;
         double qy = PIVOT_Y + ry;
         double qz = PIVOT_Z + MOUTH_REL_Z;
-        double wx = BB_OFFSET_X + BB_SCALE * qz;
+        double wx = BB_OFFSET_X - BB_WIDEN_SHIFT_X + BB_SCALE * BB_WIDTH_SCALE * qz;
         double wy = BB_OFFSET_Y + BB_SCALE * qy;
         double wz = BB_OFFSET_Z + BB_SCALE * (-qx);
         double lx = -wx / 16.0D;

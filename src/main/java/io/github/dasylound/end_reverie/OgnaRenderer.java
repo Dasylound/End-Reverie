@@ -1,5 +1,6 @@
 package io.github.dasylound.end_reverie;
 
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -7,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.LightLayer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -46,6 +48,28 @@ public class OgnaRenderer extends MobRenderer<OgnaEntity, OgnaRenderer.OgnaRende
     @Override
     public Identifier getTextureLocation(OgnaRenderState state) {
         return TEXTURE;
+    }
+
+    /**
+     * 海龙模型是 4 倍体积（高数十格、前后伸展），碰撞箱只有 6×6×6。
+     * 玩家贴近头颈时，6×6 碰撞箱可能整个落在视锥外，原版剔除会把整条龙判定为不可见。
+     * 近距离直接放行渲染，远距离仍交由父类按下面的大模型包围盒剔除。
+     */
+    @Override
+    public boolean shouldRender(OgnaEntity entity, Frustum frustum, double camX, double camY, double camZ) {
+        double dx = entity.getX() - camX;
+        double dy = entity.getY() - camY;
+        double dz = entity.getZ() - camZ;
+        if (dx * dx + dy * dy + dz * dz < 96.0D * 96.0D) return true;
+        return super.shouldRender(entity, frustum, camX, camY, camZ);
+    }
+
+    /** 视锥剔除使用覆盖整条巨龙模型的包围盒，而不是 6×6 碰撞箱 */
+    @Override
+    protected AABB getBoundingBoxForCulling(OgnaEntity entity) {
+        return new AABB(
+            entity.getX() - 48.0D, entity.getY() - 48.0D, entity.getZ() - 48.0D,
+            entity.getX() + 48.0D, entity.getY() + 56.0D, entity.getZ() + 48.0D);
     }
 
     /**

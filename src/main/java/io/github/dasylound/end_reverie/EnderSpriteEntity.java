@@ -2,11 +2,18 @@ package io.github.dasylound.end_reverie;
 
 import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -47,6 +54,8 @@ public class EnderSpriteEntity extends PathfinderMob {
 
     /** 玩家靠近到多少格开始逃跑 */
     private static final float FLEE_DISTANCE = 10.0F;
+    /** 玻璃瓶捕捉范围（格）：比原版 3 格交互距离放大一倍，服务端按自身实际位置判定 */
+    public static final double CATCH_RADIUS = 6.0D;
     /** 被玩家攻击时，护短末影人的搜索半径 */
     private static final double ENDERMAN_PROTECT_RADIUS = 16.0D;
     /** 空闲时亲近末影人的搜索半径 */
@@ -204,21 +213,76 @@ public class EnderSpriteEntity extends PathfinderMob {
             return super.mobInteract(player, hand);
         }
         if (this.level() instanceof ServerLevel serverLevel) {
-            // 消耗玻璃瓶（创造模式不消耗），换成瓶装末影精灵
-            ItemStack bottled = new ItemStack(EndReverie.BOTTLED_ENDER_SPRITE.get());
-            stack.consume(1, player);
-            if (!player.getInventory().add(bottled)) {
-                player.drop(bottled, false);
-            }
-            double cy = this.getY() + this.getBbHeight() * 0.5D;
-            serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(),
-                SoundEvents.BOTTLE_FILL, SoundSource.NEUTRAL, 1.0F, 1.0F);
-            serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(),
-                SoundEvents.ENDERMAN_TELEPORT, SoundSource.NEUTRAL, 0.5F, 1.6F);
-            serverLevel.sendParticles(ParticleTypes.PORTAL, this.getX(), cy, this.getZ(),
-                24, 0.25D, this.getBbHeight() * 0.35D, 0.25D, 0.6D);
-            this.discard();
+            catchWithBottle(serverLevel, player, this, hand);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * 服务端：由客户端捕捉包触发的兜底捕捉（见 {@link EnderSpriteCatchNetwork}）。
+     * <ul>
+     *   <li>targetId >= 0：客户端射线选中的实体，校验它确实是本模组的末影精灵且服务端实际距离在捕捉半径内；</li>
+     *   <li>targetId < 0：客户端右键未命中实体（例如隔着较远距离或延迟错位），在捕捉半径内就近找一只。</li>
+     * </ul>
+     */
+    public static void tryCatchFromPacket(ServerPlayer player, int targetId) {
+        if (!(player.level() instanceof ServerLevel level)) return;
+        if (player.isSpectator()) return;
+        if (!player.getMainHandItem().is(Items.GLASS_BOTTLE)) return;
+
+        EnderSpriteEntity target = null;
+        if (targetId >= 0) {
+            Entity entity = level.getEntity(targetId);
+            if (entity instanceof EnderSpriteEntity sprite && sprite.isAlive() && !sprite.isRemoved()
+                    && player.distanceToSqr(sprite) <= CATCH_RADIUS * CATCH_RADIUS) {
+                target = sprite;
+            }
+        } else {
+            // 正在对着水/水源方块右键（原版装水）时不抢交互
+            if (isAimingAtWater(player)) return;
+            double best = CATCH_RADIUS * CATCH_RADIUS;
+            for (EnderSpriteEntity sprite : level.getEntitiesOfClass(EnderSpriteEntity.class,
+                    player.getBoundingBox().inflate(CATCH_RADIUS))) {
+                if (!sprite.isAlive() || sprite.isRemoved()) continue;
+                double d = sprite.distanceToSqr(player);
+                if (d <= best) {
+                    best = d;
+                    target = sprite;
+                }
+            }
+        }
+        if (target == null) return;
+        catchWithBottle(level, player, target, InteractionHand.MAIN_HAND);
+    }
+
+    /** 玩家视线前方是否正对着水源（原版玻璃瓶装水判定） */
+    private static boolean isAimingAtWater(Player player) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getLookAngle().scale(player.blockInteractionRange()));
+        BlockHitResult hit = player.level().clip(
+            new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.SOURCE_ONLY, player));
+        if (hit.getType() != HitResult.Type.BLOCK) return false;
+        return player.level().getFluidState(hit.getBlockPos()).is(FluidTags.WATER);
+    }
+
+    /** 实际捕捉：消耗玻璃瓶（创造不消耗），换成瓶装末影精灵，播声放粒子并移除实体 */
+    private static boolean catchWithBottle(ServerLevel level, Player player, EnderSpriteEntity sprite, InteractionHand hand) {
+        if (!sprite.isAlive() || sprite.isRemoved()) return false;
+        ItemStack stack = player.getItemInHand(hand);
+        if (!stack.is(Items.GLASS_BOTTLE)) return false;
+        ItemStack bottled = new ItemStack(EndReverie.BOTTLED_ENDER_SPRITE.get());
+        stack.consume(1, player);
+        if (!player.getInventory().add(bottled)) {
+            player.drop(bottled, false);
+        }
+        double cy = sprite.getY() + sprite.getBbHeight() * 0.5D;
+        level.playSound(null, sprite.getX(), sprite.getY(), sprite.getZ(),
+            SoundEvents.BOTTLE_FILL, SoundSource.NEUTRAL, 1.0F, 1.0F);
+        level.playSound(null, sprite.getX(), sprite.getY(), sprite.getZ(),
+            SoundEvents.ENDERMAN_TELEPORT, SoundSource.NEUTRAL, 0.5F, 1.6F);
+        level.sendParticles(ParticleTypes.PORTAL, sprite.getX(), cy, sprite.getZ(),
+            24, 0.25D, sprite.getBbHeight() * 0.35D, 0.25D, 0.6D);
+        sprite.discard();
+        return true;
     }
 }
