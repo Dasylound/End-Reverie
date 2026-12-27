@@ -36,6 +36,7 @@ public final class WitheredClawEvents {
     public static final float TREE_AOE_DAMAGE = 20.0F;
     public static final float HAND_DAMAGE = 10.0F;
     public static final float DRAGON_DAMAGE = 50.0F;
+    public static final float DRAGON_SUSTAINED_DAMAGE = 10.0F;
     private static final float TREE_CHANCE = 0.20F;
     private static final int ROOT_TICKS = 60;             // 3 秒
     private static final int SKILL_COOLDOWN_TICKS = 100;  // 5 秒
@@ -165,7 +166,7 @@ public final class WitheredClawEvents {
     public static void onDragonImpact(WitheredEffectEntity dragon) {
         if (!(dragon.level() instanceof ServerLevel level)) return;
         dragon.playDragonImpactEffects();
-        WitheredShakeNetwork.broadcast(level, dragon.position(), 48.0D, 1.35F, 26);
+        // 震动改由木龙实体逐 tick 续发，从入地第一刻持续到整条龙彻底消失
         LivingEntity owner = dragon.getOwner();
         LivingEntity target = null;
         long rootUntil = level.getGameTime() + WitheredEffectEntity.DRAGON_BURROW_TICKS;
@@ -184,6 +185,20 @@ public final class WitheredClawEvents {
             target.hurtServer(level, level.damageSources().magic(), DRAGON_DAMAGE);
             EndReverie.logInfo("[WitheredClaw] dragon impact 50 dmg -> " + target.getName()
                 + " rooted=" + WitheredEffectEntity.DRAGON_BURROW_TICKS + " ticks");
+        }
+    }
+
+    /** 木龙下坠/钻地期间持续出伤：每 0.5 秒对接触点周围敌人额外造成 10 点伤害（召唤者免伤）。 */
+    public static void onDragonSustainedDamage(WitheredEffectEntity dragon) {
+        if (!(dragon.level() instanceof ServerLevel level)) return;
+        Vec3 center = dragon.getImpactPos();
+        if (center == null) center = dragon.position();
+        LivingEntity owner = dragon.getOwner();
+        for (LivingEntity e : level.getEntitiesOfClass(
+            LivingEntity.class, new AABB(center.add(-5.0D, -3.0D, -5.0D),
+                center.add(5.0D, 7.0D, 5.0D)))) {
+            if (e == owner || !e.isAlive() || e.isInvulnerable()) continue;
+            e.hurtServer(level, level.damageSources().magic(), DRAGON_SUSTAINED_DAMAGE);
         }
     }
 
