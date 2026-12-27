@@ -1776,6 +1776,7 @@ public final class EndReverie {
         LivingDeathEvent.BUS.addListener(MoonBowEvents::onDeath);
         PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(MoonBowEvents::onLogout);
         // 葬枯枝爪：左键 7 伤 + 20% 枯树、右键枯手骨禁锢与枯木龙吟连携
+        WitheredShakeNetwork.register();
         LivingHurtEvent.BUS.addListener(WitheredClawEvents::onLivingHurt);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(WitheredClawEvents::onPlayerTick);
         net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(WitheredClawEvents::onLivingTick);
@@ -2041,6 +2042,9 @@ public final class EndReverie {
                     net.minecraft.client.renderer.chunk.ChunkSectionLayer.TRANSLUCENT);
             });
 
+            // 枯木龙吟砸地：相机震动
+            net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles.BUS.addListener(
+                WitheredShakeNetwork::applyCameraShake);
             // 手持银特质物品的蓝白光晕粒子
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 SilverGlintParticles::onClientPostTick);

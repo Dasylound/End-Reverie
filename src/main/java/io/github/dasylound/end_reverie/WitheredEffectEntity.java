@@ -142,8 +142,9 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
             } else if (kind == KIND_HAND) {
                 this.spawnBurst(24, 0.35D);
             } else if (kind == KIND_DRAGON && this.level() instanceof ServerLevel sl) {
+                // 俯冲前的高空风压呼啸，不做魔法吟唱
                 sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                    SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1.6F, 0.45F);
+                    SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 1.0F, 0.55F);
             }
         }
 
@@ -274,22 +275,34 @@ public class WitheredEffectEntity extends Entity implements TraceableEntity {
         }
     }
 
-    /** 枯木龙吟降下时的音效与大规模木屑爆发。 */
+    /** 枯木龙吟砸地：清爽木屑灵光粒子 + 地面冲击环，不用烟雾免得挡视野。 */
     public void playDragonImpactEffects() {
         if (this.level() instanceof ServerLevel sl) {
+            // 真实重物砸地：铁砧闷响 + 低频冲击（配合屏幕震动）+ 枯木崩裂
             sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                SoundEvents.WIND_CHARGE_BURST, SoundSource.PLAYERS, 2.4F, 0.4F);
+                SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.8F, 0.55F);
             sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 2.0F, 0.45F);
-            sl.sendParticles(ParticleTypes.CRIMSON_SPORE,
-                this.getX(), this.getY(), this.getZ(), 144,
-                5.0D, 3.0D, 5.0D, 0.45D);
-            sl.sendParticles(ParticleTypes.CRIT,
-                this.getX(), this.getY(), this.getZ(), 96,
-                4.5D, 2.4D, 4.5D, 0.45D);
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.85F, 0.45F);
+            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.WOOD_BREAK, SoundSource.PLAYERS, 1.1F, 0.70F);
+            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.65F, 0.45F);
+            // 环形冲击波：贴地横向炸开，颗粒细小不遮视线
+            for (int i = 0; i < 96; i++) {
+                double a = (i / 96.0D) * Math.PI * 2.0D;
+                double r = 2.5D + sl.getRandom().nextDouble() * 2.5D;
+                sl.sendParticles(ParticleTypes.CRIT,
+                    this.getX() + Math.cos(a) * r, this.getY() + 0.4D,
+                    this.getZ() + Math.sin(a) * r, 1,
+                    Math.cos(a) * 6.5D, 0.8D, Math.sin(a) * 6.5D, 0.02D);
+            }
+            // 木屑飞溅与枯木灵光：稀疏、明亮、不糊屏
             sl.sendParticles(ParticleTypes.SQUID_INK,
-                this.getX(), this.getY(), this.getZ(), 64,
-                4.0D, 2.0D, 4.0D, 0.4D);
+                this.getX(), this.getY() + 1.0D, this.getZ(), 48,
+                4.5D, 2.6D, 4.5D, 0.04D);
+            sl.sendParticles(ParticleTypes.CRIMSON_SPORE,
+                this.getX(), this.getY() + 2.0D, this.getZ(), 36,
+                3.5D, 1.6D, 3.5D, 0.03D);
         }
     }
 

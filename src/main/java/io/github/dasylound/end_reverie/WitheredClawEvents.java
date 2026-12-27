@@ -165,6 +165,7 @@ public final class WitheredClawEvents {
     public static void onDragonImpact(WitheredEffectEntity dragon) {
         if (!(dragon.level() instanceof ServerLevel level)) return;
         dragon.playDragonImpactEffects();
+        WitheredShakeNetwork.broadcast(level, dragon.position(), 36.0D, 0.9F, 18);
         LivingEntity owner = dragon.getOwner();
         LivingEntity target = null;
         for (LivingEntity e : level.getEntitiesOfClass(
