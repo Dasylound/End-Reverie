@@ -1740,6 +1740,8 @@ public final class EndReverie {
         net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.BUS.addListener(AzureEyesCapability::onLogin);
         // 苍蓝生命药水：粗制药水 + 都蓝眼眸的酿造台配方
         net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(AzureLifePotionRecipe::register);
+        // 晶影泪炼制浓稠药水：浓稠药水 + 晶影泪 -> 火药，完成后固定爆炸（每瓶浓稠药水 0.4 倍末影水晶爆炸）
+        net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(ThickPotionBrewing::register);
 
         // 下级吸血鬼：属性、生成规则、伤害事件
         EntityAttributeCreationEvent.BUS.addListener(EndReverie::onEntityAttributes);

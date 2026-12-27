@@ -35,6 +35,9 @@
       "field:fuel": "fuel",
       "field:brewTime": "brewTime"
     },
+    "ThickBrewExplosionMixin": {
+      "method:doBrew": "doBrew"
+    },
     "EnderDragonBuffMixin": {
       "method:createAttributes": "createAttributes",
       "method:readAdditionalSaveData": "readAdditionalSaveData",

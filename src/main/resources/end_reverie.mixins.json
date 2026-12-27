@@ -12,6 +12,7 @@
     "OverworldBiomeBuilderMixin",
     "SurfaceRuleMixin",
     "BrewingStandFuelMixin",
+    "ThickBrewExplosionMixin",
     "EnderDragonBuffMixin",
     "FrenziedEndermanPortalMixin",
     "EnderDragonBreathRateMixin",
