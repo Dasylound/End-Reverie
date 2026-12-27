@@ -1751,8 +1751,10 @@ public final class EndReverie {
         // 末影手里剑：重力效果逐 tick 向下拽
         net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(
             EndShurikenEvents::onLivingTick);
-        // 蟾宫望月夺云：三发锁定、昼夜切换、自带无限、左键钩锁钉墙
+        // 蟾宫望月夺云：左键快射单箭、右键蓄力钩爪、昼夜切换、自带无限
         MoonBowNetwork.register();
+        net.minecraftforge.event.entity.player.AttackEntityEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.player.AttackEntityEvent>) MoonBowEvents::onAttackEntity);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MoonBowEvents::onPlayerTick);
         net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(MoonBowEvents::onLevelTick);
         net.minecraftforge.event.entity.ProjectileImpactEvent.BUS.addListener(MoonBowEvents::onProjectileImpact);

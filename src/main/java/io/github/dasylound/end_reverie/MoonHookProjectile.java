@@ -70,16 +70,8 @@ public class MoonHookProjectile extends ThrowableItemProjectile {
         }
     }
 
-    /** 玉白色（淡青金）末影粒子拖尾。 */
+    /** 不铺白色拖尾，避免遮挡视野。 */
     private void spawnTrail() {
-        Vec3 pos = this.position();
-        if (this.level().isClientSide()) {
-            this.level().addParticle(ParticleTypes.END_ROD,
-                pos.x, pos.y, pos.z, 0.0D, 0.02D, 0.0D);
-        } else if (this.level() instanceof ServerLevel serverLevel) {
-            serverLevel.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y, pos.z, 2,
-                0.08D, 0.08D, 0.08D, 0.01D);
-        }
     }
 
     @Override
@@ -133,14 +125,6 @@ public class MoonHookProjectile extends ThrowableItemProjectile {
     }
 
     private static void burst(ServerLevel level, Vec3 pos) {
-        for (int i = 0; i < 16; i++) {
-            double angle = level.getRandom().nextDouble() * Math.PI * 2.0D;
-            double speed = 0.12D + level.getRandom().nextDouble() * 0.32D;
-            level.addParticle(ParticleTypes.END_ROD,
-                pos.x, pos.y, pos.z,
-                Math.cos(angle) * speed, (level.getRandom().nextDouble() - 0.3D) * 0.35D,
-                Math.sin(angle) * speed);
-        }
         level.playSound(null, pos.x, pos.y, pos.z,
             SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.6F, 1.3F);
     }

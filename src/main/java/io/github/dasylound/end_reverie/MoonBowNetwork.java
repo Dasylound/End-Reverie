@@ -9,16 +9,19 @@ import net.minecraftforge.network.EventNetworkChannel;
 import net.minecraftforge.network.PacketDistributor;
 
 /**
- * 蟾宫望月夺云的输入通道：客户端左键 / 跳跃按键边沿发给服务端裁决。
- * mode 0 = 左键（发射钩锁箭或取消固定）；mode 1 = 跳跃（脱离钩锁固定并起跳）。
+ * 蟾宫望月夺云的输入通道：客户端按键边沿发给服务端裁决。
+ * mode 0 = 左键（快速射出一发箭）；mode 1 = 跳跃（脱离钩锁）；
+ * mode 2 = 右键开始蓄力钩爪；mode 3 = 松开/蓄满发射钩爪。
  */
 public final class MoonBowNetwork {
     public static final int MODE_LEFT_CLICK = 0;
     public static final int MODE_JUMP = 1;
+    public static final int MODE_HOOK_CHARGE_START = 2;
+    public static final int MODE_HOOK_RELEASE = 3;
 
     public static final EventNetworkChannel CHANNEL = ChannelBuilder
         .named(Identifier.fromNamespaceAndPath(EndReverie.MODID, "moon_bow"))
-        .networkProtocolVersion(2)
+        .networkProtocolVersion(3)
         .eventNetworkChannel();
 
     private MoonBowNetwork() {}
