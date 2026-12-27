@@ -6,6 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -53,7 +54,8 @@ public final class MoonBowEvents {
     private static final double HOOK_RANGE = 50.0D;
     private static final int PULL_TICKS = 30;
     private static final double PULL_ARRIVE_DIST = 1.0D;
-    private static final double PULL_MAX_SPEED = 6.5D;
+    /** 每 tick 服务端权威推进的格数（约 48 格/秒）。 */
+    private static final double PULL_STEP = 2.4D;
     private static final long HOOK_MIN_CHARGE_MS = 220L;
     private static final long HOOK_AUTO_FIRE_MS = 700L;
 
@@ -241,10 +243,10 @@ public final class MoonBowEvents {
         Vec3 anchor = findSafeAnchor(level, hit, hitDir, player);
         HOOK_ANCHORS.put(player.getUUID(),
             new HookState(anchor, level.getGameTime() + PULL_TICKS));
-        player.setNoGravity(true);
         player.resetFallDistance();
         spawnHookTrail(level, eye, hit);
-        EndReverie.logInfo("[MoonBow] hook hit=" + hit + " anchor=" + anchor);
+        EndReverie.logInfo("[MoonBow] hook hit=" + hit + " anchor=" + anchor
+            + " pull start from=" + player.position());
 
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
             SoundEvents.ENDER_PEARL_THROW, SoundSource.PLAYERS, 0.55F, 1.45F);
@@ -284,25 +286,40 @@ public final class MoonBowEvents {
     public static void pinPlayer(ServerLevel level, Player player, Vec3 anchor) {
         HOOK_ANCHORS.put(player.getUUID(),
             new HookState(anchor, level.getGameTime() + PULL_TICKS));
-        player.setNoGravity(true);
         player.resetFallDistance();
     }
 
-    /** 解除钩锁：恢复重力；jump=true 时给一次向上起跳初速，绝不吞跳跃键。 */
+    /** 解除钩锁；jump=true 时把向上初速显式同步给客户端，绝不吞跳跃键。 */
     public static void unpinPlayer(Level level, Player player, boolean jump) {
         if (HOOK_ANCHORS.remove(player.getUUID()) != null) {
-            player.setNoGravity(false);
             if (jump) {
                 player.setDeltaMovement(player.getDeltaMovement().x, 0.55D,
                     player.getDeltaMovement().z);
                 player.resetFallDistance();
+                if (player instanceof ServerPlayer sp && sp.connection != null) {
+                    sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+                }
             }
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.CHAIN_BREAK, SoundSource.PLAYERS, 0.6F, 1.2F);
         }
     }
 
-    /** 每 tick 推进牵引；抵达锚点立即结束并恢复重力，绝不锁定高度或吞跳跃。 */
+    /**
+     * 服务端权威位移：setPos + ClientboundPlayerPositionPacket。
+     * 主玩家的位置由客户端上报包主导，只改 setDeltaMovement 会被客户端覆盖，
+     * 必须显式下发位置包，客户端才会跟着移动。
+     */
+    private static void forceMove(Player player, Vec3 pos) {
+        player.setPos(pos);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.resetFallDistance();
+        if (player instanceof ServerPlayer sp && sp.connection != null) {
+            sp.connection.teleport(pos.x, pos.y, pos.z, sp.getYRot(), sp.getXRot());
+        }
+    }
+
+    /** 每 tick 强制推进一小步；抵达锚点立即结束，不锁高度、不吞跳跃。 */
     public static void onPlayerTick(TickEvent.PlayerTickEvent.Post event) {
         Player player = event.player();
         if (player.level() instanceof ServerLevel serverLevel) {
@@ -310,19 +327,19 @@ public final class MoonBowEvents {
             if (state != null) {
                 if (!player.isAlive()) {
                     HOOK_ANCHORS.remove(player.getUUID());
-                    player.setNoGravity(false);
                 } else {
-                    Vec3 to = state.anchor().subtract(player.position());
+                    Vec3 cur = player.position();
+                    Vec3 to = state.anchor().subtract(cur);
                     double dist = to.length();
-                    player.setNoGravity(true);
-                    if (dist < PULL_ARRIVE_DIST || serverLevel.getGameTime() > state.pullUntil()) {
-                        player.setDeltaMovement(Vec3.ZERO);
-                        player.setPos(state.anchor());
+                    boolean done = dist < PULL_ARRIVE_DIST
+                        || serverLevel.getGameTime() > state.pullUntil();
+                    Vec3 next = done ? state.anchor()
+                        : cur.add(to.normalize().scale(Math.min(PULL_STEP, dist)));
+                    forceMove(player, next);
+                    if (done) {
+                        EndReverie.logInfo("[MoonBow] pull done pos=" + player.position()
+                            + " dist=" + dist);
                         unpinPlayer(serverLevel, player, false);
-                    } else {
-                        double speed = Math.min(PULL_MAX_SPEED, Math.max(1.2D, dist * 0.55D));
-                        player.setDeltaMovement(to.normalize().scale(speed));
-                        player.resetFallDistance();
                     }
                 }
             }
