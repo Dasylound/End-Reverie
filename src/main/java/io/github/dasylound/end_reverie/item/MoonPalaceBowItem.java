@@ -66,14 +66,15 @@ public class MoonPalaceBowItem extends BowItem {
         return Component.translatable(getDescriptionId()).withStyle(ChatFormatting.GOLD);
     }
 
-    /** 右键不再进入原版拉弓流程，蓄力钩爪由客户端输入+网络通道驱动。 */
+    /** 右键按下进入原版拉弓状态，提供可见的蓄力动画；不消耗箭、不射箭。 */
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         MoonBowEvents.ensureInfinity(player);
-        return InteractionResult.PASS;
+        player.startUsingItem(hand);
+        return InteractionResult.CONSUME;
     }
 
-    /** 彻底关闭原版松手射箭，防止与左键快射重复。 */
+    /** 松手只结束蓄力（由网络通道发射钩爪），彻底关闭原版松手射箭。 */
     @Override
     public boolean releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeCharged) {
         return false;

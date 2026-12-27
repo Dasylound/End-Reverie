@@ -56,17 +56,12 @@ public final class MoonBowEvents {
     private static final double PULL_ARRIVE_DIST = 1.0D;
     /** 每 tick 服务端权威推进的格数（约 48 格/秒）。 */
     private static final double PULL_STEP = 2.4D;
-    private static final long HOOK_MIN_CHARGE_MS = 220L;
-    private static final long HOOK_AUTO_FIRE_MS = 700L;
-
     private static final Map<UUID, HookState> HOOK_ANCHORS = new HashMap<>();
     private static final Map<UUID, Long> HOOK_CHARGE_START = new HashMap<>();
 
     private static boolean prevAttackDown = false;
     private static boolean prevUseDown = false;
     private static boolean prevJumpDown = false;
-    private static long hookChargeStartMs = 0L;
-    private static boolean hookChargeFired = false;
     private static volatile long lastClientJumpMs = 0L;
 
     private record HookState(Vec3 anchor, long pullUntil) {}
@@ -130,8 +125,6 @@ public final class MoonBowEvents {
             prevAttackDown = false;
             prevUseDown = false;
             prevJumpDown = false;
-            hookChargeStartMs = 0L;
-            hookChargeFired = false;
             return;
         }
 
@@ -141,24 +134,12 @@ public final class MoonBowEvents {
         }
         prevAttackDown = attackDown;
 
+        // 按住右键只蓄力并可自由转头瞄准；绝不自动发射，松开才发钩爪。
         boolean useDown = mc.options.keyUse.isDown();
-        long now = System.currentTimeMillis();
         if (useDown && !prevUseDown) {
-            hookChargeStartMs = now;
-            hookChargeFired = false;
             MoonBowNetwork.sendToServer(MoonBowNetwork.MODE_HOOK_CHARGE_START);
-        } else if (useDown && !hookChargeFired
-            && now - hookChargeStartMs >= HOOK_AUTO_FIRE_MS) {
-            hookChargeFired = true;
+        } else if (!useDown && prevUseDown) {
             MoonBowNetwork.sendToServer(MoonBowNetwork.MODE_HOOK_RELEASE);
-        } else if (!useDown && prevUseDown && !hookChargeFired
-            && now - hookChargeStartMs >= HOOK_MIN_CHARGE_MS) {
-            hookChargeFired = true;
-            MoonBowNetwork.sendToServer(MoonBowNetwork.MODE_HOOK_RELEASE);
-        }
-        if (!useDown) {
-            hookChargeStartMs = 0L;
-            hookChargeFired = false;
         }
         prevUseDown = useDown;
 
@@ -199,7 +180,7 @@ public final class MoonBowEvents {
 
         if (mode != MoonBowNetwork.MODE_HOOK_RELEASE) return;
         Long started = HOOK_CHARGE_START.remove(player.getUUID());
-        if (started == null || level.getGameTime() - started < 4L) return;
+        if (started == null || level.getGameTime() - started > 600L) return;
         fireHook(level, player);
     }
 
