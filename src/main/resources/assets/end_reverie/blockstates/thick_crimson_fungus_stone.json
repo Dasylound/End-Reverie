@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "end_reverie:block/thick_crimson_fungus_stone"
+    },
+    "facing=south": {
+      "model": "end_reverie:block/thick_crimson_fungus_stone"
+    },
+    "facing=east": {
+      "model": "end_reverie:block/thick_crimson_fungus_stone"
+    },
+    "facing=west": {
+      "model": "end_reverie:block/thick_crimson_fungus_stone"
+    }
+  }
+}

@@ -11,8 +11,8 @@ import net.minecraft.world.entity.player.Inventory;
 public class QuenchTableScreen extends AbstractContainerScreen<QuenchTableMenu> {
     private static final Identifier TEXTURE =
         Identifier.fromNamespaceAndPath("end_reverie", "textures/gui/quench_table.png");
-    private static final int WIDTH = 216;
-    private static final int HEIGHT = 176;
+    private static final int WIDTH = 220;
+    private static final int HEIGHT = 183;
 
     public QuenchTableScreen(QuenchTableMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);

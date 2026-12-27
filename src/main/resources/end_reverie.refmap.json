@@ -35,6 +35,9 @@
       "field:fuel": "fuel",
       "field:brewTime": "brewTime"
     },
+    "ThickBrewExplosionMixin": {
+      "method:doBrew": "doBrew"
+    },
     "EnderDragonBuffMixin": {
       "method:createAttributes": "createAttributes",
       "method:readAdditionalSaveData": "readAdditionalSaveData",
@@ -75,10 +78,17 @@
       "method:place": "place"
     },
     "EndCityStructureMixin": {
-      "method:generatePieces": "generatePieces"
+      "method:generatePieces": "generatePieces",
+      "method:findGenerationPoint": "findGenerationPoint"
     },
     "StructurePiecesBuilderMixin": {
       "field:pieces": "pieces"
+    },
+    "StructureTemplateMixin": {
+      "field:palettes": "palettes"
+    },
+    "EndDragonHeldCrystalHealMixin": {
+      "method:checkCrystals": "checkCrystals"
     }
   }
 }
