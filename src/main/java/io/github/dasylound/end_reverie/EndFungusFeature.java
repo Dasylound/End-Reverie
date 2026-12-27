@@ -20,20 +20,24 @@ import java.util.List;
 
 /**
  * 末地绯菌岩与幕湖生成：
- * - 绯菌岩只替换表层末地石的最上层（像草方块一样是一层覆层），主岛约 1/20、外岛约 1/3，成片；
- * - 距离较近的绯菌区域会连成一片；
- * - 绯菌在绯菌岩上很少出现，不主动增殖；
- * - 外岛绯菌岩边缘有概率刷幕湖（湖或小河），深度随机最浅 1 格，极少数贯通至最底固体方块。
+ * - 主岛不变：约 1/20 概率、半径 6~9 的分散小片；
+ * - 外岛按 96 格确定性网格判定：每格 1/3 概率出现一大片绯菌区域，覆盖该岛面积的 1/2~2/3；
+ * - 区域内围为厚绯菌岩（表面全覆、侧面更厚），外圈为普通绯菌岩；
+ * - 外岛绯菌区域边缘有较高概率刷幕湖，面积上限很大、深度随机且最大接近岛厚。
  */
 public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
-    /** 主岛判定半径：距世界原点小于该值视为主岛。 */
     private static final double MAIN_ISLAND_RADIUS = 600.0D;
     private static final int SCAN_TOP = 128;
-    /** 邻近绯菌区域融合的搜索半径。 */
     private static final int MERGE_SEARCH = 14;
+    /** 外岛按 96 格一格做确定性区域判定，保证同一岛内多个区块得到同一结果。 */
+    private static final int ISLAND_CELL = 96;
 
     public EndFungusFeature() {
         super(NoneFeatureConfiguration.CODEC);
+    }
+
+    private static boolean isGround(BlockState state) {
+        return state.is(Blocks.END_STONE) || CrimsonFungusStoneBlock.isFungusGround(state);
     }
 
     private static int findTopEndStone(WorldGenLevel level, int x, int z) {
@@ -68,7 +72,31 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
         return false;
     }
 
-    /** 在表层末地石上铺一格绯菌岩，返回是否成功。 */
+    /** 确定性判断某坐标是否落在外岛绯菌大区域内，供末地城选点避开绯菌区。 */
+    public static boolean wouldFungusOccur(long seed, int x, int z) {
+        if (Math.hypot(x, z) < MAIN_ISLAND_RADIUS) return false;
+        int cellX = Math.floorDiv(x, ISLAND_CELL);
+        int cellZ = Math.floorDiv(z, ISLAND_CELL);
+        RandomSource cellRand = RandomSource.create(seed
+            ^ (cellX * 341873128712L) ^ (cellZ * 132897987541L));
+        if (cellRand.nextFloat() >= 1.0F / 3.0F) return false;
+        int centerX = cellX * ISLAND_CELL + ISLAND_CELL / 2 + cellRand.nextInt(25) - 12;
+        int centerZ = cellZ * ISLAND_CELL + ISLAND_CELL / 2 + cellRand.nextInt(25) - 12;
+        return Math.hypot(x - centerX, z - centerZ) < 40.0D;
+    }
+
+    /** 沿竖直方向测连续实心厚度（岛厚）。 */
+    private static int columnThickness(WorldGenLevel level, int x, int y, int z) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int n = 0;
+        for (int yy = y; yy >= level.getMinY() + 2 && n < 64; yy--) {
+            pos.set(x, yy, z);
+            if (!isGround(level.getBlockState(pos))) break;
+            n++;
+        }
+        return n;
+    }
+
     private static boolean placeStone(WorldGenLevel level, int x, int z, BlockState stone) {
         int y = findTopEndStone(level, x, z);
         if (y == Integer.MIN_VALUE) return false;
@@ -82,12 +110,18 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
         BlockPos origin = context.origin();
         RandomSource random = context.random();
         boolean mainIsland = Math.hypot(origin.getX(), origin.getZ()) < MAIN_ISLAND_RADIUS;
-        // 主岛约 1/20 覆盖、外岛约 1/3 覆盖
-        if (random.nextFloat() > (mainIsland ? 0.06F : 0.18F)) return false;
-        if (findTopEndStone(level, origin.getX(), origin.getZ()) == Integer.MIN_VALUE) return false;
-        if (nearEndCity(level, origin)) return false; // 绯菌系列与末地城加建区域互斥
+        if (mainIsland) {
+            return placeMainIslandPatch(level, origin, random);
+        }
+        return placeOuterIslandPatch(level, origin, random);
+    }
 
-        int radius = mainIsland ? 6 + random.nextInt(4) : 10 + random.nextInt(7);
+    /** 主岛：保持原有分散小片。 */
+    private boolean placeMainIslandPatch(WorldGenLevel level, BlockPos origin, RandomSource random) {
+        if (random.nextFloat() > 0.06F) return false;
+        if (findTopEndStone(level, origin.getX(), origin.getZ()) == Integer.MIN_VALUE) return false;
+        if (nearEndCity(level, origin)) return false;
+        int radius = 6 + random.nextInt(4);
         List<BlockPos> edge = new ArrayList<>();
         BlockState stone = EndReverie.CRIMSON_FUNGUS_STONE_BLOCK.get().defaultBlockState();
         BlockState fungus = EndReverie.CRIMSON_FUNGUS_BLOCK.get().defaultBlockState();
@@ -102,19 +136,74 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
                 BlockPos pos = new BlockPos(x, y, z);
                 level.setBlock(pos, stone, 3);
                 if (dist > radius - 2.0D) edge.add(pos);
-                // 绯菌大幅减少：仅约 0.8% 的绯菌岩上长出一株
+                if (random.nextFloat() < 0.008F && level.isEmptyBlock(pos.above())) {
+                    level.setBlock(pos.above(), fungus, 3);
+                }
+            }
+        }
+        mergeNearbyPatches(level, origin, stone, random);
+        return true;
+    }
+
+    /** 外岛：按确定性网格 1/3 概率铺占岛面积 1/2~2/3 的大片绯菌区，内围为厚绯菌岩。 */
+    private boolean placeOuterIslandPatch(WorldGenLevel level, BlockPos origin, RandomSource random) {
+        int cellX = Math.floorDiv(origin.getX(), ISLAND_CELL);
+        int cellZ = Math.floorDiv(origin.getZ(), ISLAND_CELL);
+        // 每个格子只在中心所在区块铺一次，避免同岛重复生成
+        int repChunkX = (cellX * ISLAND_CELL + ISLAND_CELL / 2) >> 4;
+        int repChunkZ = (cellZ * ISLAND_CELL + ISLAND_CELL / 2) >> 4;
+        if ((origin.getX() >> 4) != repChunkX || (origin.getZ() >> 4) != repChunkZ) return false;
+        RandomSource cellRand = RandomSource.create(level.getSeed()
+            ^ (cellX * 341873128712L) ^ (cellZ * 132897987541L));
+        if (cellRand.nextFloat() >= 1.0F / 3.0F) return false;
+
+        int centerX = cellX * ISLAND_CELL + ISLAND_CELL / 2 + cellRand.nextInt(25) - 12;
+        int centerZ = cellZ * ISLAND_CELL + ISLAND_CELL / 2 + cellRand.nextInt(25) - 12;
+        int centerY = findTopEndStone(level, centerX, centerZ);
+        if (centerY == Integer.MIN_VALUE) return false;
+        BlockPos center = new BlockPos(centerX, centerY, centerZ);
+        if (nearEndCity(level, center)) return false;
+
+        // 粗采样估算该岛半径：有效地表方块的最远水平距离
+        double islandR = 0.0D;
+        for (int dx = -ISLAND_CELL / 2; dx <= ISLAND_CELL / 2; dx += 4) {
+            for (int dz = -ISLAND_CELL / 2; dz <= ISLAND_CELL / 2; dz += 4) {
+                int y = findTopEndStone(level, centerX + dx, centerZ + dz);
+                if (y != Integer.MIN_VALUE) {
+                    islandR = Math.max(islandR, Math.hypot(dx, dz));
+                }
+            }
+        }
+        if (islandR < 6.0D) return false;
+        // 面积占岛 1/2~2/3 -> 半径比 sqrt(0.5..0.667)
+        double patchR = islandR * Math.sqrt(0.5D + cellRand.nextFloat() / 6.0D);
+        double innerR = patchR * 0.55D;
+        BlockState outer = EndReverie.CRIMSON_FUNGUS_STONE_BLOCK.get().defaultBlockState();
+        BlockState thick = EndReverie.THICK_CRIMSON_FUNGUS_STONE_BLOCK.get().defaultBlockState();
+        BlockState fungus = EndReverie.CRIMSON_FUNGUS_BLOCK.get().defaultBlockState();
+        List<BlockPos> edge = new ArrayList<>();
+        int r = (int) Math.ceil(patchR) + 2;
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                double dist = Math.sqrt(dx * dx + dz * dz);
+                if (dist > patchR - 0.75D + random.nextFloat() * 1.5D) continue;
+                int x = centerX + dx;
+                int z = centerZ + dz;
+                int y = findTopEndStone(level, x, z);
+                if (y == Integer.MIN_VALUE) continue;
+                BlockPos pos = new BlockPos(x, y, z);
+                level.setBlock(pos, dist < innerR + random.nextFloat() * 2.0D ? thick : outer, 3);
+                if (dist > patchR - 2.0D) edge.add(pos);
                 if (random.nextFloat() < 0.008F && level.isEmptyBlock(pos.above())) {
                     level.setBlock(pos.above(), fungus, 3);
                 }
             }
         }
 
-        // 距离较近的已有绯菌区域与本团块连成一片
-        mergeNearbyPatches(level, origin, stone, random);
-
-        // 非主导岛的绯菌岩区域边缘有概率刷幕湖 / 幕河
-        if (!mainIsland && !edge.isEmpty() && random.nextFloat() < 0.25F) {
-            generateMoLake(level, edge.get(random.nextInt(edge.size())), random);
+        // 面积上限很大、深度随机且最大接近岛厚的幕湖
+        if (!edge.isEmpty() && random.nextFloat() < 0.6F) {
+            int islandThickness = columnThickness(level, centerX, centerY, centerZ);
+            generateMoLake(level, edge.get(random.nextInt(edge.size())), random, Math.max(4, islandThickness));
         }
         return true;
     }
@@ -132,7 +221,7 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
                 int y = findTopEndStone(level, origin.getX() + dx, origin.getZ() + dz);
                 if (y == Integer.MIN_VALUE) continue;
                 cursor.set(origin.getX() + dx, y, origin.getZ() + dz);
-                if (level.getBlockState(cursor).is(EndReverie.CRIMSON_FUNGUS_STONE_BLOCK.get())) {
+                if (CrimsonFungusStoneBlock.isFungusGround(level.getBlockState(cursor))) {
                     bestDist = d2;
                     nearest = cursor.immutable();
                 }
@@ -151,16 +240,14 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
         }
     }
 
-    /** 幕湖：湖形或小河形；深度随机，最浅 1 格，极少数贯通至最底固体方块。 */
-    private static void generateMoLake(WorldGenLevel level, BlockPos center, RandomSource random) {
+    /** 幕湖：湖或小河；半径上限大，深度每列随机 1..岛厚。 */
+    private static void generateMoLake(WorldGenLevel level, BlockPos center, RandomSource random, int islandThickness) {
         boolean river = random.nextFloat() < 0.4F;
-        int length = river ? 10 + random.nextInt(15) : 0;
-        int radiusX = river ? 1 + random.nextInt(2) : 2 + random.nextInt(4);
-        int radiusZ = river ? 1 + random.nextInt(2) : 2 + random.nextInt(4);
+        int length = river ? 15 + random.nextInt(26) : 0;
+        int radiusX = river ? 2 + random.nextInt(4) : 4 + random.nextInt(15);
+        int radiusZ = river ? 2 + random.nextInt(4) : 4 + random.nextInt(15);
         double angle = random.nextDouble() * Math.PI * 2.0D;
         int topY = center.getY();
-        // 深度：最浅 1 格；仅 3% 极限情况贯通到世界最底
-        boolean toVoid = random.nextFloat() < 0.03F;
         BlockState mo = EndReverie.MO_FLUID_BLOCK.get().defaultBlockState();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         List<BlockPos> filled = new ArrayList<>();
@@ -168,23 +255,25 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
         for (int step = -(length / 2); step <= (length / 2); step++) {
             double cx = center.getX() + (river ? Math.cos(angle) * step : 0);
             double cz = center.getZ() + (river ? Math.sin(angle) * step : 0);
-            // 小河带轻微弯曲
             if (river) {
                 cx += Math.cos(angle + Math.PI * 0.5) * Math.sin(step * 0.35D) * 1.5D;
                 cz += Math.sin(angle + Math.PI * 0.5) * Math.sin(step * 0.35D) * 1.5D;
             }
             for (int dx = -radiusX; dx <= radiusX; dx++) {
                 for (int dz = -radiusZ; dz <= radiusZ; dz++) {
-                    if (!river && dx * dx + dz * dz > radiusX * radiusZ + random.nextInt(2)) continue;
-                    if (river && dx * dx + dz * dz > radiusX * radiusZ + 1) continue;
+                    double ellipse = (dx * dx) / (double) (radiusX * radiusX)
+                        + (dz * dz) / (double) (radiusZ * radiusZ);
+                    if (ellipse > 1.0D + random.nextFloat() * 0.15D) continue;
                     int x = (int) Math.round(cx) + dx;
                     int z = (int) Math.round(cz) + dz;
-                    int depth = toVoid ? level.getMinY() : topY - (1 + random.nextInt(12));
-                    for (int y = topY; y >= Math.max(level.getMinY(), depth); y--) {
+                    int thick = columnThickness(level, x, topY, z);
+                    int maxDepth = Math.max(1, Math.min(islandThickness, thick));
+                    int depth = 1 + random.nextInt(maxDepth);
+                    for (int y = topY; y >= Math.max(level.getMinY(), topY - depth); y--) {
                         pos.set(x, y, z);
-                        if (level.getBlockState(pos).is(Blocks.END_STONE)
-                            || level.getBlockState(pos).is(EndReverie.CRIMSON_FUNGUS_STONE_BLOCK.get())
-                            || y == topY) {
+                        BlockState bs = level.getBlockState(pos);
+                        if (bs.isAir() && y != topY) break;
+                        if (bs.is(Blocks.END_STONE) || CrimsonFungusStoneBlock.isFungusGround(bs) || y == topY) {
                             level.setBlock(pos, mo, 3);
                         }
                     }
@@ -192,7 +281,7 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
                 }
             }
         }
-        // 与幕相连的绯菌岩上的绯菌转化为睡菌
+        // 与幕相连的绯菌转化为睡菌
         for (BlockPos p : filled) {
             for (int dx = -2; dx <= 2; dx++) {
                 for (int dz = -2; dz <= 2; dz++) {
