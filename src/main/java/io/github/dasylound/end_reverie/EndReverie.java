@@ -824,6 +824,17 @@ public final class EndReverie {
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("withered_effect")))
         );
 
+    // 末影龙必掉战利品：龙骨 1、扭曲龙心 1、影化狂鳞 2
+    public static final RegistryObject<Item> DRAGON_BONE = ITEMS.register("dragon_bone",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_bone")))
+    );
+    public static final RegistryObject<Item> TWISTED_DRAGON_HEART = ITEMS.register("twisted_dragon_heart",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("twisted_dragon_heart")))
+    );
+    public static final RegistryObject<Item> SHADOW_FRENZY_SCALE = ITEMS.register("shadow_frenzy_scale",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("shadow_frenzy_scale")))
+    );
+
     // ==================== 银系材料与方块 ====================
     // 银锭、粗银：属性照搬原版金锭/粗金（可堆叠64），仅换贴图
     public static final RegistryObject<Item> SILVER_INGOT = ITEMS.register("silver_ingot",
@@ -1566,6 +1577,10 @@ public final class EndReverie {
                 output.accept(DRAGON_SINEW.get());
                 output.accept(GUSHIFARUSHA_TOOTH.get());
                 output.accept(MIGHTY_TENTACLE.get());
+                // 末影龙掉落材料
+                output.accept(DRAGON_BONE.get());
+                output.accept(TWISTED_DRAGON_HEART.get());
+                output.accept(SHADOW_FRENZY_SCALE.get());
             }).build());
 
     // 新末模块：功能方块专用栏，图标用新末终端
@@ -1890,6 +1905,8 @@ public final class EndReverie {
         LivingDropsEvent.BUS.addListener(TulomeroDropEvents::onTulomeroDrops);
         // 海龙欧格娜掉落：海龙鳞片 3~4、欧格娜之角 50% 1 个
         LivingDropsEvent.BUS.addListener(OgnaDropEvents::onOgnaDrops);
+        // 末影龙必掉：龙骨 1、扭曲龙心 1、影化狂鳞 2
+        LivingDropsEvent.BUS.addListener(EnderDragonDropEvents::onEnderDragonDrops);
 
         // 狂暴末影人：2% 极低概率直接掉影化粉（主链路仍是研钵 + 工作台）
         LivingDropsEvent.BUS.addListener(FrenziedEndermanDropEvents::onFrenziedEndermanDrops);

@@ -222,5 +222,8 @@
   "effect.end_reverie.gravity": "重力",
   "item.end_reverie.moon_palace_bow": "蟾宫望月夺云",
   "item.end_reverie.withered_branch_claw": "葬枯枝爪",
-  "entity.end_reverie.withered_effect": "枯木异象"
+  "entity.end_reverie.withered_effect": "枯木异象",
+  "item.end_reverie.dragon_bone": "龙骨",
+  "item.end_reverie.twisted_dragon_heart": "扭曲龙心",
+  "item.end_reverie.shadow_frenzy_scale": "影化狂鳞"
 }
