@@ -835,6 +835,25 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("shadow_frenzy_scale")))
     );
 
+    // 终焉龙晶：末影水晶+龙形终极材料，右键投掷 3 秒引爆，亦可继续作为合成素材
+    public static final RegistryObject<Item> END_DRAGON_CRYSTAL = ITEMS.register("end_dragon_crystal",
+        () -> new io.github.dasylound.end_reverie.item.EndDragonCrystalItem(
+            new Item.Properties().setId(ITEMS.key("end_dragon_crystal")))
+    );
+    public static final RegistryObject<EntityType<EndDragonCrystalProjectile>> END_DRAGON_CRYSTAL_PROJECTILE =
+        ENTITY_TYPES.register("end_dragon_crystal_projectile",
+            () -> EntityType.Builder.<EndDragonCrystalProjectile>of(EndDragonCrystalProjectile::new, MobCategory.MISC)
+                .sized(0.45F, 0.45F)
+                .clientTrackingRange(96)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_dragon_crystal_projectile")))
+        );
+    public static final RegistryObject<EntityType<EndDragonCrystalRootsEntity>> END_DRAGON_CRYSTAL_ROOTS =
+        ENTITY_TYPES.register("end_dragon_crystal_roots",
+            () -> EntityType.Builder.<EndDragonCrystalRootsEntity>of(EndDragonCrystalRootsEntity::new, MobCategory.MISC)
+                .sized(0.1F, 0.1F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_dragon_crystal_roots")))
+        );
+
     // ==================== 银系材料与方块 ====================
     // 银锭、粗银：属性照搬原版金锭/粗金（可堆叠64），仅换贴图
     public static final RegistryObject<Item> SILVER_INGOT = ITEMS.register("silver_ingot",
@@ -1646,6 +1665,8 @@ public final class EndReverie {
                 output.accept(MOON_PALACE_BOW.get());
                 // 葬枯枝爪
                 output.accept(WITHERED_BRANCH_CLAW.get());
+                // 终焉龙晶
+                output.accept(END_DRAGON_CRYSTAL.get());
                 // 药水
                 output.accept(AZURE_LIFE_POTION.get());
                 output.accept(BOTTLED_ENDER_SPRITE.get());
@@ -2041,6 +2062,8 @@ public final class EndReverie {
         event.registerEntityRenderer(MOON_HOOK_PROJECTILE.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         event.registerEntityRenderer(WITHERED_EFFECT.get(), WitheredEffectRenderer::new);
+        event.registerEntityRenderer(END_DRAGON_CRYSTAL_PROJECTILE.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 
@@ -2128,6 +2151,9 @@ public final class EndReverie {
             // 蟾宫望月夺云：左键钩锁信号 + 手持玉白粒子
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 MoonBowEvents::onClientPostTick);
+            // 终焉龙晶：手持紫黑龙息环绕粒子
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                EndDragonCrystalClientParticles::onClientTick);
 
             // 墨均第一人称「抚剑入墨」动画（主手拿到即播）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(

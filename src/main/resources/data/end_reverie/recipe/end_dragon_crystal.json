@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:end_crystal",
+    "minecraft:end_crystal",
+    "minecraft:end_crystal",
+    "minecraft:end_crystal",
+    "minecraft:ender_eye",
+    "minecraft:ender_eye",
+    "minecraft:ender_eye",
+    "minecraft:ender_eye",
+    "minecraft:ender_pearl",
+    "minecraft:ender_pearl",
+    "minecraft:ender_pearl",
+    "minecraft:ender_pearl",
+    "end_reverie:twisted_dragon_heart"
+  ],
+  "result": {
+    "id": "end_reverie:end_dragon_crystal",
+    "count": 1
+  }
+}
