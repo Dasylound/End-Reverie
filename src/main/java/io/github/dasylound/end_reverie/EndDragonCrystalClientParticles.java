@@ -17,7 +17,9 @@ public final class EndDragonCrystalClientParticles {
         ItemStack main = player.getMainHandItem();
         ItemStack off = player.getOffhandItem();
         if (!main.is(EndReverie.END_DRAGON_CRYSTAL.get())
-            && !off.is(EndReverie.END_DRAGON_CRYSTAL.get())) return;
+            && !off.is(EndReverie.END_DRAGON_CRYSTAL.get())
+            && !main.is(EndReverie.FORMATTED_END_DRAGON_CRYSTAL.get())
+            && !off.is(EndReverie.FORMATTED_END_DRAGON_CRYSTAL.get())) return;
         if (player.tickCount % 2 != 0) return;
 
         double baseAngle = player.tickCount * 0.22D;
