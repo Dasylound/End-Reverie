@@ -703,9 +703,18 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
             }
         }
         mergeNearbyPatches(level, origin, stone, random);
-        // 绯菌地块上少量长出黑木
-        if (!surface.isEmpty() && random.nextFloat() < 0.22F) {
-            plantTrees(level, surface, random, 1, new ArrayList<>());
+        // 绯菌地块上少量长出黑木：只从当前区块内的地表格种，避免树冠跨出写入半径
+        int chunkMinX = origin.getX() & ~15;
+        int chunkMinZ = origin.getZ() & ~15;
+        List<BlockPos> localSurface = new ArrayList<>();
+        for (BlockPos p : surface) {
+            if (p.getX() >= chunkMinX && p.getX() < chunkMinX + 16
+                && p.getZ() >= chunkMinZ && p.getZ() < chunkMinZ + 16) {
+                localSurface.add(p);
+            }
+        }
+        if (!localSurface.isEmpty() && random.nextFloat() < 0.22F) {
+            plantTrees(level, localSurface, random, 1, new ArrayList<>());
         }
         return true;
     }
