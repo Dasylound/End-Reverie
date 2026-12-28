@@ -233,5 +233,7 @@
   "item.end_reverie.blackwood_trapdoor": "黑木活板门",
   "item.end_reverie.blackwood_ingot": "黑木锭",
   "item.end_reverie.blackwood_pill": "黑木精丸",
-  "subtitles.block.end_reverie.blackwood_drum": "黑木鼓包：咚"
+  "subtitles.block.end_reverie.blackwood_drum": "黑木鼓包：咚",
+  "item.end_reverie.withered_branch_claw": "葬枯枝爪",
+  "entity.end_reverie.withered_effect": "枯木异象"
 }
