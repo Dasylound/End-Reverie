@@ -1,9 +1,12 @@
 package io.github.dasylound.end_reverie;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -14,15 +17,20 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+import java.util.function.Consumer;
+
 /**
  * 瓶装末影精灵：手持玻璃瓶右键末影精灵捕捉得到（见 {@link EnderSpriteEntity}）。
- * 右键（对空气或方块均可）使用会把末影精灵放回世界，并返还一个空玻璃瓶（创造模式不消耗）。
+ * 普通右键方块会把整瓶摆在方块上（见 {@link PlaceableBottles}）；
+ * 潜行右键方块或对空气右键会把末影精灵放回世界，并返还空玻璃瓶（创造模式不消耗）。
  */
 public class BottledEnderSpriteItem extends Item {
 
@@ -48,12 +56,23 @@ public class BottledEnderSpriteItem extends Item {
         return release(serverLevel, player, hand, spot);
     }
 
-    /** 对方块右键（草方块等非交互方块）：放在点击面上，并吸附到地面 */
+    /** 普通右键方块直接摆放瓶子；潜行右键方块才放出末影精灵 */
     @Override
     public InteractionResult useOn(UseOnContext context) {
-        Level level = context.getLevel();
         Player player = context.getPlayer();
-        if (!(level instanceof ServerLevel serverLevel) || player == null) {
+        if (player == null) {
+            return InteractionResult.PASS;
+        }
+        if (!player.isSecondaryUseActive()) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                return PlaceableBottles.tryPlace(serverPlayer, context.getHand(), PlaceableBottles.hitFrom(context));
+            }
+            // 客户端返回 SUCCESS，阻止 startUseItem 回退调用 use 把精灵放出来
+            return PlaceableBottles.canPlaceAt(context.getLevel(), PlaceableBottles.hitFrom(context))
+                ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        }
+        Level level = context.getLevel();
+        if (!(level instanceof ServerLevel serverLevel)) {
             return InteractionResult.SUCCESS;
         }
         Direction face = context.getClickedFace();
@@ -63,6 +82,13 @@ public class BottledEnderSpriteItem extends Item {
         double y = hit.y + face.getStepY() * 0.55D;
         Vec3 spot = snapToGround(serverLevel, x, y, z);
         return release(serverLevel, player, context.getHand(), spot);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
+                                Consumer<Component> tooltip, TooltipFlag flag) {
+        tooltip.accept(Component.translatable("tooltip.end_reverie.bottled_ender_sprite")
+            .withStyle(ChatFormatting.GRAY));
     }
 
     /** 从给定位置向下寻找可站立的地面顶面；找不到就留在给定高度（自由下落） */

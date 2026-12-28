@@ -68,8 +68,42 @@
     "BlockUseWaveMixin": {
       "method:useItemOn": "useItemOn"
     },
+    "PlaceableBottleUseMixin": {
+      "method:useItemOn": "useItemOn"
+    },
+    "ItemUseOnBottleMixin": {
+      "method:useOn": "useOn"
+    },
+    "PotionUseOnBottleMixin": {
+      "method:useOn": "useOn"
+    },
     "EntityInteractWaveMixin": {
       "method:interactOn": "interactOn"
+    },
+    "IceSpikeFeatureMixin": {
+      "method:place": "place"
+    },
+    "IcebergFeatureMixin": {
+      "method:place": "place",
+      "method:setIcebergBlock": "setIcebergBlock"
+    },
+    "BlockPileFeatureMixin": {
+      "method:place": "place",
+      "method:tryPlaceBlock": "tryPlaceBlock"
+    },
+    "WeepingFrostHandMixin": {
+      "method:renderItem": "renderItem"
+    },
+    "WeepingFrostLayerMixin": {
+      "method:submit": "submit",
+      "field:transform": "transform"
+    },
+    "EntityRenderStateIdMixin": {},
+    "EntityRenderDispatcherIdMixin": {
+      "method:extractEntity": "extractEntity"
+    },
+    "ItemInHandLayerCrystalMixin": {
+      "method:submitArmWithItem": "submitArmWithItem"
     }
   }
 }

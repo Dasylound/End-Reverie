@@ -20,14 +20,25 @@
     "EndCityStructureMixin",
     "StructurePiecesBuilderMixin",
     "BlockUseWaveMixin",
-    "EntityInteractWaveMixin"
+    "EntityInteractWaveMixin",
+    "IceSpikeFeatureMixin",
+    "IcebergFeatureMixin",
+    "BlockPileFeatureMixin",
+    "PlaceableBottleUseMixin",
+    "ItemUseOnBottleMixin",
+    "PotionUseOnBottleMixin"
   ],
   "client": [
     "SilverFoilMixin",
     "SilverSpecialFoilMixin",
     "SilverGlintBufferMixin",
     "ModelPartChildrenMixin",
-    "EnderDragonHornsMixin"
+    "EnderDragonHornsMixin",
+    "WeepingFrostHandMixin",
+    "WeepingFrostLayerMixin",
+    "EntityRenderStateIdMixin",
+    "EntityRenderDispatcherIdMixin",
+    "ItemInHandLayerCrystalMixin"
   ],
   "server": [],
   "injectors": {

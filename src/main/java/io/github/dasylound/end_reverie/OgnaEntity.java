@@ -182,9 +182,13 @@ public class OgnaEntity extends PathfinderMob {
         return true;
     }
 
-    /** 判断是否为远海：水深至少 minDepth 格，且周围 32 格内没有干燥陆地列 */
+    /** 判断是否为远海：水深至少 minDepth 格，且周围 32 格内没有干燥陆地列。
+     *  对 ServerLevel：采样邻域（x±32 → 5×5 区块）必须全部已加载，绝不在主线程触发同步区块加载。 */
     public static boolean isOpenDeepSea(net.minecraft.world.level.ServerLevelAccessor level,
                                         BlockPos pos, int minDepth) {
+        if (level instanceof ServerLevel server && !isSearchAreaLoaded(server, pos.getX(), pos.getZ())) {
+            return false;
+        }
         for (int y = pos.getY(); y < pos.getY() + minDepth && y < level.getHeight(); y++) {
             if (!level.getFluidState(pos.atY(y)).is(FluidTags.WATER)) return false;
         }
@@ -192,6 +196,18 @@ public class OgnaEntity extends PathfinderMob {
         for (int dx = -32; dx <= 32; dx += 16) {
             for (int dz = -32; dz <= 32; dz += 16) {
                 if (isDryLandColumn(level, pos.getX() + dx, pos.getZ() + dz, sea)) return false;
+            }
+        }
+        return true;
+    }
+
+    /** 仅内存查询：x±32 采样范围覆盖的 5×5 区块是否全部已加载（不触发加载/生成） */
+    private static boolean isSearchAreaLoaded(ServerLevel level, int x, int z) {
+        int cx = x >> 4;
+        int cz = z >> 4;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                if (!level.hasChunk(cx + dx, cz + dz)) return false;
             }
         }
         return true;
@@ -427,6 +443,10 @@ public class OgnaEntity extends PathfinderMob {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int bx = Mth.floor(x), bz = Mth.floor(z);
         int sea = this.level().getSeaLevel();
+        // 所在列区块未加载时直接用默认巡航深度，绝不让 getBlockState 触发同步加载
+        if (!this.level().hasChunk(bx >> 4, bz >> 4)) {
+            return sea - 12.0D;
+        }
         int minY = this.level().getMinY();
         for (int y = sea - 3, guard = 0; y >= minY && guard < 80; y--, guard++) {
             if (this.level().getBlockState(cursor.set(bx, y, bz)).blocksMotion()) {
@@ -750,6 +770,8 @@ public class OgnaEntity extends PathfinderMob {
             for (int w = -3; w <= 3; w++) {
                 int bx = Mth.floor(this.waveX + right.x * w);
                 int bz = Mth.floor(this.waveZ + right.z * w);
+                // 只处理已加载区块，避免主线程同步加载远处区块
+                if (!level.hasChunk(bx >> 4, bz >> 4)) continue;
                 for (int by = sea; by <= sea + 1; by++) {
                     BlockPos p = new BlockPos(bx, by, bz);
                     BlockState original = level.getBlockState(p);
@@ -777,6 +799,7 @@ public class OgnaEntity extends PathfinderMob {
                 BlockState original = entry.getValue();
                 if (!original.isAir() && !original.is(Blocks.WATER)) continue;
                 BlockPos p = entry.getKey();
+                if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) continue;
                 BlockState current = level.getBlockState(p);
                 if (current.is(Blocks.WATER) || current.isAir()) {
                     level.setBlock(p, original, 3);
@@ -826,6 +849,7 @@ public class OgnaEntity extends PathfinderMob {
         if (!pos.isEmpty() && this.level() instanceof ServerLevel serverLevel) {
             for (Long packed : pos) {
                 BlockPos p = BlockPos.of(packed);
+                if (!serverLevel.hasChunk(p.getX() >> 4, p.getZ() >> 4)) continue;
                 BlockState current = serverLevel.getBlockState(p);
                 if (current.is(Blocks.WATER) || current.isAir()) {
                     serverLevel.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
@@ -858,6 +882,7 @@ public class OgnaEntity extends PathfinderMob {
                 for (int dz = -r; dz <= r && broken < maxBlocks; dz++) {
                     if (dx * dx + dy * dy + dz * dz > radius * radius) continue;
                     BlockPos p = bp.offset(dx, dy, dz);
+                    if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) continue;
                     if (isIndestructible(level, p)) continue;
                     if (level.getBlockState(p).isAir() || level.getBlockState(p).is(Blocks.WATER)) continue;
                     level.destroyBlock(p, false);

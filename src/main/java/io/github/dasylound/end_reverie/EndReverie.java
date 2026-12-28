@@ -166,6 +166,9 @@ public final class EndReverie {
                 ROOT_SPECTATE.getHolder().orElseThrow(),
                 1200, 0, false, false, true)
         ));
+    // 寒冷：冰雪女皇暴风雪 / 玩家冰原皇冠暴风雪施加的负面效果（持续冻结，30 秒）
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> COLD =
+        EFFECTS.register("cold", ColdEffect::new);
     // 数据组件注册器（银特质：临时附魔状态）
     public static final DeferredRegister<DataComponentType<?>> DATA_COMPONENTS =
         DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
@@ -775,6 +778,14 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("gargoyle_horn")))
     );
 
+    // 冰雪女皇交易材料（冰原之心 / 霜降石角）：桌面 16×16 图标原样导入
+    public static final RegistryObject<Item> ICE_HEART = ITEMS.register("ice_heart",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("ice_heart")))
+    );
+    public static final RegistryObject<Item> FROST_HORN = ITEMS.register("frost_horn",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("frost_horn")))
+    );
+
     // 怪力腕足：图洛美罗掉落的材料，可作药水材料；与野性指爪、银粉合成怪力药引
     public static final RegistryObject<Item> MIGHTY_TENTACLE = ITEMS.register("mighty_tentacle",
         () -> new Item(new Item.Properties().setId(ITEMS.key("mighty_tentacle")))
@@ -999,6 +1010,13 @@ public final class EndReverie {
                 QuenchTableMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS)
         );
 
+    // ==================== 冰雪女皇交易界面 ====================
+    public static final RegistryObject<net.minecraft.world.inventory.MenuType<IceQueenTradeMenu>> ICE_QUEEN_TRADE_MENU =
+        MENU_TYPES.register("ice_queen_trade",
+            () -> new net.minecraft.world.inventory.MenuType<>(
+                IceQueenTradeMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS)
+        );
+
     // ==================== 绯菌岩 / 绯菌 / 睡菌 / 幕 ====================
     // 绯菌岩：表层覆有绯菌的末地石，只替换末地石最上层
     public static final RegistryObject<Block> CRIMSON_FUNGUS_STONE_BLOCK = BLOCKS.register("crimson_fungus_stone",
@@ -1129,6 +1147,16 @@ public final class EndReverie {
             .stacksTo(1)
             .fireResistant())
     );
+
+    /** 可放置在方块上的玻璃瓶/药水/药引/瓶装末影精灵：外观由方块实体渲染器按原物品动态绘制。 */
+    public static final RegistryObject<Block> PLACED_BOTTLE_BLOCK = BLOCKS.register("placed_bottle",
+        () -> new PlaceableBottleBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("placed_bottle")))
+    );
+    public static final RegistryObject<BlockEntityType<PlaceableBottleBlockEntity>> PLACED_BOTTLE_BE =
+        BLOCK_ENTITY_TYPES.register("placed_bottle",
+            () -> new BlockEntityType<>(PlaceableBottleBlockEntity::new, Set.of(PLACED_BOTTLE_BLOCK.get()))
+        );
 
     /** 界限之光：短刃剑，攻击 +10（总 11）、攻速中、耐久 753、近战距离短，右键蓄力发射横扫火焰。 */
     public static final RegistryObject<Item> BOUNDARY_LIGHT = ITEMS.register("boundary_light",
@@ -1342,6 +1370,190 @@ public final class EndReverie {
             .stacksTo(16))
     );
 
+    // ==================== 多姆卡利虫（生命200/攻击12/速度0.6/护甲3/击退0.8/追踪80，可宝石驯服）====================
+    public static final RegistryObject<EntityType<DomkaliWormEntity>> DOMKALI_WORM =
+        ENTITY_TYPES.register("domkali_worm",
+            () -> EntityType.Builder.<DomkaliWormEntity>of(DomkaliWormEntity::new, MobCategory.MONSTER)
+                .sized(1.5F, 3.375F)
+                .eyeHeight(2.8F)
+                .clientTrackingRange(10)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("domkali_worm")))
+        );
+    public static final RegistryObject<Item> DOMKALI_WORM_SPAWN_EGG = ITEMS.register("domkali_worm_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("domkali_worm_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA, domkaliEggData(DomkaliWormEntity.VARIANT_NORMAL)))
+    );
+    /** 绿色（沼泽型）多姆卡利虫刷怪蛋：无论放在什么群系都生成绿色表皮版 */
+    public static final RegistryObject<Item> DOMKALI_WORM_SPAWN_EGG_GREEN = ITEMS.register("domkali_worm_spawn_egg_green",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("domkali_worm_spawn_egg_green"))
+            .component(DataComponents.ENTITY_DATA, domkaliEggData(DomkaliWormEntity.VARIANT_SWAMP)))
+    );
+    private static TypedEntityData<net.minecraft.world.entity.EntityType<?>> domkaliEggData(int variant) {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("Variant", variant);
+        return TypedEntityData.of(DOMKALI_WORM.get(), tag);
+    }
+
+    /** 多姆卡利之杖：对空气/方块右键召唤已驯服的虫到身边破土而出；潜行右键收回地下 */
+    public static final RegistryObject<Item> DOMKALI_STAFF = ITEMS.register("domkali_staff",
+        () -> new DomkaliStaffItem(new Item.Properties()
+            .setId(ITEMS.key("domkali_staff"))
+            .stacksTo(1))
+    );
+
+    // ==================== 冰雪女皇（100血/50攻/0.4速/0.3攻速/100追踪/12甲/0击退，中立；生成于冰雪宫殿王座前，可交易）====================
+    public static final RegistryObject<EntityType<IceQueenEntity>> ICE_QUEEN =
+        ENTITY_TYPES.register("ice_queen",
+            () -> EntityType.Builder.<IceQueenEntity>of(IceQueenEntity::new, MobCategory.CREATURE)
+                .sized(0.9F, 2.8F)
+                .eyeHeight(2.3F)
+                .clientTrackingRange(10)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("ice_queen")))
+        );
+    public static final RegistryObject<Item> ICE_QUEEN_SPAWN_EGG = ITEMS.register("ice_queen_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("ice_queen_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(ICE_QUEEN.get(), new CompoundTag())))
+    );
+
+    // ==================== 绝望冰雕（冰原敌对生物，铁傀儡式攻击；180 血 / 12 攻 / 0.4 速 / 0.5 攻速 / 80 追踪 / 5 甲 / 2 击退抗性）====================
+    public static final RegistryObject<EntityType<DespairIceSculptureEntity>> DESPAIR_ICE_SCULPTURE =
+        ENTITY_TYPES.register("despair_ice_sculpture",
+            () -> EntityType.Builder.<DespairIceSculptureEntity>of(DespairIceSculptureEntity::new, MobCategory.MONSTER)
+                .sized(1.4F, 2.0F)
+                .eyeHeight(1.7F)
+                .clientTrackingRange(10)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("despair_ice_sculpture")))
+        );
+    public static final RegistryObject<Item> DESPAIR_ICE_SCULPTURE_SPAWN_EGG = ITEMS.register("despair_ice_sculpture_spawn_egg",
+        () -> new SpawnEggItem(new Item.Properties()
+            .setId(ITEMS.key("despair_ice_sculpture_spawn_egg"))
+            .component(DataComponents.ENTITY_DATA,
+                TypedEntityData.of(DESPAIR_ICE_SCULPTURE.get(), new CompoundTag())))
+    );
+
+    // ==================== 冰雪宫殿灯具、冰弹与冰原皇冠 ====================
+    /** 冰晶吊灯：宫殿穹顶中央的装饰光源，亮度 15，无碰撞 */
+    public static final RegistryObject<Block> ICE_CHANDELIER = BLOCKS.register("ice_chandelier",
+        () -> new IceChandelierBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("ice_chandelier"))
+            .mapColor(MapColor.ICE)
+            .noCollision()
+            .noOcclusion()
+            .strength(0.5F)
+            .sound(SoundType.GLASS)
+            .lightLevel(state -> 15)
+            .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
+        )
+    );
+    public static final RegistryObject<Item> ICE_CHANDELIER_ITEM = ITEMS.register("ice_chandelier",
+        () -> new BlockItem(ICE_CHANDELIER.get(), new Item.Properties().setId(ITEMS.key("ice_chandelier")))
+    );
+    /** 冰晶壁灯：宫殿内墙的装饰光源（FACING 为灯面朝向），亮度 15，无碰撞 */
+    public static final RegistryObject<Block> ICE_WALL_LAMP = BLOCKS.register("ice_wall_lamp",
+        () -> new IceWallLampBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("ice_wall_lamp"))
+            .mapColor(MapColor.ICE)
+            .noCollision()
+            .noOcclusion()
+            .strength(0.5F)
+            .sound(SoundType.GLASS)
+            .lightLevel(state -> 15)
+            .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
+        )
+    );
+    public static final RegistryObject<Item> ICE_WALL_LAMP_ITEM = ITEMS.register("ice_wall_lamp",
+        () -> new BlockItem(ICE_WALL_LAMP.get(), new Item.Properties().setId(ITEMS.key("ice_wall_lamp")))
+    );
+    /** 永冻冰：冰雪城堡专用冰方块，外观与物理性质同原版冰但永远不会自然融化 */
+    public static final RegistryObject<Block> CASTLE_ICE = BLOCKS.register("castle_ice",
+        () -> new CastleIceBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.ICE)
+            .setId(BLOCKS.key("castle_ice")))
+    );
+    public static final RegistryObject<Item> CASTLE_ICE_ITEM = ITEMS.register("castle_ice",
+        () -> new BlockItem(CASTLE_ICE.get(), new Item.Properties().setId(ITEMS.key("castle_ice")))
+    );
+    /**
+     * 含冰原之心的冰：自然生成在冰刺/冰山/冰堆内部（每块冰 1/1000 概率），
+     * 必须用钻石镐或更高级别的镐挖掘才会掉落冰原之心。
+     */
+    public static final RegistryObject<Block> HEART_ICE = BLOCKS.register("heart_ice",
+        () -> new HeartIceBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.ICE)
+            .setId(BLOCKS.key("heart_ice"))
+            .requiresCorrectToolForDrops()
+            .lightLevel(state -> 7))
+    );
+    public static final RegistryObject<Item> HEART_ICE_ITEM = ITEMS.register("heart_ice",
+        () -> new BlockItem(HEART_ICE.get(), new Item.Properties().setId(ITEMS.key("heart_ice")))
+    );
+    /** 冰弹：冰雪女皇第二式弹射物的渲染物品（不进创造栏） */
+    public static final RegistryObject<Item> ICE_BOLT = ITEMS.register("ice_bolt",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("ice_bolt")))
+    );
+    /** 冰弹实体：冰雪女皇周身发射的冰晶抛射物 */
+    public static final RegistryObject<EntityType<IceBoltEntity>> ICE_BOLT_ENTITY =
+        ENTITY_TYPES.register("ice_bolt",
+            () -> EntityType.Builder.<IceBoltEntity>of(IceBoltEntity::new, MobCategory.MISC)
+                .sized(0.3F, 0.3F)
+                .clientTrackingRange(4)
+                .updateInterval(10)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("ice_bolt")))
+        );
+    /**
+     * 「恸哭吧，霜天中的小世界。」：冰系技能武器。
+     * 右键向前方释放冰锥（空手攻击力 ×8）；按住 1.5 秒蓄力冻结周围 70 格；
+     * 左键锁定敌人并在其头顶降下雪方块（每块 ×4）。周围 70 格内冰/蓝冰足够多时全面强化。
+     */
+    public static final RegistryObject<Item> WEEPING_FROST = ITEMS.register("weeping_frost",
+        () -> new WeepingFrostItem(new Item.Properties()
+            .setId(ITEMS.key("weeping_frost"))
+            .sword(ToolMaterial.DIAMOND, 3.0F, -2.4F)
+            .durability(1200)
+            .fireResistant())
+    );
+    /** 左键技能生成的下落雪方块实体 */
+    public static final RegistryObject<EntityType<SnowCrushEntity>> SNOW_CRUSH =
+        ENTITY_TYPES.register("snow_crush",
+            () -> EntityType.Builder.<SnowCrushEntity>of(SnowCrushEntity::new, MobCategory.MISC)
+                .sized(0.85F, 0.85F)
+                .clientTrackingRange(4)
+                .updateInterval(2)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("snow_crush")))
+        );
+    /** 冰原皇冠修复材料：冰原之心 */
+    public static final TagKey<Item> ICE_CROWN_REPAIR =
+        TagKey.create(Registries.ITEM, id("ice_crown_repair"));
+    public static final ResourceKey<EquipmentAsset> ICE_CROWN_EQUIPMENT_ASSET =
+        ResourceKey.create(EquipmentAssets.ROOT_ID, id("ice_crown"));
+    /** 冰原皇冠盔甲材料：头盔护甲 4、附魔亲和 18、钻石装备音效、冰原之心修复（另设不可破坏） */
+    public static final ArmorMaterial ICE_CROWN_ARMOR_MATERIAL = new ArmorMaterial(
+        37,
+        Map.of(
+            ArmorType.HELMET, 4,
+            ArmorType.BODY, 4
+        ),
+        18,
+        SoundEvents.ARMOR_EQUIP_DIAMOND,
+        0.0F,
+        0.0F,
+        ICE_CROWN_REPAIR,
+        ICE_CROWN_EQUIPMENT_ASSET
+    );
+    /**
+     * 冰原皇冠：击败冰雪女皇必定掉落。头部装备后 +4 护甲、免疫寒冷，并可潜行 + 空手右键召唤暴风雪。
+     * 不可破坏（UNBREAKABLE），避免这件唯一性装备被消耗。
+     */
+    public static final RegistryObject<Item> ICE_CROWN = ITEMS.register("ice_crown",
+        () -> new IceCrownItem(new Item.Properties()
+            .setId(ITEMS.key("ice_crown"))
+            .stacksTo(1)
+            .humanoidArmor(ICE_CROWN_ARMOR_MATERIAL, ArmorType.HELMET)
+            .component(DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE))
+    );
+
     /** 石化石像鬼方块：仅保留注册以兼容早期存档残留方块，新生成的石像鬼白天不再放置（脚底直接贴地） */
     public static final RegistryObject<Block> PETRIFIED_GARGOYLE = BLOCKS.register("petrified_gargoyle",
         () -> new PetrifiedGargoyleBlock(BlockBehaviour.Properties.of()
@@ -1403,6 +1615,16 @@ public final class EndReverie {
                 output.accept(OGNA_SPAWN_EGG.get());
                 output.accept(ENDER_SPRITE_SPAWN_EGG.get());
                 output.accept(BOTTLED_ENDER_SPRITE.get());
+                output.accept(DOMKALI_WORM_SPAWN_EGG.get());
+                output.accept(DOMKALI_WORM_SPAWN_EGG_GREEN.get());
+                output.accept(DOMKALI_STAFF.get());
+                output.accept(ICE_QUEEN_SPAWN_EGG.get());
+                output.accept(DESPAIR_ICE_SCULPTURE_SPAWN_EGG.get());
+                output.accept(ICE_CHANDELIER_ITEM.get());
+                output.accept(ICE_WALL_LAMP_ITEM.get());
+                output.accept(CASTLE_ICE_ITEM.get());
+                output.accept(HEART_ICE_ITEM.get());
+                output.accept(ICE_CROWN.get());
                 // 怪力药水：永久怪力
                 output.accept(MIGHTY_BREW_BASE.get());
                 output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
@@ -1428,6 +1650,7 @@ public final class EndReverie {
                 output.accept(TEMPERED_CRYSTAL.get());
                 output.accept(BOUNDARY_LIGHT_HILT.get());
                 output.accept(BOUNDARY_LIGHT.get());
+                output.accept(WEEPING_FROST.get());
                 output.accept(VIOLET_SURGE.get());
                 output.accept(IRON_WILL.get());
                 // 宝石与矿石（新材料默认进神匠栏）
@@ -1470,6 +1693,8 @@ public final class EndReverie {
                 output.accept(WEREWOLF_FUR.get());
                 output.accept(GARGOYLE_CORE.get());
                 output.accept(GARGOYLE_HORN.get());
+                output.accept(ICE_HEART.get());
+                output.accept(FROST_HORN.get());
                 output.accept(OGNA_SCALE.get());
                 output.accept(OGNA_HORN.get());
                 output.accept(DRAGON_SINEW.get());
@@ -1529,12 +1754,20 @@ public final class EndReverie {
                 id("werewolf_den"), () -> WerewolfDenStructure.TYPE);
             event.register(net.minecraft.core.registries.Registries.STRUCTURE_PIECE,
                 id("werewolf_den_piece"), () -> WerewolfDenPiece.TYPE);
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_TYPE,
+                id("ice_castle"), () -> IceCastleStructure.TYPE);
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_PIECE,
+                id("ice_castle_piece"), () -> IceCastlePiece.TYPE);
         });
 
         // 空手右键巨浪的客户端→服务端网络通道
         OceanWaveNetwork.register();
         // 玻璃瓶捕捉末影精灵的客户端→服务端网络通道（多人延迟下服务端位置判定兜底）
         EnderSpriteCatchNetwork.register();
+        // 冰雪女皇交易界面的兑换请求通道
+        IceQueenTradeNetwork.register();
+        // 冰原皇冠召唤暴风雪（潜行 + 空手右键空气）的客户端→服务端网络通道
+        IceCrownNetwork.register();
 
         // Register the commonSetup method for modloading
         FMLCommonSetupEvent.getBus(modBusGroup).addListener(this::commonSetup);
@@ -1631,6 +1864,11 @@ public final class EndReverie {
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MojunCombat::onPlayerTick);
         LivingHurtEvent.BUS.addListener(MojunCombat::onHurt);
         LivingDeathEvent.BUS.addListener(MojunCombat::onDeath);
+        // 恸哭吧，霜天中的小世界。：左键锁定通知 + 蓄力计时 + 冰锥伤害/世界冻结分帧结算
+        WeepingFrostNetwork.register();
+        PlaceableBottleVisualSync.register();
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(WeepingFrostCombat::onPlayerTick);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(WeepingFrostCombat::onLevelTick);
         // 墨均：右键御剑飞行（惯性、每 10 格耗 1 耐久、退出免摔落、撞击套钻石长矛速度伤害）
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MojunFlight::onPlayerTick);
         net.minecraftforge.event.entity.living.LivingFallEvent.BUS.addListener(MojunFlight::onLivingFall);
@@ -1696,6 +1934,10 @@ public final class EndReverie {
         LivingDropsEvent.BUS.addListener(TulomeroDropEvents::onTulomeroDrops);
         // 海龙欧格娜掉落：海龙鳞片 3~4、欧格娜之角 50% 1 个
         LivingDropsEvent.BUS.addListener(OgnaDropEvents::onOgnaDrops);
+        // 绝望冰雕掉落：霜降石角 50% 1 个
+        LivingDropsEvent.BUS.addListener(DespairIceSculptureDropEvents::onDrops);
+        // 多姆卡利虫：击杀野外个体必掉多姆卡利之杖
+        LivingDropsEvent.BUS.addListener(DomkaliWormDropEvents::onDrops);
 
         // 狂暴末影人：2% 极低概率直接掉影化粉（主链路仍是研钵 + 工作台）
         LivingDropsEvent.BUS.addListener(FrenziedEndermanDropEvents::onFrenziedEndermanDrops);
@@ -1719,9 +1961,19 @@ public final class EndReverie {
         net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(WerewolfPopulation::onFinalizeSpawn);
         net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(TulomeroPopulation::onFinalizeSpawn);
         net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(OgnaPopulation::onFinalizeSpawn);
+        // 绝望冰雕：自然生成逐只把关，每片冰原（96 格内）最多 2 只
+        net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(DespairIceSculptureEntity::onFinalizeSpawn);
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(OgnaPopulation::onServerTick);
         // 图洛美罗墨汁云：持续堆积墨鱼墨汁粒子并遮蔽视线
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(TulomeroInkClouds::onServerTick);
+        // 冰雪城堡：宫殿防刷怪、女皇掉落冰原皇冠、暴风雪驱动、皇冠免疫寒冷与召唤暴风雪
+        net.minecraftforge.event.entity.living.MobSpawnEvent.PositionCheck.BUS.addListener(IceCastleGuardEvents::onPositionCheck);
+        LivingDropsEvent.BUS.addListener(IceCastleGuardEvents::onLivingDrops);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(IceCastleGuardEvents::onPlayerTick);
+        net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(IceCastleGuardEvents::onServerTick);
+        PlayerInteractEvent.RightClickEmpty.BUS.addListener(IceCastleGuardEvents::onRightClickEmpty);
+        PlayerInteractEvent.RightClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) IceCastleGuardEvents::onRightClickBlock);
 
         // 石晶：末影水晶爆炸炸掉花岗岩/闪长岩/安山岩/凝灰岩/玄武岩时小概率掉落
         net.minecraftforge.event.level.ExplosionEvent.Detonate.BUS.addListener(ModEvents::onEndCrystalExplosion);
@@ -1748,6 +2000,9 @@ public final class EndReverie {
         event.put(OGNA.get(), OgnaEntity.createAttributes().build());
         event.put(END_GUARDIAN.get(), EnderGuardianEntity.createAttributes().build());
         event.put(ENDER_SPRITE.get(), EnderSpriteEntity.createAttributes().build());
+        event.put(DOMKALI_WORM.get(), DomkaliWormEntity.createAttributes().build());
+        event.put(ICE_QUEEN.get(), IceQueenEntity.createAttributes().build());
+        event.put(DESPAIR_ICE_SCULPTURE.get(), DespairIceSculptureEntity.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -1786,6 +2041,16 @@ public final class EndReverie {
             net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
             EnderSpriteEntity::checkEnderSpriteSpawnRules,
             SpawnPlacementRegisterEvent.Operation.REPLACE);
+        // 多姆卡利虫：暂未配置自然生成群系（仅刷怪蛋 / 法杖召唤），先登记常规地面生成规则备用
+        event.register(DOMKALI_WORM.get(), SpawnPlacementTypes.ON_GROUND,
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            net.minecraft.world.entity.monster.Monster::checkMonsterSpawnRules,
+            SpawnPlacementRegisterEvent.Operation.REPLACE);
+        // 绝望冰雕：冰原群系地表 1~2 只（附近 96 格已有 2 只则不再生成），白天也可生成
+        event.register(DESPAIR_ICE_SCULPTURE.get(), SpawnPlacementTypes.ON_GROUND,
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            DespairIceSculptureEntity::checkSpawnRules,
+            SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 
     /** 注册模型层（客户端） */
@@ -1801,6 +2066,9 @@ public final class EndReverie {
         event.registerLayerDefinition(OgnaModel.LAYER_LOCATION, OgnaModel::createBodyLayer);
         event.registerLayerDefinition(EnderGuardianModel.LAYER_LOCATION, EnderGuardianModel::createBodyLayer);
         event.registerLayerDefinition(EnderSpriteModel.LAYER_LOCATION, EnderSpriteModel::createBodyLayer);
+        event.registerLayerDefinition(DomkaliWormModel.LAYER_LOCATION, DomkaliWormModel::createBodyLayer);
+        event.registerLayerDefinition(IceQueenModel.LAYER_LOCATION, IceQueenModel::createBodyLayer);
+        event.registerLayerDefinition(DespairIceSculptureModel.LAYER_LOCATION, DespairIceSculptureModel::createBodyLayer);
     }
 
     /** 注册实体渲染器（客户端） */
@@ -1808,6 +2076,7 @@ public final class EndReverie {
         event.registerEntityRenderer(LOWER_VAMPIRE.get(), LowerVampireRenderer::new);
         event.registerEntityRenderer(ADVANCED_VAMPIRE.get(), AdvancedVampireRenderer::new);
         event.registerBlockEntityRenderer(BOUNDARY_LIGHT_HILT_BE.get(), BoundaryLightHiltRenderer::new);
+        event.registerBlockEntityRenderer(PLACED_BOTTLE_BE.get(), PlaceableBottleRenderer::new);
         event.registerEntityRenderer(BLOODTHIRSTY_BAT.get(),
             net.minecraft.client.renderer.entity.BatRenderer::new);
         event.registerEntityRenderer(MAGIC_ORB_ENTITY.get(),
@@ -1823,10 +2092,19 @@ public final class EndReverie {
         event.registerEntityRenderer(OGNA.get(), OgnaRenderer::new);
         event.registerEntityRenderer(END_GUARDIAN.get(), EnderGuardianRenderer::new);
         event.registerEntityRenderer(ENDER_SPRITE.get(), EnderSpriteRenderer::new);
+        event.registerEntityRenderer(DOMKALI_WORM.get(), DomkaliWormRenderer::new);
+        event.registerEntityRenderer(ICE_QUEEN.get(), IceQueenRenderer::new);
+        event.registerEntityRenderer(DESPAIR_ICE_SCULPTURE.get(), DespairIceSculptureRenderer::new);
         // 水炮体积在 4 倍雪球基础上再放大 3 倍 → 12 倍
         event.registerEntityRenderer(OGNA_WATER_CANNON.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 12.0F, true));
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
+        // 冰弹：冰雪女皇周身发射的冰弹（外观为 ICE_BOLT 物品，缩小版抛射物）
+        event.registerEntityRenderer(ICE_BOLT_ENTITY.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
+        // 恸哭雪块：左键技能从敌人头顶落下的雪方块（外观为雪块物品模型）
+        event.registerEntityRenderer(SNOW_CRUSH.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.1F, true));
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
@@ -1871,6 +2149,10 @@ public final class EndReverie {
                 net.minecraft.client.gui.screens.MenuScreens.register(
                     QUENCH_TABLE_MENU.get(), QuenchTableScreen::new);
 
+                // 冰雪女皇交易 GUI
+                net.minecraft.client.gui.screens.MenuScreens.register(
+                    ICE_QUEEN_TRADE_MENU.get(), IceQueenTradeScreen::new);
+
                 // 银粉用 cutout 渲染层：透明区域被裁剪，呈现红石粉那样的中心点状粉末，
                 // 而不是 solid 层下一整块实心的"地毯"。
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
@@ -1893,6 +2175,11 @@ public final class EndReverie {
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
                     MO_FLUID_BLOCK.get(),
                     net.minecraft.client.renderer.chunk.ChunkSectionLayer.TRANSLUCENT);
+
+                // 含冰原之心的冰：沿用冰的半透明渲染层（内含心形贴图）
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                    HEART_ICE.get(),
+                    net.minecraft.client.renderer.chunk.ChunkSectionLayer.TRANSLUCENT);
             });
 
             // 手持银特质物品的蓝白光晕粒子
@@ -1902,6 +2189,9 @@ public final class EndReverie {
             // 墨均第一人称「抚剑入墨」动画（主手拿到即播）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 MojunClientAnimation::onClientTick);
+            // 恸哭吧，霜天中的小世界。：主手持有时的左键短按检测（发网络包给服务端锁定敌人）
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                WeepingFrostClient::onClientTick);
             net.minecraftforge.client.event.RenderHandEvent.BUS.addListener(
                 MojunClientAnimation::onRenderHand);
             net.minecraftforge.client.event.RenderArmEvent.BUS.addListener(
