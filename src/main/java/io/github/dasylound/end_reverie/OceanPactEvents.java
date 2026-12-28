@@ -1,15 +1,21 @@
 package io.github.dasylound.end_reverie;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.fml.LogicalSide;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -29,8 +35,32 @@ public final class OceanPactEvents {
     private static final Map<UUID, Long> WAVE_COOLDOWN = new HashMap<>();
     private static final Map<UUID, Long> LAST_WAVE_TICK = new HashMap<>();
     private static final long WAVE_COOLDOWN_MS = 3_000L;
+    /** 海洋庇护：水中移速 +50%（乘法总加成，最终速度 ×1.5） */
+    private static final Identifier WATER_SPEED_ID =
+        Identifier.fromNamespaceAndPath(EndReverie.MODID, "ocean_attunement_water_speed");
+    private static final AttributeModifier WATER_SPEED_MODIFIER =
+        new AttributeModifier(WATER_SPEED_ID, 0.50D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
     private OceanPactEvents() {}
+
+    /**
+     * 每 tick 维护海洋庇护的水中加速：拥有庇佑且浸在水中时挂上 +50% 移速的临时属性修饰符，
+     * 离水或失去庇佑时立刻撤销（临时修饰符不写入玩家 NBT，服务端改动会由原版属性同步包下发客户端）。
+     */
+    public static void onPlayerTick(TickEvent.PlayerTickEvent.Post event) {
+        if (event.side() != LogicalSide.SERVER) return;
+        Player player = event.player();
+        AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed == null) return;
+        boolean inWater = player.isInWater() && OceanAttunementPermanent.hasAttunement(player);
+        if (inWater) {
+            if (!speed.hasModifier(WATER_SPEED_ID)) {
+                speed.addTransientModifier(WATER_SPEED_MODIFIER);
+            }
+        } else if (speed.hasModifier(WATER_SPEED_ID)) {
+            speed.removeModifier(WATER_SPEED_ID);
+        }
+    }
 
     /** 契约覆盖的海洋生物：海龙、海妖（图洛美罗）、溺尸、守卫者（含远古守卫者） */
     public static boolean isOceanCreature(LivingEntity entity) {
@@ -81,8 +111,10 @@ public final class OceanPactEvents {
 
     /**
      * 空手右键空气（仅客户端 post）：发自定义包给服务端。
-     * 注意 Forge 只在「主手空 且 准星 HitResult 为 MISS」时才 post RightClickEmpty，
-     * 因此准星指向末影守卫等实体或方块时不会触发，需靠下面两个入口补齐。
+     * 注意 Forge 只在「准星 HitResult 为 MISS 且该手为空」时才 post RightClickEmpty。
+     * 准星指向方块或实体时不在这里处理：由 BlockUseWaveMixin / EntityInteractWaveMixin
+     * 在服务端等原版交互执行完后确认“这次右键没有产生实际交互（返回 PASS）”才掀巨浪，
+     * 因此打开箱子、开关门等有效交互不会触发。
      */
     public static void onRightClickEmpty(PlayerInteractEvent.RightClickEmpty event) {
         if (!event.getLevel().isClientSide()) return;
@@ -90,26 +122,9 @@ public final class OceanPactEvents {
         OceanWaveNetwork.sendToServer();
     }
 
-    /** 准星指向实体（如末影守卫）时：空手右键同样可掀起巨浪，且不取消原交互 */
-    public static boolean onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        if (event.getHand() != InteractionHand.MAIN_HAND) return false;
-        if (event.getLevel().isClientSide()) {
-            OceanWaveNetwork.sendToServer();
-        } else {
-            tryCast(event.getEntity(), event.getHand());
-        }
-        return false;
-    }
-
-    /** 准星指向方块时：空手右键同样可掀起巨浪，且不取消原交互 */
-    public static boolean onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getHand() != InteractionHand.MAIN_HAND) return false;
-        if (event.getLevel().isClientSide()) {
-            OceanWaveNetwork.sendToServer();
-        } else {
-            tryCast(event.getEntity(), event.getHand());
-        }
-        return false;
+    /** 服务端：方块 / 实体交互结束且未消耗右键时由 Mixin 调用 */
+    public static void tryCastFromServerInteraction(ServerPlayer player, InteractionHand hand) {
+        tryCast(player, hand);
     }
 
     /** 服务端收到客户端巨浪请求 */
@@ -125,15 +140,10 @@ public final class OceanPactEvents {
 
     private static void tryCast(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return;
+        if (player.isSpectator()) return;
         if (!(player.level() instanceof ServerLevel level)) return;
-        if (!player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()) {
-            System.out.println("[OceanWave] right-click ignored: hand not empty");
-            return;
-        }
-        if (!OceanAttunementPermanent.hasAttunement(player)) {
-            System.out.println("[OceanWave] right-click ignored: no attunement");
-            return;
-        }
+        if (!player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()) return;
+        if (!OceanAttunementPermanent.hasAttunement(player)) return;
         long now = System.currentTimeMillis();
         UUID id = player.getUUID();
         Long until = WAVE_COOLDOWN.get(id);
@@ -142,8 +152,6 @@ public final class OceanPactEvents {
         if (Long.valueOf(gameTime).equals(LAST_WAVE_TICK.get(id))) return; // 同一次右键只触发一次
         LAST_WAVE_TICK.put(id, gameTime);
         WAVE_COOLDOWN.put(id, now + WAVE_COOLDOWN_MS);
-        System.out.println("[OceanWave] cast at x=" + player.getX() + " y=" + player.getY()
-            + " z=" + player.getZ() + " yaw=" + player.getYRot());
         OceanWave.cast(level, player);
     }
 }

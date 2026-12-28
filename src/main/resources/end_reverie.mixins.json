@@ -24,7 +24,9 @@
     "ChorusPlantFeatureMixin",
     "EndCityStructureMixin",
     "StructurePiecesBuilderMixin",
-    "StructureTemplateMixin"
+    "StructureTemplateMixin",
+    "BlockUseWaveMixin",
+    "EntityInteractWaveMixin"
   ],
   "client": [
     "SilverFoilMixin",
