@@ -181,7 +181,7 @@
   "item.end_reverie.end_stone_gate": "End Stone Gate",
   "fluid.end_reverie.mo": "Mo",
   "block.end_reverie.mo_fluid": "Mo",
-  "attribute.end_reverie.undead_resistance": "Undead Attribute Resistance",
+  "attribute.name.end_reverie.undead_resistance": "Undead Attribute Resistance",
   "item.end_reverie.bailing_alloy": "Bailing Alloy",
   "item.end_reverie.bailing_boots": "Bailing Alloy Boots",
   "item.end_reverie.bailing_chestplate": "Bailing Alloy Chestplate",

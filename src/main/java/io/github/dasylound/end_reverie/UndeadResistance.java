@@ -28,7 +28,7 @@ public final class UndeadResistance {
 
     public static final RegistryObject<Attribute> UNDEAD_RESISTANCE = ATTRIBUTES.register(
         "undead_resistance",
-        () -> new Attribute("end_reverie.undead_resistance", 0.0) {}
+        () -> new Attribute("attribute.name.end_reverie.undead_resistance", 0.0) {}
             .setSyncable(true)
             .setSentiment(Attribute.Sentiment.POSITIVE)
     );

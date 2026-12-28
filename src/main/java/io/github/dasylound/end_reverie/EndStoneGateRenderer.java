@@ -28,14 +28,18 @@ public class EndStoneGateRenderer implements BlockEntityRenderer<EndStoneGateBlo
     @Override
     public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
         if (state.blockState == null || state.blockState.getValue(EndStoneGateBlock.SLOT) != 0) return;
-        pose.pushPose();
-        pose.translate(0.0F, 0.0F, 0.5F);
-        float yaw = EndStoneGateBlock.facingYaw(state.blockState.getValue(EndStoneGateBlock.FACING))
+        var facing = state.blockState.getValue(EndStoneGateBlock.FACING);
+        // 门轴位于锚点格靠外的一条竖边，门板从门轴沿 widthDirection 展开 2 格、高 3 格、厚 0.5 格
+        float hingeX = EndStoneGateBlock.hingeX(facing);
+        float hingeZ = EndStoneGateBlock.hingeZ(facing);
+        float yaw = EndStoneGateBlock.facingYaw(facing)
             + state.blockState.getValue(EndStoneGateBlock.ANGLE) * 45.0F;
+        pose.pushPose();
+        pose.translate(hingeX, 0.0F, hingeZ);
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
-        pose.translate(0.0F, 0.0F, -0.5F);
-        // 模型本体为 1×1×0.5 格，缩放到 2 格宽 × 3 格高
+        // 模型为 1×1×0.5 格：X 放大到 2 格宽、Y 放大到 3 格高，厚度居中于门板平面
         pose.scale(2.0F, 3.0F, 1.0F);
+        pose.translate(0.0F, 0.0F, -0.25F);
         Minecraft mc = Minecraft.getInstance();
         collector.submitBlockModel(pose, ItemBlockRenderTypes.getRenderType(state.blockState),
             mc.getBlockRenderer().getBlockModel(state.blockState), 1.0F, 1.0F, 1.0F,
