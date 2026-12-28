@@ -104,3 +104,7 @@
   ```
 - 产出 jar：`build/libs/end_reverie-0.3.0.jar`（**jar 不进 git**）。
 - 架构决定：主体是**一个模组持续更新**，未来扩展做 DLC，不拆成多个配套模组；章节内容用标签 / 开关控制，不要按章节拆 modid。
+
+## 渲染踩坑（补充）
+
+30. **`CubeListBuilder.addBox` 带 `CubeDeformation` 的 9 参重载最后两个 float 是 UV 缩放**（默认 `1.0F, 1.0F`），传 `0.0F, 0.0F` 会让每个面 UV 面积坍缩成 0、只采样 `texOffs` 角上那一个像素；若该像素透明，整个立方体就完全看不见。末影龙重铸模型曾因此整条龙不可见，已把 `DragonMeshFactory` 全部改回 `1.0F, 1.0F`。
