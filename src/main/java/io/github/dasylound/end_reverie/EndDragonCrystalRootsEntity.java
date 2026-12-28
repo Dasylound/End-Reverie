@@ -10,15 +10,13 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 /**
- * 终焉根须生长器：从爆炸中心朝四周八个方向按根须状随机蜿蜒生长，
- * 每秒每方向填充 2 个方块（黑曜石 / 哭泣的黑曜石 / 末地石），持续 5 秒。
- * 8 个方向的前端坐标写入 NBT，重启后仍可继续生长。
+ * 终焉根须生长器：从爆炸中心朝四周八个方向按根须状随机蜿蜒贴地生长，
+ * 每秒每方向主根推进 2 格，附带侧向分叉与向上结晶尖刺，持续 5 秒。
+ * 方块池：黑曜石 / 哭泣的黑曜石 / 末地石；前端坐标写入 NBT，重启后仍可继续生长。
  */
 public class EndDragonCrystalRootsEntity extends Entity {
     private static final int DIRECTIONS = 8;
@@ -115,45 +113,67 @@ public class EndDragonCrystalRootsEntity extends Entity {
     }
 
     private void growOneStep(ServerLevel level, int second) {
-        int half = EndDragonCrystalSpec.CLEAR_HALF_EXTENT;
-        int minY = level.getMinY() + 1;
-        int maxY = level.getMaxY() - 1;
-        int maxReach = half + 3;
+        int maxReach = EndDragonCrystalSpec.ROOTS_MAX_REACH;
+        int placed = 0;
 
         for (int d = 0; d < DIRECTIONS; d++) {
             BlockPos tip = this.tips[d];
             int dx = EndDragonCrystalSpec.ROOT_DIR_X[d];
             int dz = EndDragonCrystalSpec.ROOT_DIR_Z[d];
             for (int n = 0; n < EndDragonCrystalSpec.ROOTS_PER_DIRECTION_PER_SECOND; n++) {
-                // 根须状：主方向推进 2 格，横向随机偏移 -1..1，高度随机起伏 -1..1
+                // 根须状：主方向推进 1 格 + 横向随机偏移，贴着坑底/岩壁高度生长
                 int side = level.getRandom().nextInt(3) - 1;
-                int dy = level.getRandom().nextInt(3) - 1;
-                BlockPos target = new BlockPos(
-                    tip.getX() + dx * 2 - dz * side,
-                    tip.getY() + dy,
-                    tip.getZ() + dz * 2 + dx * side);
-                if (Math.abs(target.getX() - this.center.getX()) > maxReach
-                    || Math.abs(target.getZ() - this.center.getZ()) > maxReach
-                    || target.getY() < minY || target.getY() > maxY) continue;
+                int tx = tip.getX() + dx - dz * side;
+                int tz = tip.getZ() + dz + dx * side;
+                if (Math.abs(tx - this.center.getX()) > maxReach
+                    || Math.abs(tz - this.center.getZ()) > maxReach) continue;
 
-                BlockState state = level.getBlockState(target);
-                if (!state.isAir() && !state.canBeReplaced()) continue;
+                int groundY = EndDragonCrystalBlast.surfaceBelow(level, tx, tz, this.center.getY() + 2);
+                BlockPos main = new BlockPos(tx, groundY, tz);
+                if (!EndDragonCrystalBlast.placeRoot(level, main)) continue;
+                placed++;
+                sparkle(level, main);
 
-                Block block = EndDragonCrystalSpec.ROOT_BLOCKS.get(
-                    level.getRandom().nextInt(EndDragonCrystalSpec.ROOT_BLOCKS.size()));
-                level.setBlock(target, block.defaultBlockState(), 3);
-                this.tips[d] = target;
-                level.sendParticles(ParticleTypes.PORTAL,
-                    target.getX() + 0.5D, target.getY() + 0.5D, target.getZ() + 0.5D,
-                    4, 0.25D, 0.25D, 0.25D, 0.02D);
-                level.sendParticles(ParticleTypes.END_ROD,
-                    target.getX() + 0.5D, target.getY() + 0.5D, target.getZ() + 0.5D,
-                    2, 0.2D, 0.2D, 0.2D, 0.01D);
+                // 侧向分叉：让根须呈分杈蔓延而非笔直一条线
+                if (level.getRandom().nextFloat() < EndDragonCrystalSpec.ROOTS_SIDE_BRANCH_CHANCE) {
+                    int branchSide = level.getRandom().nextBoolean() ? 1 : -1;
+                    int bx = tx - dz * branchSide;
+                    int bz = tz + dx * branchSide;
+                    if (Math.abs(bx - this.center.getX()) <= maxReach
+                        && Math.abs(bz - this.center.getZ()) <= maxReach) {
+                        int by = EndDragonCrystalBlast.surfaceBelow(level, bx, bz, this.center.getY() + 2);
+                        if (EndDragonCrystalBlast.placeRoot(level, new BlockPos(bx, by, bz))) {
+                            placed++;
+                        }
+                    }
+                }
+
+                // 向上结晶尖刺：黑曜石岩脊隆起
+                if (level.getRandom().nextFloat() < EndDragonCrystalSpec.ROOTS_SPIKE_CHANCE) {
+                    int h = 1 + level.getRandom().nextInt(EndDragonCrystalSpec.ROOTS_SPIKE_HEIGHT);
+                    for (int i = 1; i <= h; i++) {
+                        if (!EndDragonCrystalBlast.placeRoot(level, main.above(i))) break;
+                        placed++;
+                    }
+                }
+
+                this.tips[d] = main;
+                tip = main;
             }
         }
+
         level.playSound(null, this.center.getX(), this.center.getY(), this.center.getZ(),
-            SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 0.7F, 0.65F + second * 0.03F);
+            SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 1.0F, 0.62F + second * 0.035F);
         EndReverie.logInfo("[EndDragonCrystal] roots second " + second + "/"
-            + EndDragonCrystalSpec.ROOTS_DURATION_SECONDS);
+            + EndDragonCrystalSpec.ROOTS_DURATION_SECONDS + ", placed=" + placed);
+    }
+
+    private static void sparkle(ServerLevel level, BlockPos pos) {
+        level.sendParticles(ParticleTypes.PORTAL,
+            pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
+            4, 0.25D, 0.25D, 0.25D, 0.02D);
+        level.sendParticles(ParticleTypes.END_ROD,
+            pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
+            2, 0.2D, 0.2D, 0.2D, 0.01D);
     }
 }
