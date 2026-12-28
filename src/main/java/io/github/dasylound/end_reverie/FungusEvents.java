@@ -104,11 +104,10 @@ public final class FungusEvents {
         return false;
     }
 
-    /** 绯菌与睡菌采集较慢，适宜工具是剑。 */
+    /** 睡菌采集较慢，适宜工具是剑。 */
     public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
         BlockState state = event.getState();
-        if (!state.is(EndReverie.CRIMSON_FUNGUS_BLOCK.get())
-            && !state.is(EndReverie.SLEEPING_FUNGUS_BLOCK.get())) return;
+        if (!state.is(EndReverie.SLEEPING_FUNGUS_BLOCK.get())) return;
         boolean sword = event.getEntity().getMainHandItem().is(ItemTags.SWORDS);
         event.setNewSpeed(event.getOriginalSpeed() * (sword ? 2.0F : 0.35F));
     }

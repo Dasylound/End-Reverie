@@ -1120,13 +1120,12 @@ public final class EndReverie {
         () -> new BlockItem(THICK_CRIMSON_FUNGUS_STONE_BLOCK.get(),
             new Item.Properties().setId(ITEMS.key("thick_crimson_fungus_stone")))
     );
-    // 绯菌：不主动增殖，剑采集最快，掉落自身，接触幕转为睡菌
+    // 绯菌：石头硬度，铲子适宜，带小碰撞箱，掉落自身，接触幕转为睡菌
     public static final RegistryObject<Block> CRIMSON_FUNGUS_BLOCK = BLOCKS.register("crimson_fungus",
         () -> new CrimsonFungusBlock(BlockBehaviour.Properties.of()
             .setId(BLOCKS.key("crimson_fungus"))
             .mapColor(MapColor.COLOR_RED)
-            .strength(2.0F)
-            .noCollision()
+            .strength(1.5F, 6.0F)
             .randomTicks())
     );
     public static final RegistryObject<Item> CRIMSON_FUNGUS_ITEM = ITEMS.register("crimson_fungus",
