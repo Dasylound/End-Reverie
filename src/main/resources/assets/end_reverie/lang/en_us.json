@@ -220,5 +220,18 @@
   "item.end_reverie.parry_halberd": "Parry Halberd",
   "item.end_reverie.end_shuriken": "Ender Shuriken",
   "effect.end_reverie.gravity": "Gravity",
-  "item.end_reverie.moon_palace_bow": "Moon Palace Cloud-Catcher"
+  "item.end_reverie.moon_palace_bow": "Moon Palace Cloud-Catcher",
+  "block.end_reverie.blackwood_log": "Blackwood",
+  "item.end_reverie.blackwood_log": "Blackwood",
+  "block.end_reverie.blackwood_leaves": "Blackwood Leaves",
+  "item.end_reverie.blackwood_leaves": "Blackwood Leaves",
+  "block.end_reverie.blackwood_burl": "Blackwood Burl",
+  "item.end_reverie.blackwood_burl": "Blackwood Burl",
+  "block.end_reverie.blackwood_planks": "Blackwood Planks",
+  "item.end_reverie.blackwood_planks": "Blackwood Planks",
+  "block.end_reverie.blackwood_trapdoor": "Blackwood Trapdoor",
+  "item.end_reverie.blackwood_trapdoor": "Blackwood Trapdoor",
+  "item.end_reverie.blackwood_ingot": "Blackwood Ingot",
+  "item.end_reverie.blackwood_pill": "Blackwood Essence Pill",
+  "subtitles.block.end_reverie.blackwood_drum": "Blackwood Burl drums"
 }

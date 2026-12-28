@@ -123,6 +123,7 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
         if (nearEndCity(level, origin)) return false;
         int radius = 6 + random.nextInt(4);
         List<BlockPos> edge = new ArrayList<>();
+        List<BlockPos> surface = new ArrayList<>();
         BlockState stone = EndReverie.CRIMSON_FUNGUS_STONE_BLOCK.get().defaultBlockState();
         BlockState fungus = EndReverie.CRIMSON_FUNGUS_BLOCK.get().defaultBlockState();
         for (int dx = -radius; dx <= radius; dx++) {
@@ -135,6 +136,7 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
                 if (y == Integer.MIN_VALUE) continue;
                 BlockPos pos = new BlockPos(x, y, z);
                 level.setBlock(pos, stone, 3);
+                if (level.isEmptyBlock(pos.above())) surface.add(pos.immutable());
                 if (dist > radius - 2.0D) edge.add(pos);
                 if (random.nextFloat() < 0.008F && level.isEmptyBlock(pos.above())) {
                     level.setBlock(pos.above(), fungus, 3);
@@ -142,6 +144,10 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
             }
         }
         mergeNearbyPatches(level, origin, stone, random);
+        // 绯菌地块上少量长出黑木
+        if (!surface.isEmpty() && random.nextFloat() < 0.22F) {
+            plantTrees(level, surface, random, 1, new ArrayList<>());
+        }
         return true;
     }
 
@@ -182,6 +188,7 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
         BlockState thick = EndReverie.THICK_CRIMSON_FUNGUS_STONE_BLOCK.get().defaultBlockState();
         BlockState fungus = EndReverie.CRIMSON_FUNGUS_BLOCK.get().defaultBlockState();
         List<BlockPos> edge = new ArrayList<>();
+        List<BlockPos> surface = new ArrayList<>();
         int r = (int) Math.ceil(patchR) + 2;
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
@@ -193,6 +200,7 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
                 if (y == Integer.MIN_VALUE) continue;
                 BlockPos pos = new BlockPos(x, y, z);
                 level.setBlock(pos, dist < innerR + random.nextFloat() * 2.0D ? thick : outer, 3);
+                if (level.isEmptyBlock(pos.above())) surface.add(pos.immutable());
                 if (dist > patchR - 2.0D) edge.add(pos);
                 if (random.nextFloat() < 0.008F && level.isEmptyBlock(pos.above())) {
                     level.setBlock(pos.above(), fungus, 3);
@@ -201,9 +209,24 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
         }
 
         // 面积上限很大、深度随机且最大接近岛厚的幕湖
+        List<BlockPos> lakeTops = new ArrayList<>();
         if (!edge.isEmpty() && random.nextFloat() < 0.6F) {
             int islandThickness = columnThickness(level, centerX, centerY, centerZ);
-            generateMoLake(level, edge.get(random.nextInt(edge.size())), random, Math.max(4, islandThickness));
+            lakeTops = generateMoLake(level, edge.get(random.nextInt(edge.size())), random, Math.max(4, islandThickness));
+        }
+
+        // 绯菌地块上少量长出黑木；幕湖边长出的更多一点点
+        if (!surface.isEmpty()) {
+            List<BlockPos> planted = new ArrayList<>();
+            if (random.nextFloat() < 0.55F) {
+                plantTrees(level, surface, random, 1 + random.nextInt(2), planted);
+            }
+            if (!lakeTops.isEmpty()) {
+                List<BlockPos> lakeside = collectLakeside(surface, lakeTops);
+                if (!lakeside.isEmpty() && random.nextFloat() < 0.8F) {
+                    plantTrees(level, lakeside, random, 1 + random.nextInt(2), planted);
+                }
+            }
         }
         return true;
     }
@@ -241,7 +264,7 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     /** 幕湖：湖或小河；半径上限大，深度每列随机 1..岛厚。 */
-    private static void generateMoLake(WorldGenLevel level, BlockPos center, RandomSource random, int islandThickness) {
+    private static List<BlockPos> generateMoLake(WorldGenLevel level, BlockPos center, RandomSource random, int islandThickness) {
         boolean river = random.nextFloat() < 0.4F;
         int length = river ? 15 + random.nextInt(26) : 0;
         int radiusX = river ? 2 + random.nextInt(4) : 4 + random.nextInt(15);
@@ -294,5 +317,53 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
                 }
             }
         }
+        return filled;
+    }
+
+    /** 沿绯菌地表随机选点种黑木，彼此间隔至少 5 格；返回是否成功写入列表。 */
+    private static void plantTrees(WorldGenLevel level, List<BlockPos> candidates, RandomSource random,
+                                   int desired, List<BlockPos> planted) {
+        int count = 0;
+        for (int attempt = 0; attempt < desired * 16 && count < desired; attempt++) {
+            BlockPos ground = candidates.get(random.nextInt(candidates.size()));
+            if (!level.isEmptyBlock(ground.above())) continue;
+            if (!BlackwoodTreeFeature.isSoil(level.getBlockState(ground), true)) continue;
+            boolean tooClose = false;
+            for (BlockPos p : planted) {
+                if (Math.abs(p.getX() - ground.getX()) < 5 && Math.abs(p.getZ() - ground.getZ()) < 5) {
+                    tooClose = true;
+                    break;
+                }
+            }
+            if (tooClose) continue;
+            if (BlackwoodTreeFeature.grow(level, ground.above(), random, true)) {
+                planted.add(ground.immutable());
+                count++;
+            }
+        }
+    }
+
+    /** 从绯菌地表候选点中筛出幕湖岸旁（水平 1~3 格内有湖水的顶部）的位置。 */
+    private static List<BlockPos> collectLakeside(List<BlockPos> surface, List<BlockPos> lakeTops) {
+        java.util.Set<Long> lakeXZ = new java.util.HashSet<>();
+        for (BlockPos p : lakeTops) {
+            lakeXZ.add(packXZ(p.getX(), p.getZ()));
+        }
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos p : surface) {
+            boolean near = false;
+            for (int dx = -3; dx <= 3 && !near; dx++) {
+                for (int dz = -3; dz <= 3 && !near; dz++) {
+                    if (dx == 0 && dz == 0) continue;
+                    if (lakeXZ.contains(packXZ(p.getX() + dx, p.getZ() + dz))) near = true;
+                }
+            }
+            if (near) out.add(p);
+        }
+        return out;
+    }
+
+    private static long packXZ(int x, int z) {
+        return (((long) x) << 32) ^ (z & 0xffffffffL);
     }
 }

@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "end_reverie:cain_planks"
+    "end_reverie:cain_planks",
+    "end_reverie:blackwood_planks"
   ]
 }

@@ -220,5 +220,18 @@
   "item.end_reverie.parry_halberd": "弹反长钺",
   "item.end_reverie.end_shuriken": "末影手里剑",
   "effect.end_reverie.gravity": "重力",
-  "item.end_reverie.moon_palace_bow": "蟾宫望月夺云"
+  "item.end_reverie.moon_palace_bow": "蟾宫望月夺云",
+  "block.end_reverie.blackwood_log": "黑木",
+  "item.end_reverie.blackwood_log": "黑木",
+  "block.end_reverie.blackwood_leaves": "黑木树叶",
+  "item.end_reverie.blackwood_leaves": "黑木树叶",
+  "block.end_reverie.blackwood_burl": "黑木鼓包",
+  "item.end_reverie.blackwood_burl": "黑木鼓包",
+  "block.end_reverie.blackwood_planks": "黑木木板",
+  "item.end_reverie.blackwood_planks": "黑木木板",
+  "block.end_reverie.blackwood_trapdoor": "黑木活板门",
+  "item.end_reverie.blackwood_trapdoor": "黑木活板门",
+  "item.end_reverie.blackwood_ingot": "黑木锭",
+  "item.end_reverie.blackwood_pill": "黑木精丸",
+  "subtitles.block.end_reverie.blackwood_drum": "黑木鼓包：咚"
 }

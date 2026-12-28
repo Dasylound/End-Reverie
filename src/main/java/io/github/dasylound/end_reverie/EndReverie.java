@@ -54,6 +54,8 @@ import net.minecraft.world.level.block.DropExperienceBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.level.block.UntintedParticleLeavesBlock;
 import net.minecraft.world.level.block.grower.TreeGrower;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -122,6 +124,14 @@ public final class EndReverie {
         DeferredRegister.create(Registries.FEATURE, MODID);
     public static final RegistryObject<EndFungusFeature> CRIMSON_FUNGUS_PATCH =
         FEATURES.register("crimson_fungus_patch", EndFungusFeature::new);
+    public static final RegistryObject<BlackwoodTreeFeature> BLACKWOOD_TREE =
+        FEATURES.register("blackwood_tree", BlackwoodTreeFeature::new);
+    // 音效注册器
+    public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUND_EVENTS =
+        DeferredRegister.create(Registries.SOUND_EVENT, MODID);
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLACKWOOD_DRUM =
+        SOUND_EVENTS.register("block.blackwood_drum",
+            () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id("block.blackwood_drum")));
     // 末地城加建结构片段
     public static final DeferredRegister<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> STRUCTURE_PIECE_TYPES =
         DeferredRegister.create(Registries.STRUCTURE_PIECE, MODID);
@@ -1143,6 +1153,77 @@ public final class EndReverie {
         () -> new BlockItem(SLEEPING_FUNGUS_BLOCK.get(),
             new Item.Properties().setId(ITEMS.key("sleeping_fungus")))
     );
+    // ==================== 黑木系列 ====================
+    // 黑木：暗绿色树干带少量暗红色纹路；单独一格在末地石/绯菌岩上时作为树苗
+    public static final RegistryObject<Block> BLACKWOOD_LOG_BLOCK = BLOCKS.register("blackwood_log",
+        () -> new BlackwoodLogBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("blackwood_log"))
+            .mapColor(MapColor.COLOR_GREEN)
+            .strength(3.0F)
+            .sound(SoundType.WOOD)
+            .randomTicks())
+    );
+    public static final RegistryObject<Item> BLACKWOOD_LOG_ITEM = ITEMS.register("blackwood_log",
+        () -> new BlockItem(BLACKWOOD_LOG_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("blackwood_log")))
+    );
+    public static final RegistryObject<Block> BLACKWOOD_LEAVES_BLOCK = BLOCKS.register("blackwood_leaves",
+        () -> new BlackwoodLeavesBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("blackwood_leaves"))
+            .mapColor(MapColor.COLOR_PURPLE)
+            .strength(3.0F)
+            .sound(SoundType.GRASS)
+            .noOcclusion()
+            .randomTicks())
+    );
+    public static final RegistryObject<Item> BLACKWOOD_LEAVES_ITEM = ITEMS.register("blackwood_leaves",
+        () -> new BlockItem(BLACKWOOD_LEAVES_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("blackwood_leaves")))
+    );
+    public static final RegistryObject<Block> BLACKWOOD_BURL_BLOCK = BLOCKS.register("blackwood_burl",
+        () -> new BlackwoodBurlBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("blackwood_burl"))
+            .mapColor(MapColor.COLOR_GREEN)
+            .strength(3.0F)
+            .sound(SoundType.WOOD))
+    );
+    public static final RegistryObject<Item> BLACKWOOD_BURL_ITEM = ITEMS.register("blackwood_burl",
+        () -> new BlockItem(BLACKWOOD_BURL_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("blackwood_burl")))
+    );
+    public static final RegistryObject<Block> BLACKWOOD_PLANKS_BLOCK = BLOCKS.register("blackwood_planks",
+        () -> new Block(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("blackwood_planks"))
+            .mapColor(MapColor.COLOR_GREEN)
+            .strength(3.0F)
+            .sound(SoundType.WOOD))
+    );
+    public static final RegistryObject<Item> BLACKWOOD_PLANKS_ITEM = ITEMS.register("blackwood_planks",
+        () -> new BlockItem(BLACKWOOD_PLANKS_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("blackwood_planks")))
+    );
+    public static final RegistryObject<Block> BLACKWOOD_TRAPDOOR_BLOCK = BLOCKS.register("blackwood_trapdoor",
+        () -> new TrapDoorBlock(BlockSetType.SPRUCE, BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("blackwood_trapdoor"))
+            .mapColor(MapColor.COLOR_GREEN)
+            .strength(3.0F)
+            .sound(SoundType.WOOD)
+            .noOcclusion())
+    );
+    public static final RegistryObject<Item> BLACKWOOD_TRAPDOOR_ITEM = ITEMS.register("blackwood_trapdoor",
+        () -> new BlockItem(BLACKWOOD_TRAPDOOR_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("blackwood_trapdoor")))
+    );
+    // 黑木锭：由黑木在砂轮加工而来（材料）
+    public static final RegistryObject<Item> BLACKWOOD_INGOT = ITEMS.register("blackwood_ingot",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("blackwood_ingot")))
+    );
+    // 黑木精丸：白色小果子，可食用
+    public static final RegistryObject<Item> BLACKWOOD_PILL = ITEMS.register("blackwood_pill",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("blackwood_pill"))
+            .food(new net.minecraft.world.food.FoodProperties(4, 0.4F, false)))
+    );
+
     // 幕：深色半透明高粘稠低重力液体，流动幕不生成幕源，桶舀不了
     public static final RegistryObject<MoFluid.Type> MO_FLUID_TYPE =
         FLUID_TYPES.register("mo", MoFluid.Type::new);
@@ -1646,6 +1727,14 @@ public final class EndReverie {
                 output.accept(CRIMSON_FUNGUS_ITEM.get());
                 output.accept(SLEEPING_FUNGUS_ITEM.get());
                 output.accept(ROLLING_MO.get());
+                // 黑木系列
+                output.accept(BLACKWOOD_LOG_ITEM.get());
+                output.accept(BLACKWOOD_LEAVES_ITEM.get());
+                output.accept(BLACKWOOD_BURL_ITEM.get());
+                output.accept(BLACKWOOD_PLANKS_ITEM.get());
+                output.accept(BLACKWOOD_TRAPDOOR_ITEM.get());
+                output.accept(BLACKWOOD_INGOT.get());
+                output.accept(BLACKWOOD_PILL.get());
                 // 刷怪蛋
                 output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
                 output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
@@ -1735,6 +1824,7 @@ public final class EndReverie {
         FLUIDS.register(modBusGroup);
         FLUID_TYPES.register(modBusGroup);
         FEATURES.register(modBusGroup);
+        SOUND_EVENTS.register(modBusGroup);
         STRUCTURE_PIECE_TYPES.register(modBusGroup);
         // 都蓝眼眸：玩家 capability（永久属性增益次数）
         net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent.getBus(modBusGroup)
@@ -1820,6 +1910,9 @@ public final class EndReverie {
         net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed.BUS.addListener(FungusEvents::onBreakSpeed);
         PlayerInteractEvent.RightClickBlock.BUS.addListener(
             (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) RollingMoItem::onRightClickBlock);
+        // 黑木在砂轮加工成黑木锭
+        PlayerInteractEvent.RightClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) BlackwoodEvents::onGrindstone);
         PlayerInteractEvent.RightClickBlock.BUS.addListener(
             (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) event -> {
                 if (event.getLevel().isClientSide() || event.getEntity().isCrouching()) return false;
