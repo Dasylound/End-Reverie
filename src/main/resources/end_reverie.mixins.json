@@ -24,7 +24,8 @@
     "ChorusPlantFeatureMixin",
     "EndCityStructureMixin",
     "StructurePiecesBuilderMixin",
-    "StructureTemplateMixin"
+    "StructureTemplateMixin",
+    "EnderDragonKillDropMixin"
   ],
   "client": [
     "SilverFoilMixin",

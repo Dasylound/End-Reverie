@@ -1905,8 +1905,6 @@ public final class EndReverie {
         LivingDropsEvent.BUS.addListener(TulomeroDropEvents::onTulomeroDrops);
         // 海龙欧格娜掉落：海龙鳞片 3~4、欧格娜之角 50% 1 个
         LivingDropsEvent.BUS.addListener(OgnaDropEvents::onOgnaDrops);
-        // 末影龙必掉：龙骨 1、扭曲龙心 1、影化狂鳞 2
-        LivingDropsEvent.BUS.addListener(EnderDragonDropEvents::onEnderDragonDrops);
 
         // 狂暴末影人：2% 极低概率直接掉影化粉（主链路仍是研钵 + 工作台）
         LivingDropsEvent.BUS.addListener(FrenziedEndermanDropEvents::onFrenziedEndermanDrops);
