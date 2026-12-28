@@ -32,7 +32,8 @@ public abstract class EndCityStructureMixin {
         Optional<Structure.GenerationStub> stub = cir.getReturnValue();
         if (stub.isEmpty()) return;
         BlockPos pos = stub.get().position();
-        if (EndFungusFeature.wouldFungusOccur(context.seed(), pos.getX(), pos.getZ())) {
+        if (EndFungusFeature.isFungusIsland(context.seed(), context.chunkGenerator(),
+                context.heightAccessor(), context.randomState(), pos.getX(), pos.getZ())) {
             cir.setReturnValue(Optional.empty());
             return;
         }

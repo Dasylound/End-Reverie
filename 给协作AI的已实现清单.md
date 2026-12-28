@@ -84,12 +84,13 @@
 23. **`placed_feature` 没有 `minecraft:chance` 修饰器**：概率过滤用 `minecraft:rarity_filter`（`chance` 表示 1/N），写错会导致整个世界数据包加载失败、进不了存档。
 24. **1.21.11 物品模型是两段式**：`assets/<modid>/items/<name>.json` 必须写 `{"model":{"type":"minecraft:model","model":"<modid>:item/<name>"}}`，实际模型放 `models/item/<name>.json`；直接写旧版 `{"parent":...}` 会报 `Couldn't parse item model`。
 25. **1.21.11 API 变动**：`CompoundTag.getInt/getString/getLong` 返回 `Optional`，要 `.orElse(...)`；没有 `Blocks.CHISELED_PURPUR_BLOCK`；`ChunkStatus` 在 `net.minecraft.world.level.chunk.status`；`StructurePieceAccessor` 在 `net.minecraft.world.level.levelgen.structure`。
-26. **原版紫颂果树硬编码 `Blocks.END_STONE`**：想让新地表方块支持它，需 Mixin `ChorusPlantBlock.canSurvive`、`ChorusFlowerBlock.canSurvive` 与 `ChorusPlantFeature.place`；新增 Mixin 必须同步写入 `end_reverie.mixins.json` 与 `end_reverie.refmap.json`。
+26. **原版紫颂果树硬编码 `Blocks.END_STONE`**：想让新地表方块支持它，需 Mixin `ChorusPlantBlock.canSurvive`、`ChorusFlowerBlock.canSurvive` 与 `ChorusPlantFeature.place`；新增 Mixin 必须同步写入 `end_reverie.mixins.json` 与 `end_reverie.refmap.json`。**另**：Forge 已给紫颂方块加了 `forge:chorus_additionally_grows_on` 标签（生长/连接/存活判定都用它），把自己的地表方块加进 `data/forge/tags/block/chorus_additionally_grows_on.json` 即可让紫颂果树直接长在上面且不改地面。
+27. **`features` 阶段写方块只有 3×3 区块写入半径（`blockStateWriteRadius=1`）**：一个 `placed_feature` 只在主区块跑一次却往大范围写，会被裁成 48×48 方形/小片；跨区块的大地块要每个区块各跑一次、各自只写自己 16×16 列，用 `ChunkGenerator.getBaseHeight(x,z,WORLD_SURFACE_WG,heightAccessor,randomState)` 做跨区块地形判定，计划用 `ConcurrentHashMap` 按岛缓存。
 
 ### 构建与运行
-27. **换 jar 前确认 `javaw.exe` 未运行**：运行中覆盖 jar 会导致 `NoClassDefFoundError`（如 `RedstoneBlockerUtil`）；构建通过后直接覆盖，不备份，并校验 mods 目录 jar 与 `build/libs` 的 md5 一致（文件被占用时 `cp -f` 可能静默失败，导致仍加载旧包）。
-28. **失效代理**：若 `git fetch/push` 报 `CONNECT tunnel failed, response 502`，可临时去掉 `HTTP_PROXY` / `HTTPS_PROXY` 直连并重试（DNS 会轮换 IP，个别 IP 会 reset，多试几次即可）。
-29. **构建验证**：见 `开发辅助手册.md` 的命令；服务器跑到 `Done` 且日志无 `InvalidInjection` / `MixinApplyError` 即通过。
+28. **换 jar 前确认 `javaw.exe` 未运行**：运行中覆盖 jar 会导致 `NoClassDefFoundError`（如 `RedstoneBlockerUtil`）；构建通过后直接覆盖，不备份，并校验 mods 目录 jar 与 `build/libs` 的 md5 一致（文件被占用时 `cp -f` 可能静默失败，导致仍加载旧包）。
+29. **失效代理**：若 `git fetch/push` 报 `CONNECT tunnel failed, response 502`，可临时去掉 `HTTP_PROXY` / `HTTPS_PROXY` 直连并重试（DNS 会轮换 IP，个别 IP 会 reset，多试几次即可）。
+30. **构建验证**：见 `开发辅助手册.md` 的命令；服务器跑到 `Done` 且日志无 `InvalidInjection` / `MixinApplyError` 即通过。
 
 ---
 
