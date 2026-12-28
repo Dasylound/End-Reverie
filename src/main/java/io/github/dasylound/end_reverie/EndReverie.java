@@ -835,6 +835,12 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("shadow_frenzy_scale")))
     );
 
+    // 格式化终焉龙晶：创造栏专属纪念/合成素材，生存无法获取（无配方）
+    public static final RegistryObject<Item> FORMATTED_END_DRAGON_CRYSTAL = ITEMS.register(
+        "formatted_end_dragon_crystal",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("formatted_end_dragon_crystal"))
+            .stacksTo(64).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant())
+    );
     // 终焉龙晶：末影水晶+龙形终极材料，右键投掷 3 秒引爆，亦可继续作为合成素材
     public static final RegistryObject<Item> END_DRAGON_CRYSTAL = ITEMS.register("end_dragon_crystal",
         () -> new io.github.dasylound.end_reverie.item.EndDragonCrystalItem(
@@ -1665,8 +1671,9 @@ public final class EndReverie {
                 output.accept(MOON_PALACE_BOW.get());
                 // 葬枯枝爪
                 output.accept(WITHERED_BRANCH_CLAW.get());
-                // 终焉龙晶
+                // 终焉龙晶 & 格式化终焉龙晶（创造栏专属，生存不可获取）
                 output.accept(END_DRAGON_CRYSTAL.get());
+                output.accept(FORMATTED_END_DRAGON_CRYSTAL.get());
                 // 药水
                 output.accept(AZURE_LIFE_POTION.get());
                 output.accept(BOTTLED_ENDER_SPRITE.get());
