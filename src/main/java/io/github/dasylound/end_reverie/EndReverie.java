@@ -835,12 +835,25 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("shadow_frenzy_scale")))
     );
 
-    // 格式化终焉龙晶：创造栏专属纪念/合成素材，生存无法获取（无配方）
+    // 格式化终焉龙晶：创造栏专属，保留第一版投掷引爆效果，生存无法获取（无配方），可作合成素材
     public static final RegistryObject<Item> FORMATTED_END_DRAGON_CRYSTAL = ITEMS.register(
         "formatted_end_dragon_crystal",
-        () -> new Item(new Item.Properties().setId(ITEMS.key("formatted_end_dragon_crystal"))
-            .stacksTo(64).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant())
+        () -> new io.github.dasylound.end_reverie.item.FormattedDragonCrystalItem(
+            new Item.Properties().setId(ITEMS.key("formatted_end_dragon_crystal")))
     );
+    public static final RegistryObject<EntityType<FormattedDragonCrystalProjectile>> FORMATTED_END_DRAGON_CRYSTAL_PROJECTILE =
+        ENTITY_TYPES.register("formatted_end_dragon_crystal_projectile",
+            () -> EntityType.Builder.<FormattedDragonCrystalProjectile>of(FormattedDragonCrystalProjectile::new, MobCategory.MISC)
+                .sized(0.45F, 0.45F)
+                .clientTrackingRange(96)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("formatted_end_dragon_crystal_projectile")))
+        );
+    public static final RegistryObject<EntityType<FormattedDragonCrystalRootsEntity>> FORMATTED_END_DRAGON_CRYSTAL_ROOTS =
+        ENTITY_TYPES.register("formatted_end_dragon_crystal_roots",
+            () -> EntityType.Builder.<FormattedDragonCrystalRootsEntity>of(FormattedDragonCrystalRootsEntity::new, MobCategory.MISC)
+                .sized(0.1F, 0.1F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("formatted_end_dragon_crystal_roots")))
+        );
     // 终焉龙晶：末影水晶+龙形终极材料，右键投掷 3 秒引爆，亦可继续作为合成素材
     public static final RegistryObject<Item> END_DRAGON_CRYSTAL = ITEMS.register("end_dragon_crystal",
         () -> new io.github.dasylound.end_reverie.item.EndDragonCrystalItem(
@@ -2070,6 +2083,8 @@ public final class EndReverie {
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         event.registerEntityRenderer(WITHERED_EFFECT.get(), WitheredEffectRenderer::new);
         event.registerEntityRenderer(END_DRAGON_CRYSTAL_PROJECTILE.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
+        event.registerEntityRenderer(FORMATTED_END_DRAGON_CRYSTAL_PROJECTILE.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
