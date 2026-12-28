@@ -235,5 +235,8 @@
   "item.end_reverie.blackwood_pill": "Blackwood Essence Pill",
   "subtitles.block.end_reverie.blackwood_drum": "Blackwood Burl drums",
   "item.end_reverie.withered_branch_claw": "Funeral Withered Branch Claw",
-  "entity.end_reverie.withered_effect": "Withered Wood Manifestation"
+  "entity.end_reverie.withered_effect": "Withered Wood Manifestation",
+  "item.end_reverie.dragon_bone": "Dragon Bone",
+  "item.end_reverie.twisted_dragon_heart": "Twisted Dragon Heart",
+  "item.end_reverie.shadow_frenzy_scale": "Shadow Frenzy Scale"
 }

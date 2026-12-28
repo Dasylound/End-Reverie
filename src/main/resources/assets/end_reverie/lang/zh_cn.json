@@ -235,5 +235,8 @@
   "item.end_reverie.blackwood_pill": "黑木精丸",
   "subtitles.block.end_reverie.blackwood_drum": "黑木鼓包：咚",
   "item.end_reverie.withered_branch_claw": "葬枯枝爪",
-  "entity.end_reverie.withered_effect": "枯木异象"
+  "entity.end_reverie.withered_effect": "枯木异象",
+  "item.end_reverie.dragon_bone": "龙骨",
+  "item.end_reverie.twisted_dragon_heart": "扭曲龙心",
+  "item.end_reverie.shadow_frenzy_scale": "影化狂鳞"
 }
