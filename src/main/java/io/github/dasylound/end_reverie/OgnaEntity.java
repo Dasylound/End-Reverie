@@ -185,6 +185,11 @@ public class OgnaEntity extends PathfinderMob {
     /** 判断是否为远海：水深至少 minDepth 格，且周围 32 格内没有干燥陆地列 */
     public static boolean isOpenDeepSea(net.minecraft.world.level.ServerLevelAccessor level,
                                         BlockPos pos, int minDepth) {
+        // 狐猫优化版补丁：周围区块未加载时直接放弃本次生成判定，杜绝主线程同步加载区块卡顿
+        if (level instanceof net.minecraft.server.level.ServerLevel server
+            && !OgnaChunkGuard.areaLoaded(server, pos)) {
+            return false;
+        }
         for (int y = pos.getY(); y < pos.getY() + minDepth && y < level.getHeight(); y++) {
             if (!level.getFluidState(pos.atY(y)).is(FluidTags.WATER)) return false;
         }

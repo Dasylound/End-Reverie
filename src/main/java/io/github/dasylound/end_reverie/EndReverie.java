@@ -2358,6 +2358,11 @@ public final class EndReverie {
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
         event.registerEntityRenderer(FORMATTED_END_DRAGON_CRYSTAL_PROJECTILE.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
+        // 狐猫优化版补丁：补齐终焉龙晶/格式化终焉龙晶根须实体渲染器，避免生成根须时崩溃
+        event.registerEntityRenderer(END_DRAGON_CRYSTAL_ROOTS.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
+        event.registerEntityRenderer(FORMATTED_END_DRAGON_CRYSTAL_ROOTS.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.5F, true));
         event.registerEntityRenderer(ENDMAN_SERVANT.get(), EndermanServantRenderer::new);
         event.registerEntityRenderer(FRENZIED_ENDMAN_SERVANT.get(), EndermanServantRenderer::new);
         event.registerEntityRenderer(ENDERMAN_STAFF_PEARL.get(),
