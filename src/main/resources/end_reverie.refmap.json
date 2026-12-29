@@ -96,6 +96,11 @@
     "EntityInteractWaveMixin": {
       "method:interactOn": "interactOn"
     },
+    "TheEndBiomeSourceMixin": {
+      "method:create": "create",
+      "method:collectPossibleBiomes": "collectPossibleBiomes",
+      "method:getNoiseBiome": "getNoiseBiome"
+    },
     "EnderDragonKillDropMixin": {
       "method:kill": "kill"
     }
