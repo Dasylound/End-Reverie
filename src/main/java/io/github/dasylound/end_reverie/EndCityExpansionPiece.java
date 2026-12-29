@@ -257,12 +257,12 @@ public class EndCityExpansionPiece extends StructurePiece {
         if (palettes == null || palettes.isEmpty()) return;
         List<StructureTemplate.StructureBlockInfo> blocks = settings.getRandomPalette(palettes, origin).blocks();
 
-        // 清掉基座列内高出地面 1~2 格的末地石凸起，避免卡进一层室内
+        // 清掉基座列内地下 1~3 格的原地末地石：地下室室内（模板 y=1~3）是空气，但代码跳过空气不写，这里负责把末地石清开
         for (StructureTemplate.StructureBlockInfo info : blocks) {
             if (info.pos().getY() != 0 || info.state().isAir()) continue;
             int bx = origin.getX() + info.pos().getX();
             int bz = origin.getZ() + info.pos().getZ();
-            for (int y = floorY + 1; y <= floorY + 2; y++) {
+            for (int y = floorY + 1; y <= floorY + 3; y++) {
                 BlockPos p = new BlockPos(bx, y, bz);
                 if (chunkBox.isInside(p) && level.getBlockState(p).is(Blocks.END_STONE)) {
                     level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
