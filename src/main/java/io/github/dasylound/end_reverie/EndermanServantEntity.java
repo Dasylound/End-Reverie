@@ -6,9 +6,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -36,6 +39,9 @@ public class EndermanServantEntity extends EnderMan {
     private static final String OWNER_KEY = "end_reverie_servant_owner";
     private static final String MARK_KEY = "end_reverie_servant_mark";
     private static final String FOLLOW_KEY = "end_reverie_servant_following";
+
+    /** 无归属范围伤害（如无实体来源的武器 AOE）结算期间标记当前施害者，供本类免伤判定。 */
+    private static final ThreadLocal<UUID> ACTIVE_OWNER_DAMAGE = new ThreadLocal<>();
 
     private UUID ownerId;
     private BlockPos markPos;
@@ -74,6 +80,59 @@ public class EndermanServantEntity extends EnderMan {
     @Override
     public boolean removeWhenFarAway(double distance) {
         return false;
+    }
+
+    /** 召唤者发起的无归属范围伤害期间，临时声明施害者，让仆从免伤同样生效。 */
+    public static void withOwnerDamage(UUID owner, Runnable action) {
+        if (owner == null) {
+            action.run();
+            return;
+        }
+        UUID previous = ACTIVE_OWNER_DAMAGE.get();
+        ACTIVE_OWNER_DAMAGE.set(owner);
+        try {
+            action.run();
+        } finally {
+            if (previous == null) ACTIVE_OWNER_DAMAGE.remove();
+            else ACTIVE_OWNER_DAMAGE.set(previous);
+        }
+    }
+
+    /** 供召唤者自己的范围技能快速排除己方仆从（含狂暴仆从子类）。 */
+    public static boolean isOwnedServantOf(LivingEntity candidate, UUID ownerId) {
+        return ownerId != null && candidate instanceof EndermanServantEntity servant
+            && servant.isOwnedBy(ownerId);
+    }
+
+    /** 实体是否归属召唤者：本人，或其发射的投射物、其召唤的实体（沿归属链最多追溯 4 层）。 */
+    private boolean ownedBy(Entity entity) {
+        if (entity == null || this.ownerId == null) return false;
+        if (this.ownerId.equals(entity.getUUID())) return true;
+        Entity current = entity;
+        for (int depth = 0; depth < 4; depth++) {
+            Entity parent = null;
+            if (current instanceof Projectile projectile) parent = projectile.getOwner();
+            else if (current instanceof OwnableEntity ownable) parent = ownable.getOwner();
+            if (parent == null) return false;
+            if (this.ownerId.equals(parent.getUUID())) return true;
+            current = parent;
+        }
+        return false;
+    }
+
+    /** 伤害是否来自召唤者本人、其投射物/爆炸/召唤物，或其正在结算的无归属范围伤害。 */
+    public boolean isDamageFromOwner(DamageSource source) {
+        if (source == null || this.ownerId == null) return false;
+        UUID active = ACTIVE_OWNER_DAMAGE.get();
+        if (active != null && this.ownerId.equals(active)) return true;
+        return ownedBy(source.getDirectEntity()) || ownedBy(source.getEntity());
+    }
+
+    /** 主人免伤结界：召唤者的一切伤害（墨均裁决、近战、光束、投射物、爆炸、范围技等）都无法伤到仆从。 */
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (isDamageFromOwner(source)) return false;
+        return super.hurtServer(level, source, amount);
     }
 
     /** 攻击命中敌人固定回复 1 点血。 */
