@@ -48,7 +48,7 @@
 - **自定义世界特征**：`EndFungusFeature` 继承 `Feature<NoneFeatureConfiguration>`，覆写 `place(FeaturePlaceContext<...>)`（1.21.11 不是 `generate`/`FeatureContext`）；经 `FEATURES`（`Registries.FEATURE`）+ `configured_feature` + `placed_feature` + `forge:add_features` biome_modifier 注入指定群系。
 - **草方块式地表扩展**：`CrimsonFungusStoneBlock.isFungusGround` 走 `end_reverie:crimson_fungus_ground` 标签，未来新群系地表方块加入该标签即可自动接入绯菌蔓延与紫颂果树生长判定。
 - **原版结构加建**：`EndCityExpansionPiece`（自定义 `StructurePiece`，注册 `STRUCTURE_PIECE_TYPES` / `Registries.STRUCTURE_PIECE`）+ `EndCityStructureMixin` 在 `generatePieces` RETURN 注入；`postProcess` 按 chunk 多次调用，布局必须由 `origin` + `seed` 确定性生成，不能依赖传入的 `RandomSource`。
-- **生物对方块反应**：`FungusEvents` 用 `EntityJoinLevelEvent` 给 `EnderMan` 挂 `Goal`（扫描附近方块做远离/吸引），`PlayerEvent.BreakSpeed` 改特定方块的手持工具倍率，`LivingDeathEvent` 做相邻方块蔓延。末影人搬起方块只认 `BlockTags.ENDERMAN_HOLDABLE`，不给该标签即不能搬起。
+- **生物对方块反应**：`FungusEvents` 用 `EntityJoinLevelEvent` 给 `EnderMan` 挂 `Goal`（仅睡菌/幕小概率吸引，已去掉对绯菌的排斥），`PlayerEvent.BreakSpeed` 改特定方块的手持工具倍率，`LivingDeathEvent` 做相邻方块蔓延。末影人搬起方块只认 `BlockTags.ENDERMAN_HOLDABLE`，不给该标签即不能搬起。
 
 ---
 

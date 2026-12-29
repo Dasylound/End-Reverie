@@ -489,14 +489,14 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
             int hgz = (int) hc;
             plan.hillX = hgx * GRID + GRID * 0.5D;
             plan.hillZ = hgz * GRID + GRID * 0.5D;
-            plan.hillR = 6.0D + rng.nextInt(8);
-            plan.hillH = 4 + rng.nextInt(6);
+            plan.hillR = 9.0D + rng.nextInt(10);
+            plan.hillH = 6 + rng.nextInt(8);
             plan.hillPhase1 = rng.nextDouble() * TAU;
             plan.hillPhase2 = rng.nextDouble() * TAU;
             double baseTop = gen.getBaseHeight((int) Math.floor(plan.hillX), (int) Math.floor(plan.hillZ),
                 Heightmap.Types.WORLD_SURFACE_WG, ha, rs) - 1.0D;
 
-            if (rng.nextFloat() < 0.65F) {
+            if (rng.nextFloat() < 0.45F) {
                 int caveCount = 1 + rng.nextInt(2);
                 CaveSpec[] caveSpecs = new CaveSpec[caveCount];
                 for (int i = 0; i < caveCount; i++) {
@@ -505,15 +505,15 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
                     double ccx = plan.hillX + Math.cos(ang) * off;
                     double ccz = plan.hillZ + Math.sin(ang) * off;
                     double ccy = baseTop + 1.0D + plan.hillH * (0.28D + 0.30D * rng.nextDouble());
-                    double crx = 1.8D + rng.nextDouble() * 2.2D;
-                    double cry = 1.2D + rng.nextDouble() * 1.3D;
-                    double crz = 1.8D + rng.nextDouble() * 2.2D;
+                    double crx = 2.2D + rng.nextDouble() * 2.8D;
+                    double cry = 1.4D + rng.nextDouble() * 1.6D;
+                    double crz = 2.2D + rng.nextDouble() * 2.8D;
                     double dir = rng.nextDouble() * TAU;
                     double outDist = plan.hillR * (0.98D + rng.nextDouble() * 0.12D);
                     double ox = plan.hillX + Math.cos(dir) * outDist;
                     double oz = plan.hillZ + Math.sin(dir) * outDist;
                     double oy = baseTop + 1.2D + rng.nextDouble() * 1.4D;
-                    double tr = 1.0D + rng.nextDouble() * 0.7D;
+                    double tr = 1.1D + rng.nextDouble() * 0.9D;
                     caveSpecs[i] = new CaveSpec(ccx, ccy, ccz, crx, cry, crz, ox, oy, oz, tr);
                 }
                 plan.caves = caveSpecs;
