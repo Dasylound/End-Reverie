@@ -2,6 +2,7 @@ package io.github.dasylound.end_reverie.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.dasylound.end_reverie.EntityRenderStateIdAccess;
+import io.github.dasylound.end_reverie.SnowlandVictoryClient;
 import io.github.dasylound.end_reverie.WeepingFrostHandRender;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
@@ -21,11 +22,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(ItemInHandLayer.class)
 public abstract class ItemInHandLayerCrystalMixin {
-    @Inject(method = "submitArmWithItem", at = @At("HEAD"))
+    @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
     private void endReverie$beginEntityHand(ArmedEntityRenderState state, ItemStackRenderState itemState,
                                             ItemStack stack, HumanoidArm arm, PoseStack poseStack,
                                             SubmitNodeCollector collector, int light, CallbackInfo ci) {
         int entityId = state instanceof EntityRenderStateIdAccess access ? access.endReverie$getEntityId() : -1;
+        // 雪国胜利之剑处于剑灵形态时，不再在手中绘制这把剑（剑已离手漂浮在玩家身边）
+        if (SnowlandVictoryClient.shouldHideHeldSword(entityId, stack)) {
+            ci.cancel();
+            return;
+        }
         WeepingFrostHandRender.beginEntityRendering(entityId);
     }
 

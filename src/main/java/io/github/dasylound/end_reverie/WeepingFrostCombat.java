@@ -73,9 +73,6 @@ public final class WeepingFrostCombat {
     private static final DustParticleOptions FROST_DUST = new DustParticleOptions(0x9FE8FF, 1.0F);
 
     private static final Map<ServerLevel, LevelState> STATES = new WeakHashMap<>();
-    private static final Map<UUID, Long> CONE_READY = new HashMap<>();
-    private static final Map<UUID, Long> CLICK_READY = new HashMap<>();
-    private static final Map<UUID, Long> FREEZE_READY = new HashMap<>();
 
     private static final class SavedBlock {
         final BlockPos pos;
@@ -127,6 +124,12 @@ public final class WeepingFrostCombat {
         final List<Restoration> restorations = new ArrayList<>();
         final List<FreezeFill> fills = new ArrayList<>();
         final List<ActiveCone> cones = new ArrayList<>();
+        /** 冷却与蓄力判定均按「世界 + 玩家」记录，避免切换存档后旧世界的时间戳把新世界的技能卡住。 */
+        final Map<UUID, Long> coneReady = new HashMap<>();
+        final Map<UUID, Long> clickReady = new HashMap<>();
+        final Map<UUID, Long> freezeReady = new HashMap<>();
+        /** 本次按住右键是否已经结算过蓄力冻结（每按住一次只触发一次）。 */
+        final Set<UUID> chargeHandled = new HashSet<>();
     }
 
     private WeepingFrostCombat() {
@@ -138,38 +141,49 @@ public final class WeepingFrostCombat {
 
     // ==================== 右键：冰锥 + 蓄力冻结 ====================
 
-    /** 右键按下的那一 tick（物品 use 里调用）：立即施放冰锥，同时开始 1.5 秒蓄力计时。 */
+    /**
+     * 右键按下的那一 tick（物品 use 里调用）：若冰锥冷却已到立即施放冰锥；
+     * 无论冰锥是否在冷却，玩家的「蓄力使用」状态都已开始计时，按住满 1.5 秒仍可触发冻结。
+     */
     public static void onUse(ServerPlayer player, ItemStack stack) {
         ServerLevel level = player.level();
         long now = level.getGameTime();
-        Long ready = CONE_READY.get(player.getUUID());
+        LevelState st = state(level);
+        UUID id = player.getUUID();
+        // 冰锥与冻结各自独立冷却，且不用原版物品冷却：原版冷却会让服务端直接拒绝 useItem，
+        // 导致冷却期间按住右键根本进不了蓄力状态（长按冻结因此「没触发」）。
+        Long ready = st.coneReady.get(id);
         if (ready != null && now < ready) {
-            // 客户端预测先于冷却同步到达时，把剩余冷却补发给客户端，保证快捷栏冷却圈准确
-            player.getCooldowns().addCooldown(stack, (int) Math.min(CONE_COOLDOWN, ready - now));
             return;
         }
         boolean enhanced = isFrozenField(level, player);
         castIceCones(player, level, enhanced, now);
-        CONE_READY.put(player.getUUID(), now + CONE_COOLDOWN);
-        player.getCooldowns().addCooldown(stack, CONE_COOLDOWN);
+        st.coneReady.put(id, now + CONE_COOLDOWN);
         consumeDurability(player, 1);
         player.swing(InteractionHand.MAIN_HAND);
     }
 
-    /** 每 tick 检查右键按住是否满 1.5 秒：满则触发 70 格世界冻结。 */
+    /**
+     * 每 tick 检查右键按住是否满 1.5 秒：满则触发一次 70 格世界冻结。
+     * 用「已满阈值 + 每次按住只结算一次」而不是恰好等于 30 tick，避免个别 tick 被跳过就永久错过触发。
+     */
     public static void onPlayerTick(TickEvent.PlayerTickEvent.Post event) {
         if (!(event.player() instanceof ServerPlayer player)) {
             return;
         }
+        LevelState st = state(player.level());
+        UUID id = player.getUUID();
         if (!player.isUsingItem()) {
+            st.chargeHandled.remove(id);
             return;
         }
         ItemStack using = player.getUseItem();
         if (!(using.getItem() instanceof WeepingFrostItem)) {
+            st.chargeHandled.remove(id);
             return;
         }
         int elapsed = using.getUseDuration(player) - player.getUseItemRemainingTicks();
-        if (elapsed == WeepingFrostItem.CHARGE_TICKS) {
+        if (elapsed >= WeepingFrostItem.CHARGE_TICKS && st.chargeHandled.add(id)) {
             castFreezeField(player);
         }
     }
@@ -334,17 +348,14 @@ public final class WeepingFrostCombat {
         ServerLevel level = player.level();
         long now = level.getGameTime();
         UUID id = player.getUUID();
+        LevelState st = state(level);
         // 长按蓄力 1.5 秒是在右键冰锥之后触发的，不能被同一次右键的 6 秒 CD 挡住；
         // 冻结只对自身独立冷却生效，成功后重新开启一轮右键攻击 CD。
-        if (now < FREEZE_READY.getOrDefault(id, 0L)) {
+        if (now < st.freezeReady.getOrDefault(id, 0L)) {
             return;
         }
-        FREEZE_READY.put(id, now + FREEZE_COOLDOWN);
-        CONE_READY.put(id, now + CONE_COOLDOWN);
-        ItemStack usingStack = player.getUseItem();
-        if (!usingStack.isEmpty()) {
-            player.getCooldowns().addCooldown(usingStack, CONE_COOLDOWN);
-        }
+        st.freezeReady.put(id, now + FREEZE_COOLDOWN);
+        st.coneReady.put(id, now + CONE_COOLDOWN);
 
         BlockPos center = player.blockPosition();
         int yLow = Math.max(level.getMinY(), center.getY() - 45);
@@ -378,7 +389,6 @@ public final class WeepingFrostCombat {
             }
         }
 
-        LevelState st = state(level);
         Restoration restoration = new Restoration(now + FREEZE_LIFETIME + 20);
         st.restorations.add(restoration);
         st.fills.add(new FreezeFill(positions, restoration));
@@ -414,7 +424,8 @@ public final class WeepingFrostCombat {
         ServerLevel level = player.level();
         long now = level.getGameTime();
         UUID id = player.getUUID();
-        if (now < CLICK_READY.getOrDefault(id, 0L)) {
+        LevelState st = state(level);
+        if (now < st.clickReady.getOrDefault(id, 0L)) {
             return;
         }
         boolean enhanced = isFrozenField(level, player);
@@ -431,7 +442,7 @@ public final class WeepingFrostCombat {
         if (target == null) {
             return;
         }
-        CLICK_READY.put(id, now + CLICK_COOLDOWN);
+        st.clickReady.put(id, now + CLICK_COOLDOWN);
         target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 80, 0, false, false));
 
         double top = target.getY() + target.getBbHeight() + 3.0D;

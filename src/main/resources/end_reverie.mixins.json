@@ -47,7 +47,8 @@
     "EntityRenderDispatcherIdMixin",
     "ItemInHandLayerCrystalMixin",
     "EnderDragonModelRebuildMixin",
-    "EnderDragonAppearanceMixin"
+    "EnderDragonAppearanceMixin",
+    "PlayerHeldSwordHideMixin"
   ],
   "server": [],
   "injectors": {

@@ -1824,6 +1824,27 @@ public final class EndReverie {
             .durability(1200)
             .fireResistant())
     );
+    /**
+     * 「于寒冬时至死不渝守护雪国的胜利之剑」（简称雪国胜利之剑）：
+     * 右键冰蓝光炮（半径 0.5 格、破方块、(基础攻击力+1)×10）；左键切换浮空剑灵实体，
+     * 自动锁定准星方向敌人，右键令其飞掠横扫，并每 5 秒自动格挡一次来袭攻击。
+     */
+    public static final RegistryObject<Item> SNOWLAND_VICTORY_SWORD = ITEMS.register("snowland_victory_sword",
+        () -> new SnowlandVictorySwordItem(new Item.Properties()
+            .setId(ITEMS.key("snowland_victory_sword"))
+            .sword(ToolMaterial.DIAMOND, 3.0F, -2.4F)
+            .durability(1600)
+            .fireResistant())
+    );
+    /** 雪国胜利之剑的剑灵实体（浮空、无敌、自动锁定与格挡） */
+    public static final RegistryObject<EntityType<SnowlandVictorySwordEntity>> SNOWLAND_VICTORY_SWORD_ENTITY =
+        ENTITY_TYPES.register("snowland_victory_sword", () -> EntityType.Builder
+            .<SnowlandVictorySwordEntity>of(SnowlandVictorySwordEntity::new, MobCategory.MISC)
+            .sized(0.6F, 0.6F)
+            .clientTrackingRange(8)
+            .updateInterval(1)
+            .build(ResourceKey.create(Registries.ENTITY_TYPE, id("snowland_victory_sword")))
+        );
     /** 左键技能生成的下落雪方块实体 */
     public static final RegistryObject<EntityType<SnowCrushEntity>> SNOW_CRUSH =
         ENTITY_TYPES.register("snow_crush",
@@ -1984,6 +2005,7 @@ public final class EndReverie {
                 output.accept(BOUNDARY_LIGHT_HILT.get());
                 output.accept(BOUNDARY_LIGHT.get());
                 output.accept(WEEPING_FROST.get());
+                output.accept(SNOWLAND_VICTORY_SWORD.get());
                 output.accept(VIOLET_SURGE.get());
                 output.accept(IRON_WILL.get());
                 output.accept(MOJUN.get());
@@ -2239,6 +2261,14 @@ public final class EndReverie {
         LivingDeathEvent.BUS.addListener(MojunCombat::onDeath);
         // 恸哭吧，霜天中的小世界。：左键锁定通知 + 蓄力计时 + 冰锥伤害/世界冻结分帧结算
         WeepingFrostNetwork.register();
+        // 雪国胜利之剑：左键切换剑灵实体（光炮与横扫走物品 use），自动格挡与近战取消
+        SnowlandVictoryNetwork.register();
+        net.minecraftforge.event.entity.living.LivingAttackEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingAttackEvent>)
+                SnowlandVictoryCombat::onLivingAttack);
+        net.minecraftforge.event.entity.player.AttackEntityEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.player.AttackEntityEvent>)
+                SnowlandVictoryCombat::onAttackEntity);
         PlaceableBottleVisualSync.register();
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(WeepingFrostCombat::onPlayerTick);
         net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(WeepingFrostCombat::onLevelTick);
@@ -2554,6 +2584,9 @@ public final class EndReverie {
         // 恸哭雪块：左键技能从敌人头顶落下的雪方块（外观为雪块物品模型）
         event.registerEntityRenderer(SNOW_CRUSH.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.1F, true));
+        // 雪国胜利之剑的剑灵实体
+        event.registerEntityRenderer(SNOWLAND_VICTORY_SWORD_ENTITY.get(),
+            SnowlandVictorySwordRenderer::new);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
@@ -2666,6 +2699,12 @@ public final class EndReverie {
             // 恸哭吧，霜天中的小世界。：主手持有时的左键短按检测（发网络包给服务端锁定敌人）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 WeepingFrostClient::onClientTick);
+            // 雪国胜利之剑：左键切换剑灵、剑灵粒子与离手后隐藏手持模型
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                SnowlandVictoryClient::onClientTick);
+            net.minecraftforge.client.event.RenderHandEvent.BUS.addListener(
+                (java.util.function.Predicate<net.minecraftforge.client.event.RenderHandEvent>)
+                    SnowlandVictoryClient::onRenderHand);
             net.minecraftforge.client.event.RenderHandEvent.BUS.addListener(
                 MojunClientAnimation::onRenderHand);
             net.minecraftforge.client.event.RenderArmEvent.BUS.addListener(

@@ -137,6 +137,9 @@
       "method:create": "create",
       "method:collectPossibleBiomes": "collectPossibleBiomes",
       "method:getNoiseBiome": "getNoiseBiome"
+    },
+    "PlayerHeldSwordHideMixin": {
+      "method:submitArmWithItem": "submitArmWithItem"
     }
   }
 }

@@ -56,10 +56,12 @@ public class WeepingFrostItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (player.isUsingItem() || player.getCooldowns().isOnCooldown(stack)) {
-            // 长按期间客户端/服务端会重复进来，保持蓄力状态即可；冷却期间不进入蓄力
+        if (player.isUsingItem()) {
+            // 长按期间客户端/服务端会重复进来，保持蓄力状态即可
             return InteractionResult.CONSUME;
         }
+        // 不检查原版物品冷却：冷却若挂在物品上，服务端 ServerPlayerGameMode.useItem 会直接拒绝右键，
+        // 冷却期间按住右键就永远进不了蓄力状态。冰锥与冻结的冷却统一由 WeepingFrostCombat 按世界独立记录。
         player.startUsingItem(hand);
         if (player instanceof ServerPlayer serverPlayer) {
             WeepingFrostCombat.onUse(serverPlayer, stack);
