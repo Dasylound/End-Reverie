@@ -25,7 +25,7 @@ public final class EndermanStaffAim {
     public static final float RANGE = 30.0F;
     /** 吸附锚点沿视线的距离（格）：不超过前方遮挡方块，抬枪时整条光束把锁定目标举高。 */
     public static final double HOLD_DISTANCE = 12.0D;
-    /** 长矛前指时杖首相对眼睛的前探量，与 end_reverie:item/enderman_staff_spear 的 display 对齐。 */
+    /** 长矛前指时杖首相对眼睛的前探量，与 EndermanStaffPose 的前指姿态对齐。 */
     private static final double FORWARD = 1.02D;
     private static final double SIDE = 0.30D;
     private static final double DROP = 0.22D;
