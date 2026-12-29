@@ -27,9 +27,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * 末狱亘古之炉：由 5 个末影块 + 3 个远古残骸围成的专属炉具。
- * 只认「粗地狱铁 + 龙息瓶」这条烧炼链路：
- * 右键投入粗地狱铁 -> 手持龙息瓶右键点火 -> 40 tick 后产出龙息铁锭；
- * 普通熔炉、高炉、烟熏炉、营火以及其它燃料都无效。
+ * 只认两条龙息烧炼链路（普通燃料一律无效）：
+ * 粗地狱铁 + 龙息瓶 → 龙息铁锭；
+ * 生龙鳞锭 + 龙息瓶 → 龙鳞锭。
  */
 public class AncientNetherFurnaceBlock extends Block implements EntityBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -70,19 +70,26 @@ public class AncientNetherFurnaceBlock extends Block implements EntityBlock {
         }
         if (level.isClientSide()) return InteractionResult.SUCCESS;
 
-        if (stack.is(EndReverie.RAW_NETHER_IRON.get())) {
+        int mode = AncientNetherFurnaceBlockEntity.modeOf(stack);
+        if (mode >= 0) {
             if (furnace.isBurning()) {
                 player.displayClientMessage(Component.literal("§5末狱亘古之炉：龙息正在烧炼，稍候再投料"), true);
                 return InteractionResult.SUCCESS;
             }
+            if (furnace.hasRaw() && furnace.getMode() != mode) {
+                player.displayClientMessage(Component.literal("§5末狱亘古之炉：请先清空炉内另一种原料"), true);
+                return InteractionResult.SUCCESS;
+            }
             if (!furnace.canAcceptRaw()) {
-                player.displayClientMessage(Component.literal("§5末狱亘古之炉：粗地狱铁已满（64）"), true);
+                player.displayClientMessage(Component.literal("§5末狱亘古之炉：原料已满（64）"), true);
                 return InteractionResult.SUCCESS;
             }
             int add = Math.min(stack.getCount(), 64 - furnace.getRawCount());
             stack.shrink(add);
-            furnace.addRaw(add);
-            player.displayClientMessage(Component.literal("§5末狱亘古之炉：投入粗地狱铁 ×" + add + "，需龙息瓶点火"), true);
+            furnace.addRaw(add, mode);
+            String name = mode == AncientNetherFurnaceBlockEntity.MODE_NETHER_IRON ? "粗地狱铁" : "生龙鳞锭";
+            player.displayClientMessage(
+                Component.literal("§5末狱亘古之炉：投入" + name + " ×" + add + "，需龙息瓶点火"), true);
             return InteractionResult.SUCCESS;
         }
 
@@ -92,7 +99,7 @@ public class AncientNetherFurnaceBlock extends Block implements EntityBlock {
                 return InteractionResult.SUCCESS;
             }
             if (furnace.getRawCount() <= 0) {
-                player.displayClientMessage(Component.literal("§5末狱亘古之炉：请先放入粗地狱铁"), true);
+                player.displayClientMessage(Component.literal("§5末狱亘古之炉：请先放入粗地狱铁或生龙鳞锭"), true);
                 return InteractionResult.SUCCESS;
             }
             if (!furnace.igniteWithDragonBreath(player.getUUID())) return InteractionResult.SUCCESS;
@@ -102,7 +109,10 @@ public class AncientNetherFurnaceBlock extends Block implements EntityBlock {
             server.sendParticles(ParticleTypes.PORTAL,
                 pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5,
                 20, 0.25, 0.35, 0.25, 0.02);
-            player.displayClientMessage(Component.literal("§5末狱亘古之炉：龙息引燃，正在烧制龙息铁锭"), true);
+            String product = furnace.getMode() == AncientNetherFurnaceBlockEntity.MODE_NETHER_IRON
+                ? "龙息铁锭" : "龙鳞锭";
+            player.displayClientMessage(
+                Component.literal("§5末狱亘古之炉：龙息引燃，正在烧制" + product), true);
             return InteractionResult.SUCCESS;
         }
         return InteractionResult.PASS;

@@ -181,6 +181,12 @@ public final class EndReverie {
     // 末影手里剑：重力（1 秒 1 级，持续向下拽）
     public static final RegistryObject<net.minecraft.world.effect.MobEffect> GRAVITY =
         EFFECTS.register("gravity", GravityEffect::new);
+    // 孪生恐惧：龙息阴燃（3 秒 4 点魔法/秒，水牛奶不可清除，减伤 30%）
+    // 与龙息侵蚀（范围内移速 -50%、护甲/免伤 -20%）
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> DRAGON_BREATH_SMOLDER =
+        EFFECTS.register("dragon_breath_smolder", DragonBreathSmolderEffect::new);
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> DRAGON_BREATH_FIELD =
+        EFFECTS.register("dragon_breath_field", DragonBreathFieldEffect::new);
     public static final RegistryObject<net.minecraft.world.item.alchemy.Potion> ROOT_POTION =
         POTIONS.register("root_potion", () -> new net.minecraft.world.item.alchemy.Potion(
             "end_reverie.root_potion",
@@ -1110,11 +1116,41 @@ public final class EndReverie {
         ));
     public static final RegistryObject<Item> NETHER_IRON_ORE_ITEM = ITEMS.register("nether_iron_ore",
         () -> new BlockItem(NETHER_IRON_ORE.get(), new Item.Properties().setId(ITEMS.key("nether_iron_ore"))));
-    // 粗地狱铁：挖矿掉落物；只能靠龙息烧成龙息铁锭（DragonBreathSmeltingEvents），普通熔炉无效。
+    // 粗地狱铁：挖矿掉落物；只能靠末狱亘古之炉 + 龙息烧成龙息铁锭，普通熔炉无效。
     public static final RegistryObject<Item> RAW_NETHER_IRON = ITEMS.register("raw_nether_iron",
         () -> new Item(new Item.Properties().setId(ITEMS.key("raw_nether_iron"))));
     public static final RegistryObject<Item> DRAGON_BREATH_IRON_INGOT = ITEMS.register("dragon_breath_iron_ingot",
         () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_breath_iron_ingot"))));
+
+    // 龙息剑链：龙骨柄 + 2 龙息铁锭 + 一圈龙息 → 龙息剑（15 伤 + 5 龙息魔伤，耐久 1200）
+    public static final RegistryObject<Item> DRAGON_BREATH_SWORD = ITEMS.register("dragon_breath_sword",
+        () -> new io.github.dasylound.end_reverie.item.DragonBreathSwordItem(
+            new Item.Properties().setId(ITEMS.key("dragon_breath_sword"))
+                .sword(ToolMaterial.NETHERITE, 14.0F, -2.4F) // 玩家基础 1 + 14 = 15
+                .durability(1200)
+                .fireResistant()
+        ));
+    // 生龙鳞锭：影化狂鳞 + 龙息铁锭；需送末狱亘古之炉以龙息烧成龙鳞锭
+    public static final RegistryObject<Item> RAW_DRAGON_SCALE_INGOT = ITEMS.register("raw_dragon_scale_ingot",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("raw_dragon_scale_ingot"))));
+    public static final RegistryObject<Item> DRAGON_SCALE_INGOT = ITEMS.register("dragon_scale_ingot",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_scale_ingot"))));
+    // 龙息鳞刃·孪生恐惧：终端中心龙息剑、左右山黛青、上方两龙鳞锭、下方龙骨
+    public static final RegistryObject<Item> DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR =
+        ITEMS.register("dragon_breath_scale_blade_twin_terror",
+        () -> new io.github.dasylound.end_reverie.item.TwinTerrorBladeItem(
+            new Item.Properties().setId(ITEMS.key("dragon_breath_scale_blade_twin_terror"))
+                .sword(ToolMaterial.NETHERITE, 9.0F, -2.0F) // 玩家基础 1 + 9 = 10，双击
+                .durability(10000)
+                .fireResistant()
+        ));
+    public static final RegistryObject<EntityType<DragonBreathBoltEntity>> DRAGON_BREATH_BOLT =
+        ENTITY_TYPES.register("dragon_breath_bolt",
+            () -> EntityType.Builder.<DragonBreathBoltEntity>of(DragonBreathBoltEntity::new, MobCategory.MISC)
+                .sized(0.4F, 0.4F)
+                .clientTrackingRange(96)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("dragon_breath_bolt")))
+        );
 
     // 末影块：影化粉围一圈末地石合成，末狱亘古之炉的主要材料
     public static final RegistryObject<Block> ENDER_BLOCK = BLOCKS.register("ender_block",
@@ -1749,6 +1785,8 @@ public final class EndReverie {
                 output.accept(BLACK_IRON_INGOT.get());
                 output.accept(RAW_NETHER_IRON.get());
                 output.accept(DRAGON_BREATH_IRON_INGOT.get());
+                output.accept(RAW_DRAGON_SCALE_INGOT.get());
+                output.accept(DRAGON_SCALE_INGOT.get());
                 output.accept(COMPRESSED_IRON_BLOCK_ITEM.get());
                 output.accept(UNKNOWN_ALLOY.get());
                 output.accept(SHAN_DAI_QING.get());
@@ -1868,6 +1906,9 @@ public final class EndReverie {
                 output.accept(FORMATTED_END_DRAGON_CRYSTAL.get());
                 // 终焉末地权杖
                 output.accept(ENDMAN_STAFF.get());
+                // 龙息剑与龙息鳞刃·孪生恐惧
+                output.accept(DRAGON_BREATH_SWORD.get());
+                output.accept(DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR.get());
                 // 药水
                 output.accept(AZURE_LIFE_POTION.get());
                 output.accept(BOTTLED_ENDER_SPRITE.get());
@@ -2080,6 +2121,15 @@ public final class EndReverie {
         // 终焉末地权杖：右键按住/松开、左键空挥等按键边沿交由服务端裁决
         EndermanStaffNetwork.register();
         LivingHurtEvent.BUS.addListener(WitheredClawEvents::onLivingHurt);
+        // 龙息剑 / 龙息鳞刃·孪生恐惧：双击、龙息阴燃、格挡互斥、直线龙息弹与 4×4 龙息
+        LivingHurtEvent.BUS.addListener(
+            (java.util.function.Predicate<LivingHurtEvent>) TwinTerrorEvents::onLivingHurt);
+        LivingHurtEvent.BUS.addListener(TwinTerrorEvents::onZoneMitigationHurt);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(
+            TwinTerrorEvents::onLevelTick);
+        net.minecraftforge.event.entity.living.MobEffectEvent.Remove.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.MobEffectEvent.Remove>)
+                TwinTerrorEvents::onEffectRemove);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(WitheredClawEvents::onPlayerTick);
         net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(WitheredClawEvents::onLivingTick);
         PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(WitheredClawEvents::onLogout);
@@ -2315,6 +2365,8 @@ public final class EndReverie {
         event.registerEntityRenderer(SERVANT_ENDER_PEARL.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         event.registerEntityRenderer(ENDERMAN_STAFF_BEAM.get(), EndermanStaffBeamRenderer::new);
+        event.registerEntityRenderer(DRAGON_BREATH_BOLT.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 
