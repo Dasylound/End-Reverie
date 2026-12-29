@@ -1914,6 +1914,8 @@ public final class EndReverie {
         PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(MoonBowEvents::onLogout);
         // 葬枯枝爪：左键 7 伤 + 20% 枯树、右键枯手骨禁锢与枯木龙吟连携
         WitheredShakeNetwork.register();
+        // 终焉末地权杖：右键按住/松开、左键空挥等按键边沿交由服务端裁决
+        EndermanStaffNetwork.register();
         LivingHurtEvent.BUS.addListener(WitheredClawEvents::onLivingHurt);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(WitheredClawEvents::onPlayerTick);
         net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(WitheredClawEvents::onLivingTick);
@@ -2235,6 +2237,9 @@ public final class EndReverie {
             // 终焉龙晶：手持紫黑龙息环绕粒子
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 EndDragonCrystalClientParticles::onClientTick);
+            // 终焉末地权杖：按键边沿（右键松手收束光束、左键空挥召回仆从）
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                EndermanStaffNetwork::onClientPostTick);
 
             // 墨均第一人称「抚剑入墨」动画（主手拿到即播）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(

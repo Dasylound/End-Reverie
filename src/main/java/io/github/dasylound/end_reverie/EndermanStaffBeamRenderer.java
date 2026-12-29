@@ -31,7 +31,9 @@ public class EndermanStaffBeamRenderer extends EntityRenderer<EndermanStaffBeamE
         super.extractRenderState(entity, state, partialTick);
         var player = Minecraft.getInstance().player;
         if (player != null) {
-            Vec3 start = player.getEyePosition(partialTick);
+            // submitCrystalBeams 内部 translate(0, 2, 0)，服务端把实体放在「权杖点 - 2」，
+            // 因此光柱真实起点就是权杖发射点，而非玩家眼睛。
+            Vec3 start = entity.getPosition(partialTick).add(0.0D, 2.0D, 0.0D);
             HitResult hit = player.pick(30.0F, partialTick, false);
             Vec3 end = hit.getType() == HitResult.Type.BLOCK
                 ? hit.getLocation()

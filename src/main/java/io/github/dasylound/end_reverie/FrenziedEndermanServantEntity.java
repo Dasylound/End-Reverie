@@ -1,5 +1,6 @@
 package io.github.dasylound.end_reverie;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
@@ -22,10 +23,13 @@ public class FrenziedEndermanServantEntity extends EndermanServantEntity {
 
     public FrenziedEndermanServantEntity(EntityType<? extends EnderMan> type, Level level) {
         super(type, level);
+        this.setCustomName(Component.translatable("entity.end_reverie.frenzied_enderman_servant"));
+        this.setCustomNameVisible(true);
     }
 
+    /** 继承普通仆从的 +6 护甲，再叠 1.5 倍血与 2 倍伤害。 */
     public static AttributeSupplier.Builder createAttributes() {
-        return EnderMan.createAttributes()
+        return EndermanServantEntity.createAttributes()
             .add(Attributes.MAX_HEALTH, 60.0D)
             .add(Attributes.ATTACK_DAMAGE, 14.0D);
     }
