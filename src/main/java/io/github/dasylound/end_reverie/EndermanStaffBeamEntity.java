@@ -22,8 +22,7 @@ public class EndermanStaffBeamEntity extends Entity {
     private static final String OWNER_KEY = "end_reverie_staff_beam_owner";
     private static final EntityDataAccessor<Integer> DATA_OWNER_ENTITY_ID =
         SynchedEntityData.defineId(EndermanStaffBeamEntity.class, EntityDataSerializers.INT);
-    /** 超长保险：正常收束由「松手 / 心跳超时」驱动，这里只防实体泄漏。 */
-    public static final int MAX_LIFE = 1200;
+    /** 光束无寿命上限：只要右键还按着就常驻，收束完全由服务端激活表裁决。 */
 
     private UUID ownerId;
     private int age;
@@ -83,9 +82,7 @@ public class EndermanStaffBeamEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
+        // 只推进光柱动画计时；存在性由 EndermanStaffEvents 的激活表统一裁决，右键按住多久都不消失
         this.age++;
-        if (!this.level().isClientSide() && this.age >= MAX_LIFE) {
-            this.discard();
-        }
     }
 }
