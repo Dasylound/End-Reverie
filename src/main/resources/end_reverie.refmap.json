@@ -89,6 +89,9 @@
     },
     "EndDragonHeldCrystalHealMixin": {
       "method:checkCrystals": "checkCrystals"
+    },
+    "EnderDragonKillDropMixin": {
+      "method:kill": "kill"
     }
   }
 }

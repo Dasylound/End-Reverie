@@ -222,5 +222,16 @@
   "effect.end_reverie.gravity": "Gravity",
   "item.end_reverie.moon_palace_bow": "Moon Palace Cloud-Catcher",
   "item.end_reverie.withered_branch_claw": "Funeral Withered Branch Claw",
-  "entity.end_reverie.withered_effect": "Withered Wood Manifestation"
+  "entity.end_reverie.withered_effect": "Withered Wood Manifestation",
+  "item.end_reverie.dragon_bone": "Dragon Bone",
+  "item.end_reverie.twisted_dragon_heart": "Twisted Dragon Heart",
+  "item.end_reverie.shadow_frenzy_scale": "Shadow Frenzy Scale",
+  "item.end_reverie.end_dragon_crystal": "Final Dragon Crystal",
+  "item.end_reverie.formatted_end_dragon_crystal": "Formatted Final Dragon Crystal",
+  "item.end_reverie.enderman_staff": "Final End Staff",
+  "entity.end_reverie.enderman_servant": "Enderman Servant",
+  "entity.end_reverie.frenzied_enderman_servant": "Frenzied Enderman Servant",
+  "entity.end_reverie.enderman_staff_pearl": "Final Ender Pearl",
+  "entity.end_reverie.enderman_staff_beam": "End Energy Wave",
+  "entity.end_reverie.servant_ender_pearl": "Servant Ender Pearl"
 }
