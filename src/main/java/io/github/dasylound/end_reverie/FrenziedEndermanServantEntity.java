@@ -46,6 +46,12 @@ public class FrenziedEndermanServantEntity extends EndermanServantEntity {
         return 0xE62020;
     }
 
+    /** 狂暴仆从投掷更频繁（2 秒），珍珠伤害同样取自身普攻 14 点的一半 = 7 点。 */
+    @Override
+    protected int getPearlCooldown() {
+        return 40;
+    }
+
     /** 非玩家、非和平生物、非玩家宠物、非玩家召唤物的其余单位。 */
     protected boolean isFrenziedEnemy(LivingEntity candidate) {
         if (candidate == null || !candidate.isAlive()) return false;

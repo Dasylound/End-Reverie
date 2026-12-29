@@ -899,6 +899,13 @@ public final class EndReverie {
                 .clientTrackingRange(96)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("enderman_staff_pearl")))
         );
+    public static final RegistryObject<EntityType<ServantEnderPearlEntity>> SERVANT_ENDER_PEARL =
+        ENTITY_TYPES.register("servant_ender_pearl",
+            () -> EntityType.Builder.<ServantEnderPearlEntity>of(ServantEnderPearlEntity::new, MobCategory.MISC)
+                .sized(0.35F, 0.35F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("servant_ender_pearl")))
+        );
     public static final RegistryObject<EntityType<EndermanStaffBeamEntity>> ENDERMAN_STAFF_BEAM =
         ENTITY_TYPES.register("enderman_staff_beam",
             () -> EntityType.Builder.<EndermanStaffBeamEntity>of(EndermanStaffBeamEntity::new, MobCategory.MISC)
@@ -2146,6 +2153,8 @@ public final class EndReverie {
         event.registerEntityRenderer(FRENZIED_ENDMAN_SERVANT.get(), EndermanServantRenderer::new);
         event.registerEntityRenderer(ENDERMAN_STAFF_PEARL.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.5F, true));
+        event.registerEntityRenderer(SERVANT_ENDER_PEARL.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         event.registerEntityRenderer(ENDERMAN_STAFF_BEAM.get(), EndermanStaffBeamRenderer::new);
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }

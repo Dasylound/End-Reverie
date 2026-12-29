@@ -232,5 +232,6 @@
   "entity.end_reverie.enderman_servant": "Enderman Servant",
   "entity.end_reverie.frenzied_enderman_servant": "Frenzied Enderman Servant",
   "entity.end_reverie.enderman_staff_pearl": "Final Ender Pearl",
-  "entity.end_reverie.enderman_staff_beam": "End Energy Wave"
+  "entity.end_reverie.enderman_staff_beam": "End Energy Wave",
+  "entity.end_reverie.servant_ender_pearl": "Servant Ender Pearl"
 }
