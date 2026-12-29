@@ -1,0 +1,12 @@
+{
+  "block.blackwood_drum": {
+    "subtitle": "subtitles.block.end_reverie.blackwood_drum",
+    "sounds": [
+      {
+        "name": "end_reverie:block/blackwood_drum",
+        "volume": 1.0,
+        "pitch": 1.0
+      }
+    ]
+  }
+}

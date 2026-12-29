@@ -7,7 +7,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SoundType;
@@ -64,7 +63,7 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
         return facing.getClockWise();
     }
 
-    /** 展开方向对应的 Y 轴旋转角（度）。 */
+    /** 展开方向对应的 Y 轴旋转角（度），让模型局部 +X 对齐 widthDirection。 */
     public static float facingYaw(Direction facing) {
         return switch (widthDirection(facing)) {
             case EAST -> 0.0F;
@@ -72,6 +71,16 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
             case WEST -> 180.0F;
             default -> 90.0F; // NORTH
         };
+    }
+
+    /** 门轴在锚点格（slot 0）内的局部 X 坐标。 */
+    public static float hingeX(Direction facing) {
+        return 0.5F - 0.5F * widthDirection(facing).getStepX();
+    }
+
+    /** 门轴在锚点格（slot 0）内的局部 Z 坐标。 */
+    public static float hingeZ(Direction facing) {
+        return 0.5F - 0.5F * widthDirection(facing).getStepZ();
     }
 
     /** 由任意一格定位该扇门的门轴左下格（slot 0）。 */
@@ -114,32 +123,49 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
 
     /** 检查旋转后的门板（2 格长 × 3 格高 × 0.5 格厚）是否碰到非本门方块或生物。 */
     private static boolean isBlocked(Level level, BlockPos anchor, BlockState state, int angle) {
-        double rad = Math.toRadians(-(facingYaw(state.getValue(FACING)) + angle * 45.0F));
+        Direction facing = state.getValue(FACING);
+        float yaw = facingYaw(facing) + angle * 45.0F;
+        double rad = Math.toRadians(yaw);
         double dx = Math.cos(rad);
-        double dz = Math.sin(rad);
-        double px = -dz;
-        double pz = dx;
-        for (int s = 0; s <= 8; s++) {
-            double along = s * 0.25D;
-            for (double h = 0.25D; h <= 2.75D; h += 0.5D) {
-                for (double side : new double[]{-0.25D, 0.25D}) {
-                    double x = anchor.getX() + dx * along + px * side;
-                    double y = anchor.getY() + h;
-                    double z = anchor.getZ() + 0.5D + dz * along + pz * side;
-                    BlockPos p = BlockPos.containing(x, y, z);
-                    BlockState bs = level.getBlockState(p);
-                    if (bs.isAir() || bs.getBlock() instanceof EndStoneGateBlock) continue;
-                    return true;
+        double dz = -Math.sin(rad);
+        double nx = -dz;
+        double nz = dx;
+        double hx = anchor.getX() + hingeX(facing);
+        double hz = anchor.getZ() + hingeZ(facing);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (double along = 0.1D; along <= 1.9D; along += 0.1D) {
+            for (double across = -0.25D; across <= 0.25D; across += 0.25D) {
+                for (double y = 0.25D; y <= 2.75D; y += 0.5D) {
+                    cursor.set(Math.floor(hx + dx * along + nx * across),
+                        Math.floor(anchor.getY() + y),
+                        Math.floor(hz + dz * along + nz * across));
+                    BlockState bs = level.getBlockState(cursor);
+                    if (bs.getBlock() instanceof EndStoneGateBlock) continue;
+                    if (!bs.isAir() && !bs.canBeReplaced()) return true;
                 }
             }
         }
-        AABB box = new AABB(anchor.getX() - 2.0D, anchor.getY(), anchor.getZ() - 2.0D,
-            anchor.getX() + 4.0D, anchor.getY() + 3.0D, anchor.getZ() + 4.0D);
-        if (!level.getEntitiesOfClass(LivingEntity.class, box, e -> true).isEmpty()) return true;
+        AABB search = new AABB(hx - 2.3D, anchor.getY(), hz - 2.3D,
+            hx + 2.3D, anchor.getY() + 3.0D, hz + 2.3D);
+        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, search, LivingEntity::isAlive)) {
+            AABB box = entity.getBoundingBox();
+            double cx = (box.minX + box.maxX) * 0.5D - hx;
+            double cz = (box.minZ + box.maxZ) * 0.5D - hz;
+            double halfX = (box.maxX - box.minX) * 0.5D;
+            double halfZ = (box.maxZ - box.minZ) * 0.5D;
+            double alongCenter = cx * dx + cz * dz;
+            double alongHalf = Math.abs(dx) * halfX + Math.abs(dz) * halfZ;
+            double acrossCenter = cx * nx + cz * nz;
+            double acrossHalf = Math.abs(nx) * halfX + Math.abs(nz) * halfZ;
+            boolean overlapAlong = alongCenter + alongHalf > 0.0D && alongCenter - alongHalf < 2.0D;
+            boolean overlapAcross = Math.abs(acrossCenter) < 0.25D + acrossHalf;
+            boolean overlapY = box.maxY > anchor.getY() && box.minY < anchor.getY() + 3.0D;
+            if (overlapAlong && overlapAcross && overlapY) return true;
+        }
         return false;
     }
 
-    /** 玩家破坏任意一格时连带移除整扇门；仅精准采集掉落门本体，否则直接破坏。 */
+    /** 玩家破坏任意一格时连带移除整扇门；掉落由战利品表按精准采集判定。 */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
         BlockPos anchor = anchorOf(pos, state);
@@ -158,20 +184,6 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
                 REMOVING[0] = false;
             }
         }
-        if (!level.isClientSide() && hasSilkTouch(player.getMainHandItem())) {
-            Block.popResource(level, pos, new net.minecraft.world.item.ItemStack(EndReverie.END_STONE_GATE_ITEM.get()));
-        }
-        return Blocks.AIR.defaultBlockState();
-    }
-
-    private static boolean hasSilkTouch(net.minecraft.world.item.ItemStack stack) {
-        var ench = stack.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
-        if (ench == null) return false;
-        for (var entry : ench.entrySet()) {
-            if (entry.getKey().unwrapKey().filter(k -> k.equals(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH)).isPresent()) {
-                return true;
-            }
-        }
-        return false;
+        return state;
     }
 }

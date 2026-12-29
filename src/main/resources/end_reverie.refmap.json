@@ -90,6 +90,12 @@
     "EndDragonHeldCrystalHealMixin": {
       "method:checkCrystals": "checkCrystals"
     },
+    "BlockUseWaveMixin": {
+      "method:useItemOn": "useItemOn"
+    },
+    "EntityInteractWaveMixin": {
+      "method:interactOn": "interactOn"
+    },
     "EnderDragonKillDropMixin": {
       "method:kill": "kill"
     }
