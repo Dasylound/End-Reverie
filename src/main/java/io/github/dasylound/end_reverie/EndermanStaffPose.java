@@ -26,10 +26,11 @@ public final class EndermanStaffPose {
 
     /** 从原版 item/handheld 持握姿态前倾到「长矛直指前方」所需绕 X 轴角度。 */
     private static final float SPEAR_TILT_DEGREES = -65.0F;
-    /** 原版 item/handheld（firstperson_righthand）下握把在手部坐标系中的位置：中心 [1.13,3.2,1.13] 沿杖轴下移 8*0.68。 */
-    private static final float GRIP_X = 1.13F;
-    private static final float GRIP_Y = -1.73F;
-    private static final float GRIP_Z = 3.43F;
+    /** 原版 item/handheld（firstperson_righthand）下握把在手部坐标系中的位置：
+     *  display translation [1.13,3.2,1.13] 反序列化时 ÷16，再沿杖轴把握把（模型 y≈2）从中心下移 0.375*0.68。 */
+    private static final float GRIP_X = 0.0706F;
+    private static final float GRIP_Y = -0.0311F;
+    private static final float GRIP_Z = 0.1784F;
     /** 进入/退出长矛姿态的平滑速率（约 6 帧到位）。 */
     private static final float BLEND_STEP = 0.16F;
 
