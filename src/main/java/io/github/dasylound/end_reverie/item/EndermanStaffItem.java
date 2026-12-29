@@ -17,7 +17,8 @@ import net.minecraft.world.level.Level;
 /**
  * 终焉末地权杖：无耐久的召唤利器。
  * 左键：近战攻击 + 消耗末影珍珠免伤瞬移并在原地留下末影仆从；下蹲左键：标记位置指引仆从。
- * 右键：末影能量波牵引；下蹲右键：消耗末影之眼召唤末影狂暴仆从。
+ * 右键长按：原版「使用物品」状态驱动长矛前指模型，末影能量波常驻并牵引；
+ * 下蹲右键：消耗末影之眼召唤末影狂暴仆从。
  * 携带时三类末影人永不攻击持有者，权杖攻击目标时周围末影人转而敌视该目标。
  */
 public class EndermanStaffItem extends Item {
@@ -38,15 +39,30 @@ public class EndermanStaffItem extends Item {
             .build();
     }
 
+    /** 极长使用时长：右键想按多久就按多久，光束与长矛姿态都不会自行结束。 */
+    private static final int USE_DURATION = 72000;
+
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (player.isShiftKeyDown()) {
-            EndermanStaffEvents.onShiftRightClick(player, level);
-        } else {
-            EndermanStaffEvents.onRightClick(player, level);
+            if (!level.isClientSide()) EndermanStaffEvents.onShiftRightClick(player, level);
+            return InteractionResult.CONSUME;
         }
-        return InteractionResult.SUCCESS;
+        // 原版长按通道：客户端/服务端同时进入使用状态，items 定义据此切换长矛前指模型
+        player.startUsingItem(hand);
+        if (!level.isClientSide()) EndermanStaffEvents.onRightClick(player, level);
+        return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        return USE_DURATION;
+    }
+
+    /** 松手只结束使用状态，光束由输入通道立即收束，不产生额外动作。 */
+    @Override
+    public boolean releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeCharged) {
+        return false;
     }
 
     @Override

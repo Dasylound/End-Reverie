@@ -8,12 +8,13 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.EnderDragonRenderer;
 import net.minecraft.client.renderer.state.CameraRenderState;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * 末影能量波渲染器：直接调用原版末影龙复活时的白色光束绘制
- * {@link EnderDragonRenderer#submitCrystalBeams}，从权杖持有者眼睛射向其准星指向的位置。
+ * {@link EnderDragonRenderer#submitCrystalBeams}。
+ * 起点是客户端本地算出的杖首（零延迟跟随长矛姿态），终点是准星射线真正命中的方块/实体，
+ * 因此「对着哪里就射向哪里」，且光线始终从武器发出来。
  */
 public class EndermanStaffBeamRenderer extends EntityRenderer<EndermanStaffBeamEntity, EndermanStaffBeamRenderState> {
 
@@ -30,18 +31,23 @@ public class EndermanStaffBeamRenderer extends EntityRenderer<EndermanStaffBeamE
     public void extractRenderState(EndermanStaffBeamEntity entity, EndermanStaffBeamRenderState state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
         var player = Minecraft.getInstance().player;
+        // submitCrystalBeams 内部 translate(0, 2, 0)，服务端把实体放在「杖首 - 2」
+        Vec3 entityStart = entity.getPosition(partialTick).add(0.0D, 2.0D, 0.0D);
         if (player != null) {
-            // submitCrystalBeams 内部 translate(0, 2, 0)，服务端把实体放在「权杖点 - 2」，
-            // 因此光柱真实起点就是权杖发射点，而非玩家眼睛。
-            Vec3 start = entity.getPosition(partialTick).add(0.0D, 2.0D, 0.0D);
-            HitResult hit = player.pick(30.0F, partialTick, false);
-            Vec3 end = hit.getType() == HitResult.Type.BLOCK
-                ? hit.getLocation()
-                : start.add(player.getViewVector(partialTick).scale(14.0D));
+            Vec3 start = EndermanStaffAim.muzzle(player, partialTick);
+            Vec3 end = EndermanStaffAim.resolve(player, partialTick).end();
             Vec3 delta = end.subtract(start);
+            // 贴脸瞄准时命中点可能落在杖首之后，给一个最短前向长度，光线绝不倒射
+            if (delta.dot(player.getViewVector(partialTick)) < 0.30D) {
+                delta = player.getViewVector(partialTick).scale(0.30D);
+            }
+            Vec3 offset = start.subtract(entityStart);
             state.dx = (float) delta.x;
             state.dy = (float) delta.y;
             state.dz = (float) delta.z;
+            state.ox = (float) offset.x;
+            state.oy = (float) offset.y;
+            state.oz = (float) offset.z;
         }
         state.ageInTicks = entity.getAge() + partialTick;
     }
@@ -50,6 +56,7 @@ public class EndermanStaffBeamRenderer extends EntityRenderer<EndermanStaffBeamE
     public void submit(EndermanStaffBeamRenderState state, PoseStack poseStack,
                        SubmitNodeCollector collector, CameraRenderState cameraState) {
         poseStack.pushPose();
+        poseStack.translate(state.ox, state.oy, state.oz);
         EnderDragonRenderer.submitCrystalBeams(
             state.dx, state.dy, state.dz, state.ageInTicks,
             poseStack, collector, state.lightCoords);
@@ -62,6 +69,6 @@ public class EndermanStaffBeamRenderer extends EntityRenderer<EndermanStaffBeamE
                                 double x, double y, double z) {
         var player = Minecraft.getInstance().player;
         return player != null && entity.getOwnerEntityId() == player.getId()
-            && frustum.isVisible(entity.getBoundingBox().inflate(32.0D));
+            && frustum.isVisible(entity.getBoundingBox().inflate(EndermanStaffAim.RANGE + 2.0D));
     }
 }

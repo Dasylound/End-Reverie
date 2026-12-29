@@ -1,6 +1,28 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "end_reverie:item/enderman_staff"
+    "type": "minecraft:condition",
+    "property": "minecraft:using_item",
+    "on_false": {
+      "type": "minecraft:range_dispatch",
+      "property": "minecraft:custom_model_data",
+      "index": 0,
+      "fallback": {
+        "type": "minecraft:model",
+        "model": "end_reverie:item/enderman_staff"
+      },
+      "entries": [
+        {
+          "threshold": 0.5,
+          "model": {
+            "type": "minecraft:model",
+            "model": "end_reverie:item/enderman_staff_spear"
+          }
+        }
+      ]
+    },
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "end_reverie:item/enderman_staff_spear"
+    }
   }
 }

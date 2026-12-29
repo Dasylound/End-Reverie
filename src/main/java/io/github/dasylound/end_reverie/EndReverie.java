@@ -2237,9 +2237,13 @@ public final class EndReverie {
             // 终焉龙晶：手持紫黑龙息环绕粒子
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 EndDragonCrystalClientParticles::onClientTick);
-            // 终焉末地权杖：按键边沿（右键松手收束光束、左键空挥召回仆从）
+            // 终焉末地权杖：按键边沿（长按常驻光束、左键空挥召回仆从）与长矛姿态润色
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 EndermanStaffNetwork::onClientPostTick);
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                EndermanStaffPose::onClientTick);
+            net.minecraftforge.client.event.RenderHandEvent.BUS.addListener(
+                EndermanStaffPose::onRenderHand);
 
             // 墨均第一人称「抚剑入墨」动画（主手拿到即播）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(

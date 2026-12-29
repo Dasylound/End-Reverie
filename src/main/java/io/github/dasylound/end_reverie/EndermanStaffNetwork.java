@@ -15,7 +15,7 @@ import net.minecraftforge.network.PacketDistributor;
  * 终焉末地权杖输入通道：把客户端按键边沿交给服务端裁决。
  * 0 = 右键按下（光束开始）；1 = 按住心跳；2 = 右键松开（光束立即消失）；
  * 3 = 左键按下（瞬移 / 下蹲标记 / 下蹲空挥召回）。
- * 心跳用于丢包兜底：服务端 12 tick 收不到心跳也会自动收束光束。
+ * 心跳每 4 tick 续报一次，同时是光束自愈信号；服务端留 3 秒宽限，正常长按光束无限常驻。
  */
 public final class EndermanStaffNetwork {
 
@@ -34,6 +34,11 @@ public final class EndermanStaffNetwork {
     private static int heartbeat = 0;
 
     private EndermanStaffNetwork() {}
+
+    /** 客户端是否正按住右键放光束；长矛姿态与杖首粒子都以此为准。 */
+    public static boolean isBeamHeld() {
+        return beamWasDown;
+    }
 
     public static void register() {
         CHANNEL.addListener(EndermanStaffNetwork::onPayload);
@@ -70,8 +75,9 @@ public final class EndermanStaffNetwork {
         boolean holdsStaff = mc.player.getMainHandItem().is(EndReverie.ENDMAN_STAFF.get())
             || mc.player.getOffhandItem().is(EndReverie.ENDMAN_STAFF.get());
 
-        // 右键：按下沿 / 松开沿 / 按住心跳（下蹲右键是召唤，不放光束）
-        boolean down = holdsStaff && !mc.player.isShiftKeyDown() && mc.options.keyUse.isDown();
+        // 右键：按下沿 / 松开沿 / 按住心跳（下蹲右键是召唤，不放光束；开菜单或死亡立即收束）
+        boolean down = holdsStaff && mc.player.isAlive() && !mc.player.isShiftKeyDown()
+            && mc.options.keyUse.isDown() && mc.screen == null;
         if (down && !beamWasDown) {
             sendToServer(MODE_BEAM_START);
             heartbeat = 0;
