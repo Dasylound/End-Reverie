@@ -39,8 +39,8 @@
 - **自定义结构**：`CainCastleStructure` / `WerewolfDenStructure` + `CainGraveyardRegions`（确定性网格划分墓地连通片，不依赖区块生成顺序或 SavedData）。
 
 ### 7. 创造栏与命名约定
-- 三个栏：`end_reverie_tab`「新末」（图标重实木）、`end_reverie_forge_tab`「新末神匠」（图标使徒之剑）、`end_reverie_nature_tab`「新末自然」（图标蓝宝石矿石）。
-- **约定**：矿物与刷怪蛋进「新末自然」；新材料默认进「新末神匠」；主栏是「其他」用途，拿不准先问。注册时同步加进 `displayItems`。
+- 五个栏：`end_reverie_forge_tab`「新末神匠」（图标使徒之剑，武器/工具/护甲/药水）、`end_reverie_stone_tab`「新末基石」（图标未知合金，材料/药引）、`end_reverie_nature_tab`「新末天然」（图标蓝宝石矿石，矿石/树木/菌类/刷怪蛋）、`end_reverie_module_tab`「新末模块」（图标新末终端，功能方块）、`end_reverie_tab`「新末」（图标重实木，其他）。
+- **新增物品记得放好分类**：注册时同步加进对应栏的 `displayItems`，按上面用途归类；拿不准先问，别堆进主栏。
 - 中英文名同时写 `lang/zh_cn.json` 和 `lang/en_us.json`，否则显示注册名。界面不要用中点「·」做分隔。
 
 ### 8. 自定义流体与末地生态特征框架
@@ -48,7 +48,7 @@
 - **自定义世界特征**：`EndFungusFeature` 继承 `Feature<NoneFeatureConfiguration>`，覆写 `place(FeaturePlaceContext<...>)`（1.21.11 不是 `generate`/`FeatureContext`）；经 `FEATURES`（`Registries.FEATURE`）+ `configured_feature` + `placed_feature` + `forge:add_features` biome_modifier 注入指定群系。
 - **草方块式地表扩展**：`CrimsonFungusStoneBlock.isFungusGround` 走 `end_reverie:crimson_fungus_ground` 标签，未来新群系地表方块加入该标签即可自动接入绯菌蔓延与紫颂果树生长判定。
 - **原版结构加建**：`EndCityExpansionPiece`（自定义 `StructurePiece`，注册 `STRUCTURE_PIECE_TYPES` / `Registries.STRUCTURE_PIECE`）+ `EndCityStructureMixin` 在 `generatePieces` RETURN 注入；`postProcess` 按 chunk 多次调用，布局必须由 `origin` + `seed` 确定性生成，不能依赖传入的 `RandomSource`。
-- **生物对方块反应**：`FungusEvents` 用 `EntityJoinLevelEvent` 给 `EnderMan` 挂 `Goal`（扫描附近方块做远离/吸引），`PlayerEvent.BreakSpeed` 改特定方块的手持工具倍率，`LivingDeathEvent` 做相邻方块蔓延。末影人搬起方块只认 `BlockTags.ENDERMAN_HOLDABLE`，不给该标签即不能搬起。
+- **生物对方块反应**：`FungusEvents` 用 `EntityJoinLevelEvent` 给 `EnderMan` 挂 `Goal`（仅睡菌/幕小概率吸引，已去掉对绯菌的排斥），`PlayerEvent.BreakSpeed` 改特定方块的手持工具倍率，`LivingDeathEvent` 做相邻方块蔓延。末影人搬起方块只认 `BlockTags.ENDERMAN_HOLDABLE`，不给该标签即不能搬起。
 
 ---
 
@@ -84,12 +84,13 @@
 23. **`placed_feature` 没有 `minecraft:chance` 修饰器**：概率过滤用 `minecraft:rarity_filter`（`chance` 表示 1/N），写错会导致整个世界数据包加载失败、进不了存档。
 24. **1.21.11 物品模型是两段式**：`assets/<modid>/items/<name>.json` 必须写 `{"model":{"type":"minecraft:model","model":"<modid>:item/<name>"}}`，实际模型放 `models/item/<name>.json`；直接写旧版 `{"parent":...}` 会报 `Couldn't parse item model`。
 25. **1.21.11 API 变动**：`CompoundTag.getInt/getString/getLong` 返回 `Optional`，要 `.orElse(...)`；没有 `Blocks.CHISELED_PURPUR_BLOCK`；`ChunkStatus` 在 `net.minecraft.world.level.chunk.status`；`StructurePieceAccessor` 在 `net.minecraft.world.level.levelgen.structure`。
-26. **原版紫颂果树硬编码 `Blocks.END_STONE`**：想让新地表方块支持它，需 Mixin `ChorusPlantBlock.canSurvive`、`ChorusFlowerBlock.canSurvive` 与 `ChorusPlantFeature.place`；新增 Mixin 必须同步写入 `end_reverie.mixins.json` 与 `end_reverie.refmap.json`。
+26. **原版紫颂果树硬编码 `Blocks.END_STONE`**：想让新地表方块支持它，需 Mixin `ChorusPlantBlock.canSurvive`、`ChorusFlowerBlock.canSurvive` 与 `ChorusPlantFeature.place`；新增 Mixin 必须同步写入 `end_reverie.mixins.json` 与 `end_reverie.refmap.json`。**另**：Forge 已给紫颂方块加了 `forge:chorus_additionally_grows_on` 标签（生长/连接/存活判定都用它），把自己的地表方块加进 `data/forge/tags/block/chorus_additionally_grows_on.json` 即可让紫颂果树直接长在上面且不改地面。
+27. **`features` 阶段写方块只有 3×3 区块写入半径（`blockStateWriteRadius=1`）**：一个 `placed_feature` 只在主区块跑一次却往大范围写，会被裁成 48×48 方形/小片；跨区块的大地块要每个区块各跑一次、各自只写自己 16×16 列，用 `ChunkGenerator.getBaseHeight(x,z,WORLD_SURFACE_WG,heightAccessor,randomState)` 做跨区块地形判定，计划用 `ConcurrentHashMap` 按岛缓存。
 
 ### 构建与运行
-27. **换 jar 前确认 `javaw.exe` 未运行**：运行中覆盖 jar 会导致 `NoClassDefFoundError`（如 `RedstoneBlockerUtil`）；构建通过后直接覆盖，不备份，并校验 mods 目录 jar 与 `build/libs` 的 md5 一致（文件被占用时 `cp -f` 可能静默失败，导致仍加载旧包）。
-28. **失效代理**：若 `git fetch/push` 报 `CONNECT tunnel failed, response 502`，可临时去掉 `HTTP_PROXY` / `HTTPS_PROXY` 直连并重试（DNS 会轮换 IP，个别 IP 会 reset，多试几次即可）。
-29. **构建验证**：见 `开发辅助手册.md` 的命令；服务器跑到 `Done` 且日志无 `InvalidInjection` / `MixinApplyError` 即通过。
+28. **换 jar 前确认 `javaw.exe` 未运行**：运行中覆盖 jar 会导致 `NoClassDefFoundError`（如 `RedstoneBlockerUtil`）；构建通过后直接覆盖，不备份，并校验 mods 目录 jar 与 `build/libs` 的 md5 一致（文件被占用时 `cp -f` 可能静默失败，导致仍加载旧包）。
+29. **失效代理**：若 `git fetch/push` 报 `CONNECT tunnel failed, response 502`，可临时去掉 `HTTP_PROXY` / `HTTPS_PROXY` 直连并重试（DNS 会轮换 IP，个别 IP 会 reset，多试几次即可）。
+30. **构建验证**：见 `开发辅助手册.md` 的命令；服务器跑到 `Done` 且日志无 `InvalidInjection` / `MixinApplyError` 即通过。
 
 ---
 
@@ -103,3 +104,10 @@
   ```
 - 产出 jar：`build/libs/end_reverie-0.3.0.jar`（**jar 不进 git**）。
 - 架构决定：主体是**一个模组持续更新**，未来扩展做 DLC，不拆成多个配套模组；章节内容用标签 / 开关控制，不要按章节拆 modid。
+
+## 渲染踩坑（补充）
+
+30. **`CubeListBuilder.addBox` 带 `CubeDeformation` 的 9 参重载最后两个 float 是 UV 缩放**（默认 `1.0F, 1.0F`），传 `0.0F, 0.0F` 会让每个面 UV 面积坍缩成 0、只采样 `texOffs` 角上那一个像素；若该像素透明，整个立方体就完全看不见。末影龙重铸模型曾因此整条龙不可见，已把 `DragonMeshFactory` 全部改回 `1.0F, 1.0F`。
+31. **结构方块保存的是“空气覆盖、结构空位不保存”**：`fillFromWorld` 保存所有方块（含空气），但会把 `structure_void` 排除；因此加载时模板里的空气会覆盖/清空目标位置，而结构空位那格保持原样不动。想在加载时保留原地形，应让模板里对应位置为结构空位（保存时它不进文件）。
+32. **在 `StructurePiece.postProcess` 里手动放结构模板**：不要在某个区块直接 `template.placeInWorld` 整栋（跨区块会被写入半径拦截/重复放置）；像 `EndCityExpansionPiece.placeLibrary` 那样遍历调色板，只放置非空气方块（跳过模板里混入的原地形末地石），用 `chunkBox.isInside` 过滤只写当前区块，再在放置后处理方块实体（箱子 `RandomizableContainer.setBlockEntityLootTable`、书架按坐标派生种子随机塞书）。图书馆模板在 `data/end_reverie/structure/rarend_library.nbt`。模型约定（20:00 校正）：模板 y=4 是一层地板，放置时 origin.y = floorY - 4（地板对齐世界地面 floorY），地下室（模板 y=1~3 → 世界 floorY-3~floorY-1）在地面以下；地下室室内 y=1~3 为 air，代码先清基座列 origin.y+1~+4（地下室 3 格 + 地板层）的原地末地石、及一层室内（模板 y=5~6 的 air 格）凸起，再写非 air 方块；建筑 footprint 外是结构空位（不写、保持原地形）；y=4 地板 2×2 洞口是 air（清理后不回填成洞）。
+33. **末地自定义群系与地表地块共用同一份岛划分**：群系在 `TheEndBiomeSource.getNoiseBiome` 决策，拿不到 chunkGenerator/高度，但 `Climate.Sampler.erosion()` 就是原版 `end_islands`（`erosion >= -0.0625` 即原版 highlands+midlands 大岛）。`PrimordialFungusBiome` 用 4 格网格 BFS 连通 erosion 陆地当一座岛、按 (seed, 岛 minGx/minGz) 抽签 1/3 选岛，缓存起来给群系 mixin 与 `EndFungusFeature` 共用；群系优先级必须在原版群系判断之前（主岛 1024 格保护区 return 让原版处理）。群系 id 数据驱动（`data/end_reverie/worldgen/biome/primordial_fungus.json`），但**必须把新群系加进 `data/end_reverie/forge/biome_modifier/add_crimson_fungus_patch.json` 的 biomes 列表**，否则群系里不会跑绯菌 feature；新群系的 features 要带上原版 `chorus_plant` 等条目否则没有紫颂果树。

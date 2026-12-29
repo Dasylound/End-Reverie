@@ -21,13 +21,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * 提高末影龙天上巡游时的龙息（龙息火球）发射频率：
  * 原版只在 STRAFE_PLAYER 阶段、有视线且朝向对准的窄窗口内发射一次，随后切走阶段。
- * 本 Mixin 让飞行巡游阶段（盘旋 / 俯冲 / 起降接近）每 20 tick（约 1 秒）额外朝 64 格内
+ * 本 Mixin 让飞行巡游阶段（盘旋 / 俯冲 / 起降接近）每 30 tick（1.5 秒）额外朝 64 格内
  * 最近玩家发射一颗 DragonFireball，从龙头位置出射，不干扰原版阶段切换与其余行为。
  */
 @Mixin(EnderDragon.class)
 public abstract class EnderDragonBreathRateMixin {
 
-    private static final int BREATH_INTERVAL_TICKS = 20;
+    private static final int BREATH_INTERVAL_TICKS = 30;
 
     @Unique
     private int endReverie$breathCounter;

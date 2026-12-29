@@ -38,7 +38,7 @@ public final class GuardianEvents {
     /**
      * 激活末地传送门时先锁住：临时点亮当前框架来判定是否凑齐 12 眼，
      * 若完整则取消原版 useOn，手动完成放眼（不生成传送门方块），
-     * 改在门中央召出末影守门人。返回 true 表示取消本次右键。
+     * 改在门两侧安全落脚点召出末影守门人。返回 true 表示取消本次右键。
      */
     public static boolean onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         Level level = event.getLevel();
@@ -94,18 +94,60 @@ public final class GuardianEvents {
             }
             // 走 EntityType.spawn：内部 snapTo + finalizeSpawn + addFreshEntityWithPassengers，
             // 比裸 new + setPos + addFreshEntity 可靠（朝向、yHeadRot、区块登记都会正确设置）
+            // 生成点改在传送门两侧，避开门中心的岩浆池
+            BlockPos spawnPos = findBossSpawnPos(serverLevel, center);
             EndPortalGuardianEntity boss = EndReverie.END_PORTAL_GUARDIAN.get()
-                .spawn(serverLevel, center, EntitySpawnReason.EVENT);
+                .spawn(serverLevel, spawnPos, EntitySpawnReason.EVENT);
             if (boss != null) {
                 boss.setPortalCorner(corner);
                 boss.setPersistenceRequired();
                 LOGGER.info("[Guardian] spawned at {} (id={})", boss.position(), boss.getId());
             } else {
-                LOGGER.warn("[Guardian] spawn returned null at {}", center);
+                LOGGER.warn("[Guardian] spawn returned null at {}", spawnPos);
             }
-            serverLevel.globalLevelEvent(1038, center, 0);
+            serverLevel.globalLevelEvent(1038, spawnPos, 0);
         }
         return true;
+    }
+
+    /**
+     * 守门人优先生成在传送门两侧，避开门中心：依次尝试左右、前后、贴门框外侧，
+     * 每个候选都要求脚下是实心非岩浆地面、上方 4 格无实心/岩浆阻挡；
+     * 若四周全是岩浆则回退门中心（守门人本身免疫岩浆伤害）。
+     */
+    private static BlockPos findBossSpawnPos(ServerLevel level, BlockPos center) {
+        int[][] offsets = {
+            {-3, 0, 0}, {3, 0, 0},
+            {0, 0, -3}, {0, 0, 3},
+            {-2, 0, 1}, {2, 0, 1},
+            {1, 0, -2}, {1, 0, 2},
+            {-2, 0, -2}, {2, 0, 2}, {-2, 0, 2}, {2, 0, -2},
+            {0, 0, 0}
+        };
+        for (int[] off : offsets) {
+            BlockPos safe = findSafeStandingPos(level, center.offset(off[0], off[1], off[2]));
+            if (safe != null) return safe;
+        }
+        return center;
+    }
+
+    /** 在候选点附近下探最多 4 格，找一处非岩浆实心落脚点且上方 4 格无阻挡 */
+    private static BlockPos findSafeStandingPos(ServerLevel level, BlockPos candidate) {
+        for (int dy = 1; dy >= -3; dy--) {
+            BlockPos feet = candidate.offset(0, dy, 0);
+            BlockState ground = level.getBlockState(feet.below());
+            if (!ground.isSolid() || ground.is(Blocks.LAVA)) continue;
+            boolean bodyClear = true;
+            for (int h = 0; h < 4; h++) {
+                BlockState body = level.getBlockState(feet.above(h));
+                if (body.isSolid() || body.is(Blocks.LAVA)) {
+                    bodyClear = false;
+                    break;
+                }
+            }
+            if (bodyClear) return feet;
+        }
+        return null;
     }
 
     /** 击败 Boss：开门 + 掉落红色末影之眼 + 0→30 级经验 */

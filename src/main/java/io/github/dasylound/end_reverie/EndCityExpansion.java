@@ -1,16 +1,25 @@
 package io.github.dasylound.end_reverie;
 
+import io.github.dasylound.end_reverie.accessor.StructureTemplateAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Tuple;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 模仿原版的末地城扩建：不动原版已生成的建筑，按原版 EndCityPieces 的模板拼接规则，
@@ -19,7 +28,9 @@ import java.util.List;
  * 新生成的模板里 Chest 标记由原版 EndCityPiece 自动塞入 END_CITY_TREASURY 战利品。
  */
 public final class EndCityExpansion {
-    private static final int MAX_DEPTH = 8;
+    private static final int MAX_DEPTH = 10;
+    /** 跨批最小间距：不同批次的实心方块之间至少留 1 格空气，不贴着建。 */
+    private static final int CLEARANCE = 1;
     /** 原版 TOWER_BRIDGES：普通塔的四个桥接口。 */
     private static final List<Tuple<Rotation, BlockPos>> TOWER_BRIDGES = List.of(
         new Tuple<>(Rotation.NONE, new BlockPos(1, -1, 0)),
@@ -48,7 +59,7 @@ public final class EndCityExpansion {
 
     private interface Generator {
         boolean generate(StructureTemplateManager mgr, int depth, EndCityPieces.EndCityPiece parent,
-                         List<StructurePiece> out, RandomSource random);
+                         List<StructurePiece> out, RandomSource random, SolidCache cache);
     }
 
     private static final Generator BRIDGE_GEN = EndCityExpansion::bridge;
@@ -65,12 +76,13 @@ public final class EndCityExpansion {
         }
         // 从最高的片段开始尝试接宽塔，被其他建筑挡住就换次高的
         candidates.sort((a, b) -> Integer.compare(b.getBoundingBox().maxY(), a.getBoundingBox().maxY()));
+        SolidCache cache = new SolidCache(pieces);
         for (EndCityPieces.EndCityPiece parent : candidates) {
             List<StructurePiece> out = new ArrayList<>();
             List<BoundingBox> middleBoxes = new ArrayList<>();
-            BoundingBox palace = fatTower(mgr, parent, out, middleBoxes, random);
+            BoundingBox palace = fatTower(mgr, parent, out, middleBoxes, random, cache);
             if (palace == null) continue;
-            if (!commit(out, pieces, parent, random)) continue;
+            if (!commit(out, pieces, parent, random, cache)) continue;
             return new ExpansionResult(palace, pickLootSpots(palace, middleBoxes));
         }
         return null;
@@ -108,51 +120,120 @@ public final class EndCityExpansion {
 
     private static boolean recursiveChildren(StructureTemplateManager mgr, Generator gen, int depth,
                                             EndCityPieces.EndCityPiece parent, List<StructurePiece> pieces,
-                                            RandomSource random) {
+                                            RandomSource random, SolidCache cache) {
         if (depth > MAX_DEPTH) return false;
         List<StructurePiece> list = new ArrayList<>();
-        if (gen.generate(mgr, depth, parent, list, random)) {
-            return commit(list, pieces, parent, random);
+        if (gen.generate(mgr, depth, parent, list, random, cache)) {
+            return commit(list, pieces, parent, random, cache);
         }
         return false;
     }
 
+    /**
+     * 跨批碰撞：允许包围盒交错，按真实方块坐标并加 1 格间距判冲突；
+     * 同批（genDepth 相同，模板接口处）沿用原版允许重叠。
+     */
     private static boolean commit(List<StructurePiece> out, List<StructurePiece> pieces,
-                                  EndCityPieces.EndCityPiece parent, RandomSource random) {
+                                  EndCityPieces.EndCityPiece parent, RandomSource random,
+                                  SolidCache cache) {
         boolean collide = false;
-        int depth = random.nextInt();
         for (StructurePiece p : out) {
-            p.setGenDepth(depth);
-            StructurePiece c = StructurePiece.findCollisionPiece(pieces, p.getBoundingBox());
-            if (c != null && c.getGenDepth() != parent.getGenDepth()) {
-                collide = true;
-                break;
+            for (StructurePiece c : pieces) {
+                if (c.getGenDepth() == parent.getGenDepth()) continue;
+                if (cache.overlaps(p, c)) {
+                    collide = true;
+                    break;
+                }
             }
+            if (collide) break;
         }
         if (collide) return false;
+        int depth = random.nextInt();
+        for (StructurePiece p : out) p.setGenDepth(depth);
         pieces.addAll(out);
         return true;
+    }
+
+    /** 收集模板实际放置的非空气方块世界坐标，用于「只查真实方块不重叠」。 */
+    private static Set<BlockPos> solidBlocks(TemplateStructurePiece piece) {
+        StructureTemplate template = piece.template();
+        StructurePlaceSettings settings = piece.placeSettings();
+        List<StructureTemplate.Palette> palettes = ((StructureTemplateAccessor) template).endReverie$getPalettes();
+        if (palettes == null || palettes.isEmpty()) return Set.of();
+        StructureTemplate.Palette palette = settings.getRandomPalette(palettes, piece.templatePosition());
+        BlockPos origin = piece.templatePosition();
+        Set<BlockPos> blocks = new HashSet<>();
+        for (StructureTemplate.StructureBlockInfo info : palette.blocks()) {
+            if (info.state().isAir() || info.state().is(Blocks.STRUCTURE_BLOCK)) continue;
+            blocks.add(origin.offset(StructureTemplate.calculateRelativePosition(settings, info.pos())));
+        }
+        return blocks;
+    }
+
+    private static final class SolidCache {
+        private final Map<StructurePiece, Set<BlockPos>> cache = new IdentityHashMap<>();
+        /** 沿用原版限制：整座末地城最多生成一艘末地船。 */
+        boolean shipCreated;
+
+        SolidCache(List<StructurePiece> pieces) {
+            for (StructurePiece p : pieces) solidOf(p);
+        }
+
+        private Set<BlockPos> solidOf(StructurePiece p) {
+            if (p instanceof TemplateStructurePiece tp) {
+                Set<BlockPos> existing = cache.get(p);
+                if (existing == null) {
+                    existing = solidBlocks(tp);
+                    cache.put(p, existing);
+                }
+                return existing;
+            }
+            return null;
+        }
+
+        boolean overlaps(StructurePiece a, StructurePiece b) {
+            BoundingBox ba = a.getBoundingBox();
+            BoundingBox bb = b.getBoundingBox();
+            if (ba.minX() - CLEARANCE > bb.maxX() || bb.minX() - CLEARANCE > ba.maxX()
+                || ba.minY() - CLEARANCE > bb.maxY() || bb.minY() - CLEARANCE > ba.maxY()
+                || ba.minZ() - CLEARANCE > bb.maxZ() || bb.minZ() - CLEARANCE > ba.maxZ()) return false;
+            Set<BlockPos> sa = solidOf(a);
+            Set<BlockPos> sb = solidOf(b);
+            if (sa == null || sb == null) return true;
+            Set<BlockPos> small = sa.size() <= sb.size() ? sa : sb;
+            Set<BlockPos> large = small == sa ? sb : sa;
+            for (BlockPos pos : small) {
+                for (int dx = -CLEARANCE; dx <= CLEARANCE; dx++) {
+                    for (int dy = -CLEARANCE; dy <= CLEARANCE; dy++) {
+                        for (int dz = -CLEARANCE; dz <= CLEARANCE; dz++) {
+                            if (large.contains(pos.offset(dx, dy, dz))) return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
     }
 
     /** 原版 FAT_TOWER_GENERATOR：宽塔底座 + 1~3 层塔身 + 顶盖，层间随机伸桥并递归原版塔群。 */
     private static BoundingBox fatTower(StructureTemplateManager mgr, EndCityPieces.EndCityPiece parent,
                                         List<StructurePiece> out, List<BoundingBox> middleBoxes,
-                                        RandomSource random) {
+                                        RandomSource random, SolidCache cache) {
         Rotation rotation = parent.getRotation();
         EndCityPieces.EndCityPiece piece = addPiece(mgr, parent, new BlockPos(-3, 4, -3), "fat_tower_base", rotation, true, out);
         BoundingBox palace = piece.getBoundingBox();
         piece = addPiece(mgr, piece, new BlockPos(0, 4, 0), "fat_tower_middle", rotation, true, out);
         palace = merge(palace, piece.getBoundingBox());
         middleBoxes.add(piece.getBoundingBox());
-        for (int i = 0; i < 2 && random.nextInt(3) != 0; i++) {
+        for (int i = 0; i < 2 && random.nextInt(4) != 0; i++) {
             piece = addPiece(mgr, piece, new BlockPos(0, 8, 0), "fat_tower_middle", rotation, true, out);
             palace = merge(palace, piece.getBoundingBox());
             middleBoxes.add(piece.getBoundingBox());
             for (Tuple<Rotation, BlockPos> t : FAT_TOWER_BRIDGES) {
-                if (random.nextBoolean()) {
+                if (random.nextInt(10) < 6) {
                     EndCityPieces.EndCityPiece end = addPiece(mgr, piece, t.getB(), "bridge_end",
                         rotation.getRotated(t.getA()), true, out);
-                    recursiveChildren(mgr, BRIDGE_GEN, 2, end, out, random);
+                    recursiveChildren(mgr, BRIDGE_GEN, 2, end, out, random, cache);
                 }
             }
         }
@@ -163,13 +244,13 @@ public final class EndCityExpansion {
 
     /** 原版 TOWER_GENERATOR：塔座 + 若干塔身 + 塔顶，随机伸桥递归。 */
     private static boolean tower(StructureTemplateManager mgr, int depth, EndCityPieces.EndCityPiece parent,
-                                 List<StructurePiece> out, RandomSource random) {
+                                 List<StructurePiece> out, RandomSource random, SolidCache cache) {
         Rotation rotation = parent.getRotation();
         EndCityPieces.EndCityPiece piece = addPiece(mgr, parent,
             new BlockPos(3 + random.nextInt(2), -3, 3 + random.nextInt(2)), "tower_base", rotation, true, out);
         piece = addPiece(mgr, piece, new BlockPos(0, 7, 0), "tower_piece", rotation, true, out);
         EndCityPieces.EndCityPiece branch = random.nextInt(3) == 0 ? piece : null;
-        int i = 1 + random.nextInt(3);
+        int i = 1 + random.nextInt(4);
         for (int j = 0; j < i; j++) {
             piece = addPiece(mgr, piece, new BlockPos(0, 4, 0), "tower_piece", rotation, true, out);
             if (j < i - 1 && random.nextBoolean()) branch = piece;
@@ -179,22 +260,22 @@ public final class EndCityExpansion {
                 if (random.nextBoolean()) {
                     EndCityPieces.EndCityPiece end = addPiece(mgr, branch, t.getB(), "bridge_end",
                         rotation.getRotated(t.getA()), true, out);
-                    recursiveChildren(mgr, BRIDGE_GEN, depth + 1, end, out, random);
+                    recursiveChildren(mgr, BRIDGE_GEN, depth + 1, end, out, random, cache);
                 }
             }
             piece = addPiece(mgr, piece, new BlockPos(-1, 4, -1), "tower_top", rotation, true, out);
         } else {
-            if (depth != 7) return recursiveChildren(mgr, TOWER_GEN, depth + 1, piece, out, random);
+            if (depth < MAX_DEPTH - 1) return recursiveChildren(mgr, TOWER_GEN, depth + 1, piece, out, random, cache);
             piece = addPiece(mgr, piece, new BlockPos(-1, 4, -1), "tower_top", rotation, true, out);
         }
         return true;
     }
 
-    /** 原版 TOWER_BRIDGE_GENERATOR：桥段与台阶，末端接原版塔（不生成末地船）。 */
+    /** 原版 TOWER_BRIDGE_GENERATOR：桥段与台阶，末端按原版限制概率生成末地船或接原版塔。 */
     private static boolean bridge(StructureTemplateManager mgr, int depth, EndCityPieces.EndCityPiece parent,
-                                  List<StructurePiece> out, RandomSource random) {
+                                  List<StructurePiece> out, RandomSource random, SolidCache cache) {
         Rotation rotation = parent.getRotation();
-        int i = random.nextInt(4) + 1;
+        int i = random.nextInt(7) + 1;
         EndCityPieces.EndCityPiece piece = addPiece(mgr, parent, new BlockPos(0, 0, -4), "bridge_piece", rotation, true, out);
         piece.setGenDepth(-1);
         int j = 0;
@@ -211,7 +292,16 @@ public final class EndCityExpansion {
                 j = 4;
             }
         }
-        if (!recursiveChildren(mgr, TOWER_GEN, depth + 1, piece, out, random)) return false;
+        // 原版限制：!shipCreated && random.nextInt(10 - depth) == 0 才出末地船，每座城最多一艘
+        if (!cache.shipCreated && random.nextInt(Math.max(1, 10 - depth)) == 0) {
+            EndCityPieces.EndCityPiece ship = addPiece(mgr, piece,
+                new BlockPos(-8 + random.nextInt(8), j, -70 + random.nextInt(10)),
+                "ship", rotation, true, out);
+            ship.setGenDepth(-1);
+            cache.shipCreated = true;
+        } else if (depth < MAX_DEPTH) {
+            if (!recursiveChildren(mgr, TOWER_GEN, depth + 1, piece, out, random, cache)) return false;
+        }
         piece = addPiece(mgr, piece, new BlockPos(4, j, 0), "bridge_end",
             rotation.getRotated(Rotation.CLOCKWISE_180), true, out);
         piece.setGenDepth(-1);

@@ -54,6 +54,8 @@ import net.minecraft.world.level.block.DropExperienceBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.level.block.UntintedParticleLeavesBlock;
 import net.minecraft.world.level.block.grower.TreeGrower;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -71,7 +73,9 @@ import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
+import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -120,6 +124,14 @@ public final class EndReverie {
         DeferredRegister.create(Registries.FEATURE, MODID);
     public static final RegistryObject<EndFungusFeature> CRIMSON_FUNGUS_PATCH =
         FEATURES.register("crimson_fungus_patch", EndFungusFeature::new);
+    public static final RegistryObject<BlackwoodTreeFeature> BLACKWOOD_TREE =
+        FEATURES.register("blackwood_tree", BlackwoodTreeFeature::new);
+    // 音效注册器
+    public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUND_EVENTS =
+        DeferredRegister.create(Registries.SOUND_EVENT, MODID);
+    public static final RegistryObject<net.minecraft.sounds.SoundEvent> BLACKWOOD_DRUM =
+        SOUND_EVENTS.register("block.blackwood_drum",
+            () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id("block.blackwood_drum")));
     // 末地城加建结构片段
     public static final DeferredRegister<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> STRUCTURE_PIECE_TYPES =
         DeferredRegister.create(Registries.STRUCTURE_PIECE, MODID);
@@ -159,6 +171,14 @@ public final class EndReverie {
     // 根源药水相关的状态效果与药水：喝下后进入 60 秒旁观者模式，结束后恢复原模式与坐标
     public static final RegistryObject<net.minecraft.world.effect.MobEffect> ROOT_SPECTATE =
         EFFECTS.register("root_spectate", RootSpectateEffect::new);
+    // 渊海重弓：流血（每秒 2 点生命，10 秒）与渊海滞流（-80% 移速，5 秒）
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> BLEEDING =
+        EFFECTS.register("bleeding", BleedingEffect::new);
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> ABYSSAL_SLOW =
+        EFFECTS.register("abyssal_slow", AbyssalSlowEffect::new);
+    // 末影手里剑：重力（1 秒 1 级，持续向下拽）
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> GRAVITY =
+        EFFECTS.register("gravity", GravityEffect::new);
     public static final RegistryObject<net.minecraft.world.item.alchemy.Potion> ROOT_POTION =
         POTIONS.register("root_potion", () -> new net.minecraft.world.item.alchemy.Potion(
             "end_reverie.root_potion",
@@ -718,6 +738,195 @@ public final class EndReverie {
             .fireResistant())
     );
 
+    // ==================== 沉重套装（压缩铁块 + 原版沉重核心） ====================
+    // 沉重套装修复材料：压缩铁块、原版沉重核心
+    public static final TagKey<Item> HEAVY_ARMOR_REPAIR =
+        TagKey.create(Registries.ITEM, id("heavy_armor_repair"));
+    public static final ResourceKey<EquipmentAsset> HEAVY_EQUIPMENT_ASSET =
+        ResourceKey.create(EquipmentAssets.ROOT_ID, id("heavy"));
+
+    // 耐久基数 37（同下界合金），逐件覆写为 407/592/555/481；护甲值照搬铁套 头2/胸6/腿5/靴2
+    public static final ArmorMaterial HEAVY_ARMOR_MATERIAL = new ArmorMaterial(
+        37,
+        Map.of(
+            ArmorType.BOOTS, 2,
+            ArmorType.LEGGINGS, 5,
+            ArmorType.CHESTPLATE, 6,
+            ArmorType.HELMET, 2,
+            ArmorType.BODY, 5
+        ),
+        15,
+        SoundEvents.ARMOR_EQUIP_NETHERITE,
+        3.0F,
+        0.0F,
+        HEAVY_ARMOR_REPAIR,
+        HEAVY_EQUIPMENT_ASSET
+    );
+
+    public static final RegistryObject<Item> HEAVY_HELMET = ITEMS.register("heavy_helmet",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_helmet"))
+            .humanoidArmor(HEAVY_ARMOR_MATERIAL, ArmorType.HELMET).durability(407).fireResistant())
+    );
+    public static final RegistryObject<Item> HEAVY_CHESTPLATE = ITEMS.register("heavy_chestplate",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_chestplate"))
+            .humanoidArmor(HEAVY_ARMOR_MATERIAL, ArmorType.CHESTPLATE).durability(592).fireResistant())
+    );
+    public static final RegistryObject<Item> HEAVY_LEGGINGS = ITEMS.register("heavy_leggings",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_leggings"))
+            .humanoidArmor(HEAVY_ARMOR_MATERIAL, ArmorType.LEGGINGS).durability(555).fireResistant())
+    );
+    public static final RegistryObject<Item> HEAVY_BOOTS = ITEMS.register("heavy_boots",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("heavy_boots"))
+            .humanoidArmor(HEAVY_ARMOR_MATERIAL, ArmorType.BOOTS).durability(481).fireResistant())
+    );
+    // 渊海重弓：自带重型箭、拉弓定身、40 点伤害 + 水流/减速/流血/3×3 破坏/5 秒锁定必中
+    public static final RegistryObject<Item> ABYSSAL_HEAVY_BOW = ITEMS.register("abyssal_heavy_bow",
+        () -> new io.github.dasylound.end_reverie.item.AbyssalHeavyBowItem(
+            new Item.Properties().setId(ITEMS.key("abyssal_heavy_bow"))
+                .durability(2031).fireResistant())
+    );
+    // 弹反长钺：长柄大钺，15 点伤害（玩家基础 1 + 14），右键格挡反弹 + 跃起四格
+    public static final TagKey<Item> PARRY_HALBERD_REPAIR =
+        TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MODID, "parry_halberd_repair"));
+    public static final ToolMaterial PARRY_HALBERD_MATERIAL = new ToolMaterial(
+        net.minecraft.tags.BlockTags.INCORRECT_FOR_NETHERITE_TOOL, 2031, 6.0F, 0.0F, 18,
+        PARRY_HALBERD_REPAIR
+    );
+    public static final RegistryObject<Item> PARRY_HALBERD = ITEMS.register("parry_halberd",
+        () -> new io.github.dasylound.end_reverie.item.ParryHalberdItem(
+            new Item.Properties().setId(ITEMS.key("parry_halberd"))
+                .axe(PARRY_HALBERD_MATERIAL, 14.0F, -3.0F)
+                .durability(2031).fireResistant())
+    );
+    // 末影手里剑：可堆叠 20，左键 4 点伤害，右键蓄力直线掷出
+    public static final RegistryObject<Item> END_SHURIKEN = ITEMS.register("end_shuriken",
+        () -> new io.github.dasylound.end_reverie.item.EndShurikenItem(
+            new Item.Properties().setId(ITEMS.key("end_shuriken")))
+    );
+    public static final RegistryObject<EntityType<EndShurikenProjectile>> END_SHURIKEN_PROJECTILE =
+        ENTITY_TYPES.register("end_shuriken_projectile",
+            () -> EntityType.Builder.<EndShurikenProjectile>of(EndShurikenProjectile::new, MobCategory.MISC)
+                .sized(0.35F, 0.35F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_shuriken_projectile")))
+        );
+    // 蟾宫望月夺云：玉白色三发弓，药水金色名字，2000 耐久自带无限，暂无法制作
+    public static final RegistryObject<Item> MOON_PALACE_BOW = ITEMS.register("moon_palace_bow",
+        () -> new io.github.dasylound.end_reverie.item.MoonPalaceBowItem(
+            new Item.Properties().setId(ITEMS.key("moon_palace_bow"))
+                .durability(2000).enchantable(20))
+    );
+    public static final RegistryObject<EntityType<MoonHookProjectile>> MOON_HOOK_PROJECTILE =
+        ENTITY_TYPES.register("moon_hook_projectile",
+            () -> EntityType.Builder.<MoonHookProjectile>of(MoonHookProjectile::new, MobCategory.MISC)
+                .sized(0.35F, 0.35F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("moon_hook_projectile")))
+        );
+    // 葬枯枝爪：十三根摧枯朽木三叉戟合成，无耐久，7 点伤害
+    public static final RegistryObject<Item> WITHERED_BRANCH_CLAW = ITEMS.register("withered_branch_claw",
+        () -> new io.github.dasylound.end_reverie.item.WitheredBranchClawItem(
+            new Item.Properties().setId(ITEMS.key("withered_branch_claw")))
+    );
+    // 枯木异象实体：0 枯树 / 1 枯手骨 / 2 枯藤 / 3 木龙
+    public static final RegistryObject<EntityType<WitheredEffectEntity>> WITHERED_EFFECT =
+        ENTITY_TYPES.register("withered_effect",
+            () -> EntityType.Builder.<WitheredEffectEntity>of(WitheredEffectEntity::new, MobCategory.MISC)
+                .sized(12.0F, 72.0F)
+                .clientTrackingRange(128)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("withered_effect")))
+        );
+
+    // 末影龙必掉战利品：龙骨 1、扭曲龙心 1、影化狂鳞 2
+    public static final RegistryObject<Item> DRAGON_BONE = ITEMS.register("dragon_bone",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_bone")))
+    );
+    public static final RegistryObject<Item> TWISTED_DRAGON_HEART = ITEMS.register("twisted_dragon_heart",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("twisted_dragon_heart")))
+    );
+    public static final RegistryObject<Item> SHADOW_FRENZY_SCALE = ITEMS.register("shadow_frenzy_scale",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("shadow_frenzy_scale")))
+    );
+
+    // 格式化终焉龙晶：创造栏专属，保留第一版投掷引爆效果，生存无法获取（无配方），可作合成素材
+    public static final RegistryObject<Item> FORMATTED_END_DRAGON_CRYSTAL = ITEMS.register(
+        "formatted_end_dragon_crystal",
+        () -> new io.github.dasylound.end_reverie.item.FormattedDragonCrystalItem(
+            new Item.Properties().setId(ITEMS.key("formatted_end_dragon_crystal")))
+    );
+    public static final RegistryObject<EntityType<FormattedDragonCrystalProjectile>> FORMATTED_END_DRAGON_CRYSTAL_PROJECTILE =
+        ENTITY_TYPES.register("formatted_end_dragon_crystal_projectile",
+            () -> EntityType.Builder.<FormattedDragonCrystalProjectile>of(FormattedDragonCrystalProjectile::new, MobCategory.MISC)
+                .sized(0.45F, 0.45F)
+                .clientTrackingRange(96)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("formatted_end_dragon_crystal_projectile")))
+        );
+    public static final RegistryObject<EntityType<FormattedDragonCrystalRootsEntity>> FORMATTED_END_DRAGON_CRYSTAL_ROOTS =
+        ENTITY_TYPES.register("formatted_end_dragon_crystal_roots",
+            () -> EntityType.Builder.<FormattedDragonCrystalRootsEntity>of(FormattedDragonCrystalRootsEntity::new, MobCategory.MISC)
+                .sized(0.1F, 0.1F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("formatted_end_dragon_crystal_roots")))
+        );
+    // 终焉龙晶：末影水晶+龙形终极材料，右键投掷 3 秒引爆，亦可继续作为合成素材
+    public static final RegistryObject<Item> END_DRAGON_CRYSTAL = ITEMS.register("end_dragon_crystal",
+        () -> new io.github.dasylound.end_reverie.item.EndDragonCrystalItem(
+            new Item.Properties().setId(ITEMS.key("end_dragon_crystal")))
+    );
+    public static final RegistryObject<EntityType<EndDragonCrystalProjectile>> END_DRAGON_CRYSTAL_PROJECTILE =
+        ENTITY_TYPES.register("end_dragon_crystal_projectile",
+            () -> EntityType.Builder.<EndDragonCrystalProjectile>of(EndDragonCrystalProjectile::new, MobCategory.MISC)
+                .sized(0.45F, 0.45F)
+                .clientTrackingRange(96)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_dragon_crystal_projectile")))
+        );
+    public static final RegistryObject<EntityType<EndDragonCrystalRootsEntity>> END_DRAGON_CRYSTAL_ROOTS =
+        ENTITY_TYPES.register("end_dragon_crystal_roots",
+            () -> EntityType.Builder.<EndDragonCrystalRootsEntity>of(EndDragonCrystalRootsEntity::new, MobCategory.MISC)
+                .sized(0.1F, 0.1F)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_dragon_crystal_roots")))
+        );
+
+    // 终焉末地权杖：无耐久召唤利器 + 末影仆从 / 末影狂暴仆从 / 珍珠 / 白色光束
+    public static final RegistryObject<Item> ENDMAN_STAFF = ITEMS.register("enderman_staff",
+        () -> new io.github.dasylound.end_reverie.item.EndermanStaffItem(
+            new Item.Properties().setId(ITEMS.key("enderman_staff")))
+    );
+    public static final RegistryObject<EntityType<EndermanServantEntity>> ENDMAN_SERVANT =
+        ENTITY_TYPES.register("enderman_servant",
+            () -> EntityType.Builder.<EndermanServantEntity>of(EndermanServantEntity::new, MobCategory.MISC)
+                .sized(0.6F, 2.9F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("enderman_servant")))
+        );
+    public static final RegistryObject<EntityType<FrenziedEndermanServantEntity>> FRENZIED_ENDMAN_SERVANT =
+        ENTITY_TYPES.register("frenzied_enderman_servant",
+            () -> EntityType.Builder.<FrenziedEndermanServantEntity>of(FrenziedEndermanServantEntity::new, MobCategory.MISC)
+                .sized(0.6F, 2.9F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("frenzied_enderman_servant")))
+        );
+    public static final RegistryObject<EntityType<EndermanStaffPearlEntity>> ENDERMAN_STAFF_PEARL =
+        ENTITY_TYPES.register("enderman_staff_pearl",
+            () -> EntityType.Builder.<EndermanStaffPearlEntity>of(EndermanStaffPearlEntity::new, MobCategory.MISC)
+                .sized(0.35F, 0.35F)
+                .clientTrackingRange(96)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("enderman_staff_pearl")))
+        );
+    public static final RegistryObject<EntityType<ServantEnderPearlEntity>> SERVANT_ENDER_PEARL =
+        ENTITY_TYPES.register("servant_ender_pearl",
+            () -> EntityType.Builder.<ServantEnderPearlEntity>of(ServantEnderPearlEntity::new, MobCategory.MISC)
+                .sized(0.35F, 0.35F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("servant_ender_pearl")))
+        );
+    public static final RegistryObject<EntityType<EndermanStaffBeamEntity>> ENDERMAN_STAFF_BEAM =
+        ENTITY_TYPES.register("enderman_staff_beam",
+            () -> EntityType.Builder.<EndermanStaffBeamEntity>of(EndermanStaffBeamEntity::new, MobCategory.MISC)
+                .sized(0.1F, 0.1F)
+                .clientTrackingRange(96)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("enderman_staff_beam")))
+        );
+
     // ==================== 银系材料与方块 ====================
     // 银锭、粗银：属性照搬原版金锭/粗金（可堆叠64），仅换贴图
     public static final RegistryObject<Item> SILVER_INGOT = ITEMS.register("silver_ingot",
@@ -1030,13 +1239,24 @@ public final class EndReverie {
         () -> new BlockItem(CRIMSON_FUNGUS_STONE_BLOCK.get(),
             new Item.Properties().setId(ITEMS.key("crimson_fungus_stone")))
     );
-    // 绯菌：不主动增殖，剑采集最快，掉落自身，接触幕转为睡菌
+    // 厚绯菌岩：表面全覆绯菌、侧面更厚，分布在绯菌区域的内围
+    public static final RegistryObject<Block> THICK_CRIMSON_FUNGUS_STONE_BLOCK = BLOCKS.register("thick_crimson_fungus_stone",
+        () -> new CrimsonFungusStoneBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("thick_crimson_fungus_stone"))
+            .mapColor(MapColor.COLOR_PURPLE)
+            .strength(3.0F, 9.0F)
+            .requiresCorrectToolForDrops())
+    );
+    public static final RegistryObject<Item> THICK_CRIMSON_FUNGUS_STONE_ITEM = ITEMS.register("thick_crimson_fungus_stone",
+        () -> new BlockItem(THICK_CRIMSON_FUNGUS_STONE_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("thick_crimson_fungus_stone")))
+    );
+    // 绯菌：石头硬度，铲子适宜，带小碰撞箱，掉落自身，接触幕转为睡菌
     public static final RegistryObject<Block> CRIMSON_FUNGUS_BLOCK = BLOCKS.register("crimson_fungus",
         () -> new CrimsonFungusBlock(BlockBehaviour.Properties.of()
             .setId(BLOCKS.key("crimson_fungus"))
             .mapColor(MapColor.COLOR_RED)
-            .strength(2.0F)
-            .noCollision()
+            .strength(1.5F, 6.0F)
             .randomTicks())
     );
     public static final RegistryObject<Item> CRIMSON_FUNGUS_ITEM = ITEMS.register("crimson_fungus",
@@ -1054,6 +1274,77 @@ public final class EndReverie {
         () -> new BlockItem(SLEEPING_FUNGUS_BLOCK.get(),
             new Item.Properties().setId(ITEMS.key("sleeping_fungus")))
     );
+    // ==================== 黑木系列 ====================
+    // 黑木：暗绿色树干带少量暗红色纹路；单独一格在末地石/绯菌岩上时作为树苗
+    public static final RegistryObject<Block> BLACKWOOD_LOG_BLOCK = BLOCKS.register("blackwood_log",
+        () -> new BlackwoodLogBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("blackwood_log"))
+            .mapColor(MapColor.COLOR_GREEN)
+            .strength(3.0F)
+            .sound(SoundType.WOOD)
+            .randomTicks())
+    );
+    public static final RegistryObject<Item> BLACKWOOD_LOG_ITEM = ITEMS.register("blackwood_log",
+        () -> new BlockItem(BLACKWOOD_LOG_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("blackwood_log")))
+    );
+    public static final RegistryObject<Block> BLACKWOOD_LEAVES_BLOCK = BLOCKS.register("blackwood_leaves",
+        () -> new BlackwoodLeavesBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("blackwood_leaves"))
+            .mapColor(MapColor.COLOR_PURPLE)
+            .strength(3.0F)
+            .sound(SoundType.GRASS)
+            .noOcclusion()
+            .randomTicks())
+    );
+    public static final RegistryObject<Item> BLACKWOOD_LEAVES_ITEM = ITEMS.register("blackwood_leaves",
+        () -> new BlockItem(BLACKWOOD_LEAVES_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("blackwood_leaves")))
+    );
+    public static final RegistryObject<Block> BLACKWOOD_BURL_BLOCK = BLOCKS.register("blackwood_burl",
+        () -> new BlackwoodBurlBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("blackwood_burl"))
+            .mapColor(MapColor.COLOR_GREEN)
+            .strength(3.0F)
+            .sound(SoundType.WOOD))
+    );
+    public static final RegistryObject<Item> BLACKWOOD_BURL_ITEM = ITEMS.register("blackwood_burl",
+        () -> new BlockItem(BLACKWOOD_BURL_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("blackwood_burl")))
+    );
+    public static final RegistryObject<Block> BLACKWOOD_PLANKS_BLOCK = BLOCKS.register("blackwood_planks",
+        () -> new Block(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("blackwood_planks"))
+            .mapColor(MapColor.COLOR_GREEN)
+            .strength(3.0F)
+            .sound(SoundType.WOOD))
+    );
+    public static final RegistryObject<Item> BLACKWOOD_PLANKS_ITEM = ITEMS.register("blackwood_planks",
+        () -> new BlockItem(BLACKWOOD_PLANKS_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("blackwood_planks")))
+    );
+    public static final RegistryObject<Block> BLACKWOOD_TRAPDOOR_BLOCK = BLOCKS.register("blackwood_trapdoor",
+        () -> new TrapDoorBlock(BlockSetType.SPRUCE, BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("blackwood_trapdoor"))
+            .mapColor(MapColor.COLOR_GREEN)
+            .strength(3.0F)
+            .sound(SoundType.WOOD)
+            .noOcclusion())
+    );
+    public static final RegistryObject<Item> BLACKWOOD_TRAPDOOR_ITEM = ITEMS.register("blackwood_trapdoor",
+        () -> new BlockItem(BLACKWOOD_TRAPDOOR_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("blackwood_trapdoor")))
+    );
+    // 黑木锭：由黑木在砂轮加工而来（材料）
+    public static final RegistryObject<Item> BLACKWOOD_INGOT = ITEMS.register("blackwood_ingot",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("blackwood_ingot")))
+    );
+    // 黑木精丸：白色小果子，可食用
+    public static final RegistryObject<Item> BLACKWOOD_PILL = ITEMS.register("blackwood_pill",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("blackwood_pill"))
+            .food(new net.minecraft.world.food.FoodProperties(4, 0.4F, false)))
+    );
+
     // 幕：深色半透明高粘稠低重力液体，流动幕不生成幕源，桶舀不了
     public static final RegistryObject<MoFluid.Type> MO_FLUID_TYPE =
         FLUID_TYPES.register("mo", MoFluid.Type::new);
@@ -1075,6 +1366,24 @@ public final class EndReverie {
     public static final RegistryObject<Item> ROLLING_MO = ITEMS.register("rolling_mo",
         () -> new RollingMoItem(new Item.Properties().setId(ITEMS.key("rolling_mo")).stacksTo(16))
     );
+
+    // ==================== 末地石大门（高 3 宽 2，每一次右键推开 45 度）====================
+    public static final RegistryObject<Block> END_STONE_GATE_BLOCK = BLOCKS.register("end_stone_gate",
+        () -> new EndStoneGateBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("end_stone_gate"))
+            .mapColor(MapColor.STONE)
+            .strength(1.5F)
+            .sound(net.minecraft.world.level.block.SoundType.STONE)
+            .requiresCorrectToolForDrops())
+    );
+    public static final RegistryObject<Item> END_STONE_GATE_ITEM = ITEMS.register("end_stone_gate",
+        () -> new EndStoneGateItem(END_STONE_GATE_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("end_stone_gate")))
+    );
+    public static final RegistryObject<BlockEntityType<EndStoneGateBlockEntity>> END_STONE_GATE_BE =
+        BLOCK_ENTITY_TYPES.register("end_stone_gate",
+            () -> new BlockEntityType<>(EndStoneGateBlockEntity::new, Set.of(END_STONE_GATE_BLOCK.get()))
+        );
 
     // ==================== 下级吸血鬼（被银套装克制的特殊生物）====================
     public static final RegistryObject<EntityType<LowerVampireEntity>> LOWER_VAMPIRE =
@@ -1249,7 +1558,8 @@ public final class EndReverie {
     public static final RegistryObject<EntityType<EndPortalGuardianEntity>> END_PORTAL_GUARDIAN =
         ENTITY_TYPES.register("end_portal_guardian",
             () -> EntityType.Builder.<EndPortalGuardianEntity>of(EndPortalGuardianEntity::new, MobCategory.MONSTER)
-                .sized(2.0F, 4.0F)
+                // 模型视觉仍为 4 格高；受击框收紧至 1.0×3.4，防止卡两格蹭刀无伤
+                .sized(1.0F, 3.4F)
                 .clientTrackingRange(16)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_portal_guardian")))
         );
@@ -1572,78 +1882,101 @@ public final class EndReverie {
         return net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, path);
     }
 
-    // End Reverie 主栏：方块与杂项，图标用重实木
+    // 新末：其他（不好归类的杂项），图标用重实木
     public static final RegistryObject<CreativeModeTab> END_REVERIE_TAB = CREATIVE_MODE_TABS.register("end_reverie_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.tab"))
             .icon(() -> DENSE_TIMBER_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
-                output.accept(DENSE_TIMBER_ITEM.get());
-                output.accept(RICH_SOIL_ITEM.get());
-                output.accept(CAIN_SOIL_ITEM.get());
-                output.accept(CAIN_LOG_ITEM.get());
-                output.accept(CAIN_PLANKS_ITEM.get());
-                output.accept(CAIN_LEAVES_ITEM.get());
-                output.accept(CAIN_SAPLING_ITEM.get());
+                output.accept(MAGIC_ORB.get());
+                output.accept(OGNA_WATER_CANNON_ITEM.get());
+            }).build());
+
+    // 新末基石：材料与药引专用栏，图标用未知合金
+    public static final RegistryObject<CreativeModeTab> END_REVERIE_STONE_TAB = CREATIVE_MODE_TABS.register("end_reverie_stone_tab", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.end_reverie.stone_tab"))
+            .icon(() -> UNKNOWN_ALLOY.get().getDefaultInstance())
+            .displayItems((parameters, output) -> {
+                // 药引
+                output.accept(MIGHTY_BREW_BASE.get());
+                output.accept(OCEAN_BREW_BASE.get());
+                output.accept(ROOT_BREW_BASE.get());
+                // 银与金属链
                 output.accept(RAW_SILVER.get());
                 output.accept(SILVER_INGOT.get());
                 output.accept(SILVER_BLOCK_ITEM.get());
-                output.accept(SILVER_GENERATOR_ITEM.get());
-                output.accept(REDSTONE_BLOCKER_ITEM.get());
+                output.accept(SILVER_WIRE.get());
+                output.accept(SILVER_POWDER.get());
+                output.accept(SILVER_BONE.get());
+                output.accept(BLACK_IRON_INGOT.get());
+                output.accept(COMPRESSED_IRON_BLOCK_ITEM.get());
+                output.accept(UNKNOWN_ALLOY.get());
+                output.accept(SHAN_DAI_QING.get());
+                output.accept(BAILING_ALLOY.get());
+                output.accept(TRANSCENDENCE_TEMPLATE.get());
+                // 宝石与晶体
+                output.accept(SAPPHIRE.get());
+                output.accept(TOPAZ.get());
+                output.accept(GARNET.get());
+                output.accept(BLACK_TOURMALINE.get());
+                output.accept(MOONSTONE.get());
+                output.accept(STONE_CRYSTAL.get());
+                output.accept(CRYSTAL_SHADOW_TEAR.get());
+                output.accept(INK_STONE_ITEM.get());
+                output.accept(WHITE_STONE.get());
+                output.accept(YIN_YANG_JADE.get());
+                output.accept(MOJUN_BLADE.get());
+                // 通用材料
+                output.accept(DECAYED_WOOD.get());
+                output.accept(ENDER_POWDER.get());
+                output.accept(SHADOW_POWDER.get());
+                output.accept(OBSIDIAN_TEAR.get());
+                output.accept(LIVING_MARROW_HANDLE.get());
+                output.accept(WHITE_SCABBARD.get());
+                output.accept(ARTIFACT_HANDLE.get());
+                output.accept(RED_ENDER_EYE.get());
+                output.accept(ETHEREAL_PUMPKIN.get());
+                // 生物掉落材料
+                output.accept(VAMPIRE_HEART.get());
+                output.accept(CAIN_TABLET.get());
+                output.accept(BLOOD_SEALED_EYES.get());
+                output.accept(AZURE_EYES.get());
+                output.accept(WILD_CLAWS.get());
+                output.accept(WEREWOLF_FUR.get());
+                output.accept(GARGOYLE_CORE.get());
+                output.accept(GARGOYLE_HORN.get());
+                output.accept(OGNA_SCALE.get());
+                output.accept(OGNA_HORN.get());
+                output.accept(TULOMERO_EYE.get());
+                output.accept(KRAKEN_INK_SAC.get());
+                output.accept(DRAGON_SINEW.get());
+                output.accept(GUSHIFARUSHA_TOOTH.get());
+                output.accept(MIGHTY_TENTACLE.get());
+                // 末影龙掉落材料
+                output.accept(DRAGON_BONE.get());
+                output.accept(TWISTED_DRAGON_HEART.get());
+                output.accept(SHADOW_FRENZY_SCALE.get());
+            }).build());
+
+    // 新末模块：功能方块专用栏，图标用新末终端
+    public static final RegistryObject<CreativeModeTab> END_REVERIE_MODULE_TAB = CREATIVE_MODE_TABS.register("end_reverie_module_tab", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.end_reverie.module_tab"))
+            .icon(() -> REVERIE_TERMINAL_ITEM.get().getDefaultInstance())
+            .displayItems((parameters, output) -> {
                 output.accept(REVERIE_TERMINAL_ITEM.get());
                 output.accept(INFERNAL_CHEF_ITEM.get());
                 output.accept(QUENCH_TABLE_ITEM.get());
-                output.accept(CRIMSON_FUNGUS_STONE_ITEM.get());
-                output.accept(CRIMSON_FUNGUS_ITEM.get());
-                output.accept(SLEEPING_FUNGUS_ITEM.get());
-                output.accept(ROLLING_MO.get());
                 output.accept(MORTAR_ITEM.get());
-                // 白石链：白石、白鞘
-                output.accept(WHITE_STONE.get());
-                output.accept(WHITE_SCABBARD.get());
-                // 墨均链方块
-                output.accept(COMPRESSED_IRON_BLOCK_ITEM.get());
-                output.accept(INK_STONE_ITEM.get());
-                output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
-                output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
-                output.accept(GARGOYLE_SPAWN_EGG.get());
-                output.accept(WEREWOLF_SPAWN_EGG.get());
-                output.accept(TULOMERO_SPAWN_EGG.get());
-                output.accept(FRENZIED_ENDERMAN_SPAWN_EGG.get());
-                output.accept(END_PORTAL_GUARDIAN_SPAWN_EGG.get());
-                output.accept(RED_ENDER_EYE.get());
-                output.accept(ETHEREAL_PUMPKIN.get());
-                output.accept(OGNA_SPAWN_EGG.get());
-                output.accept(ENDER_SPRITE_SPAWN_EGG.get());
-                output.accept(BOTTLED_ENDER_SPRITE.get());
-                output.accept(DOMKALI_WORM_SPAWN_EGG.get());
-                output.accept(DOMKALI_WORM_SPAWN_EGG_GREEN.get());
-                output.accept(DOMKALI_STAFF.get());
-                output.accept(ICE_QUEEN_SPAWN_EGG.get());
-                output.accept(DESPAIR_ICE_SCULPTURE_SPAWN_EGG.get());
-                output.accept(ICE_CHANDELIER_ITEM.get());
-                output.accept(ICE_WALL_LAMP_ITEM.get());
-                output.accept(CASTLE_ICE_ITEM.get());
-                output.accept(HEART_ICE_ITEM.get());
-                output.accept(ICE_CROWN.get());
-                // 怪力药水：永久怪力
-                output.accept(MIGHTY_BREW_BASE.get());
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, MIGHTY_POTION.getHolder().orElseThrow()));
-                // 海洋药水：永久水肺 + 海洋生物和平 + 空手巨浪
-                output.accept(OCEAN_BREW_BASE.get());
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, OCEAN_POTION.getHolder().orElseThrow()));
-                // 根源药水：60 秒旁观者模式，结束后恢复原模式与坐标
-                output.accept(ROOT_BREW_BASE.get());
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, ROOT_POTION.getHolder().orElseThrow()));
+                output.accept(SILVER_GENERATOR_ITEM.get());
+                output.accept(REDSTONE_BLOCKER_ITEM.get());
+                output.accept(END_STONE_GATE_ITEM.get());
             }).build());
 
-    // 新末神匠：武器与工具专用栏，图标用使徒之剑
+    // 新末神匠：武器、工具、护甲与药水专用栏，图标用使徒之剑
     public static final RegistryObject<CreativeModeTab> END_REVERIE_FORGE_TAB = CREATIVE_MODE_TABS.register("end_reverie_forge_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.forge_tab"))
             .icon(() -> SWORD_OF_APOSTLES.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
+                // 武器与特殊道具
                 output.accept(SWORD_OF_APOSTLES.get());
                 output.accept(PUNISHING_AXE.get());
                 output.accept(FRAIL_CRYSTAL_GRASP.get());
@@ -1653,37 +1986,19 @@ public final class EndReverie {
                 output.accept(WEEPING_FROST.get());
                 output.accept(VIOLET_SURGE.get());
                 output.accept(IRON_WILL.get());
-                // 宝石与矿石（新材料默认进神匠栏）
-                output.accept(SAPPHIRE.get());
-                output.accept(TOPAZ.get());
-                output.accept(GARNET.get());
-                output.accept(BLACK_TOURMALINE.get());
-                output.accept(MOONSTONE.get());
-                output.accept(STONE_CRYSTAL.get());
-                output.accept(CRYSTAL_SHADOW_TEAR.get());
-                output.accept(DECAYED_WOOD.get());
-                output.accept(ENDER_POWDER.get());
-                output.accept(SHADOW_POWDER.get());
-                output.accept(OBSIDIAN_TEAR.get());
-                output.accept(LIVING_MARROW_HANDLE.get());
-                output.accept(UNKNOWN_ALLOY.get());
-                output.accept(SHAN_DAI_QING.get());
-                output.accept(SILVER_BONE.get());
-                output.accept(ARTIFACT_HANDLE.get());
-                output.accept(BLACK_IRON_INGOT.get());
-                output.accept(MOJUN_BLADE.get());
-                output.accept(YIN_YANG_JADE.get());
                 output.accept(MOJUN.get());
-                output.accept(SILVER_WIRE.get());
-                output.accept(SILVER_POWDER.get());
-                output.accept(MORTAR_ITEM.get());
+                output.accept(SILVER_SPEAR.get());
+                output.accept(SILVER_CROSS.get());
+                output.accept(ABYSSAL_HEAVY_BOW.get());
+                output.accept(PARRY_HALBERD.get());
+                output.accept(END_SHURIKEN.get());
+                output.accept(MOON_PALACE_BOW.get());
+                // 银工具
                 output.accept(SILVER_SWORD.get());
                 output.accept(SILVER_AXE.get());
                 output.accept(SILVER_PICKAXE.get());
                 output.accept(SILVER_SHOVEL.get());
                 output.accept(SILVER_HOE.get());
-                output.accept(SILVER_SPEAR.get());
-                output.accept(SILVER_CROSS.get());
                 output.accept(VAMPIRE_HEART.get());
                 output.accept(CAIN_TABLET.get());
                 output.accept(BLOOD_SEALED_EYES.get());
@@ -1712,33 +2027,88 @@ public final class EndReverie {
                 output.accept(ROOT_BREW_BASE.get());
                 output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
                     net.minecraft.world.item.Items.POTION, ROOT_POTION.getHolder().orElseThrow()));
+                // 护甲
                 output.accept(SILVER_HELMET.get());
                 output.accept(SILVER_CHESTPLATE.get());
                 output.accept(SILVER_LEGGINGS.get());
                 output.accept(SILVER_BOOTS.get());
-                // 百灵合金、超越模板与百灵合金套
-                output.accept(BAILING_ALLOY.get());
-                output.accept(TRANSCENDENCE_TEMPLATE.get());
                 output.accept(BAILING_HELMET.get());
                 output.accept(BAILING_CHESTPLATE.get());
                 output.accept(BAILING_LEGGINGS.get());
                 output.accept(BAILING_BOOTS.get());
+                output.accept(Items.HEAVY_CORE);
+                output.accept(HEAVY_HELMET.get());
+                output.accept(HEAVY_CHESTPLATE.get());
+                output.accept(HEAVY_LEGGINGS.get());
+                output.accept(HEAVY_BOOTS.get());
+                // 渊海重弓、弹反长钺
+                output.accept(ABYSSAL_HEAVY_BOW.get());
+                output.accept(PARRY_HALBERD.get());
+                // 末影手里剑、蟾宫望月夺云（暂不可合成）
+                output.accept(END_SHURIKEN.get());
+                output.accept(MOON_PALACE_BOW.get());
+                // 葬枯枝爪
+                output.accept(WITHERED_BRANCH_CLAW.get());
+                // 终焉龙晶 & 格式化终焉龙晶（创造栏专属，生存不可获取）
+                output.accept(END_DRAGON_CRYSTAL.get());
+                output.accept(FORMATTED_END_DRAGON_CRYSTAL.get());
+                // 终焉末地权杖
+                output.accept(ENDMAN_STAFF.get());
+                // 药水
+                output.accept(AZURE_LIFE_POTION.get());
+                output.accept(BOTTLED_ENDER_SPRITE.get());
+                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    net.minecraft.world.item.Items.POTION, MIGHTY_POTION.getHolder().orElseThrow()));
+                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    net.minecraft.world.item.Items.POTION, OCEAN_POTION.getHolder().orElseThrow()));
+                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                    net.minecraft.world.item.Items.POTION, ROOT_POTION.getHolder().orElseThrow()));
             }).build());
 
-    // 新末自然：各种矿石与怪物蛋
+    // 新末天然：矿石、树木、菌类、刷怪蛋等天然产物，图标用蓝宝石矿石
     public static final RegistryObject<CreativeModeTab> END_REVERIE_NATURE_TAB = CREATIVE_MODE_TABS.register("end_reverie_nature_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.nature_tab"))
             .icon(() -> SAPPHIRE_ORE_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
+                // 矿石
                 output.accept(SILVER_ORE_ITEM.get());
                 output.accept(DEEPSLATE_SILVER_ORE_ITEM.get());
                 output.accept(SAPPHIRE_ORE_ITEM.get());
                 output.accept(BLACK_TOURMALINE_ORE_ITEM.get());
                 output.accept(MOONSTONE_ORE_ITEM.get());
                 output.accept(WHITE_STONE_ORE_ITEM.get());
+                // 树木与土壤
+                output.accept(DENSE_TIMBER_ITEM.get());
+                output.accept(RICH_SOIL_ITEM.get());
+                output.accept(CAIN_SOIL_ITEM.get());
+                output.accept(CAIN_LOG_ITEM.get());
+                output.accept(CAIN_PLANKS_ITEM.get());
+                output.accept(CAIN_LEAVES_ITEM.get());
+                output.accept(CAIN_SAPLING_ITEM.get());
+                // 菌类与幕
+                output.accept(CRIMSON_FUNGUS_STONE_ITEM.get());
+                output.accept(THICK_CRIMSON_FUNGUS_STONE_ITEM.get());
+                output.accept(CRIMSON_FUNGUS_ITEM.get());
+                output.accept(SLEEPING_FUNGUS_ITEM.get());
+                output.accept(ROLLING_MO.get());
+                // 黑木系列
+                output.accept(BLACKWOOD_LOG_ITEM.get());
+                output.accept(BLACKWOOD_LEAVES_ITEM.get());
+                output.accept(BLACKWOOD_BURL_ITEM.get());
+                output.accept(BLACKWOOD_PLANKS_ITEM.get());
+                output.accept(BLACKWOOD_TRAPDOOR_ITEM.get());
+                output.accept(BLACKWOOD_INGOT.get());
+                output.accept(BLACKWOOD_PILL.get());
+                // 刷怪蛋
                 output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
                 output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
+                output.accept(GARGOYLE_SPAWN_EGG.get());
+                output.accept(WEREWOLF_SPAWN_EGG.get());
+                output.accept(TULOMERO_SPAWN_EGG.get());
                 output.accept(FRENZIED_ENDERMAN_SPAWN_EGG.get());
+                output.accept(END_PORTAL_GUARDIAN_SPAWN_EGG.get());
+                output.accept(OGNA_SPAWN_EGG.get());
+                output.accept(ENDER_SPRITE_SPAWN_EGG.get());
             }).build());
 
     public EndReverie(FMLJavaModLoadingContext context) {
@@ -1834,6 +2204,7 @@ public final class EndReverie {
         FLUIDS.register(modBusGroup);
         FLUID_TYPES.register(modBusGroup);
         FEATURES.register(modBusGroup);
+        SOUND_EVENTS.register(modBusGroup);
         STRUCTURE_PIECE_TYPES.register(modBusGroup);
         // 都蓝眼眸：玩家 capability（永久属性增益次数）
         net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent.getBus(modBusGroup)
@@ -1843,6 +2214,8 @@ public final class EndReverie {
         net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.BUS.addListener(AzureEyesCapability::onLogin);
         // 苍蓝生命药水：粗制药水 + 都蓝眼眸的酿造台配方
         net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(AzureLifePotionRecipe::register);
+        // 晶影泪炼制浓稠药水：浓稠药水 + 晶影泪 -> 火药，完成后固定爆炸（每瓶浓稠药水 0.4 倍末影水晶爆炸）
+        net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(ThickPotionBrewing::register);
 
         // 下级吸血鬼：属性、生成规则、伤害事件
         EntityAttributeCreationEvent.BUS.addListener(EndReverie::onEntityAttributes);
@@ -1877,6 +2250,37 @@ public final class EndReverie {
         LivingHurtEvent.BUS.addListener(BloodLustEvents::onLivingHurt);
         // 亡灵属性抗性：原版亡灵 + 吸血鬼/石像鬼伤害按抗性点数减免
         LivingHurtEvent.BUS.addListener(UndeadResistance::onLivingHurt);
+        // 沉重套装：移速 -25%、伤害减半、反磨对手武器耐久、整套 10 点黄血每 2 秒回 1 点
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(HeavyArmorEvents::onPlayerTick);
+        LivingHurtEvent.BUS.addListener(HeavyArmorEvents::onLivingHurt);
+        // 渊海重弓：拉弓定身、重型箭水流、减速/流血/锁定必中、3×3 破坏
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(AbyssalBowEvents::onPlayerTick);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(AbyssalBowEvents::onLevelTick);
+        net.minecraftforge.event.entity.ProjectileImpactEvent.BUS.addListener(AbyssalBowEvents::onProjectileImpact);
+        LivingHurtEvent.BUS.addListener(AbyssalBowEvents::onLivingHurt);
+        // 弹反长钺：右键格挡完全反弹伤害并跃起四格、高空左键触发风爆
+        LivingHurtEvent.BUS.addListener(ParryHalberdEvents::onLivingHurt);
+        LivingFallEvent.BUS.addListener(ParryHalberdEvents::onLivingFall);
+        // 末影手里剑：重力效果逐 tick 向下拽
+        net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(
+            EndShurikenEvents::onLivingTick);
+        // 蟾宫望月夺云：左键快射单箭、右键蓄力钩爪、昼夜切换、自带无限
+        MoonBowNetwork.register();
+        net.minecraftforge.event.entity.player.AttackEntityEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.player.AttackEntityEvent>) MoonBowEvents::onAttackEntity);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(MoonBowEvents::onPlayerTick);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(MoonBowEvents::onLevelTick);
+        net.minecraftforge.event.entity.ProjectileImpactEvent.BUS.addListener(MoonBowEvents::onProjectileImpact);
+        LivingDeathEvent.BUS.addListener(MoonBowEvents::onDeath);
+        PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(MoonBowEvents::onLogout);
+        // 葬枯枝爪：左键 7 伤 + 20% 枯树、右键枯手骨禁锢与枯木龙吟连携
+        WitheredShakeNetwork.register();
+        // 终焉末地权杖：右键按住/松开、左键空挥等按键边沿交由服务端裁决
+        EndermanStaffNetwork.register();
+        LivingHurtEvent.BUS.addListener(WitheredClawEvents::onLivingHurt);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(WitheredClawEvents::onPlayerTick);
+        net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(WitheredClawEvents::onLivingTick);
+        PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(WitheredClawEvents::onLogout);
         // 银粉临时附魔：副手银粉 + 主手原版工具/盔甲右键
         PlayerInteractEvent.RightClickItem.BUS.addListener(SilverPowderEnchantEvent::onRightClickItem);
         // 银十字架与高级吸血鬼交易 / 友方输血与治疗
@@ -1894,10 +2298,20 @@ public final class EndReverie {
         EntityJoinLevelEvent.BUS.addListener(EnderGuardianSpawnEvents::onEntityJoin);
         // 绯菌岩 / 绯菌 / 睡菌 / 幕：死亡蔓延、末影类远离与吸引、剑适宜采集、龙息瓶舀幕
         LivingDeathEvent.BUS.addListener(FungusEvents::onLivingDeath);
+        BlockEvent.BreakEvent.BUS.addListener(FungusEvents::onFungusBroken);
         EntityJoinLevelEvent.BUS.addListener(FungusEvents::onEntityJoin);
         net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed.BUS.addListener(FungusEvents::onBreakSpeed);
         PlayerInteractEvent.RightClickBlock.BUS.addListener(
             (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) RollingMoItem::onRightClickBlock);
+        // 黑木在砂轮加工成黑木锭
+        PlayerInteractEvent.RightClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) BlackwoodEvents::onGrindstone);
+        PlayerInteractEvent.RightClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) event -> {
+                if (event.getLevel().isClientSide() || event.getEntity().isCrouching()) return false;
+                return EndStoneGateBlock.rotateGate(event.getLevel(), event.getPos(),
+                    event.getLevel().getBlockState(event.getPos()));
+            });
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
@@ -1938,6 +2352,22 @@ public final class EndReverie {
         LivingDropsEvent.BUS.addListener(DespairIceSculptureDropEvents::onDrops);
         // 多姆卡利虫：击杀野外个体必掉多姆卡利之杖
         LivingDropsEvent.BUS.addListener(DomkaliWormDropEvents::onDrops);
+
+        // 终焉末地权杖：携带免疫、仇恨转移、双弹药技能与牵引
+        net.minecraftforge.event.entity.living.LivingChangeTargetEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingChangeTargetEvent>)
+                EndermanStaffEvents::onChangeTarget);
+        net.minecraftforge.event.entity.living.LivingAttackEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingAttackEvent>)
+                EndermanStaffEvents::onLivingAttack);
+        net.minecraftforge.event.entity.player.AttackEntityEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.player.AttackEntityEvent>)
+                EndermanStaffEvents::onAttackEntity);
+        PlayerInteractEvent.LeftClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.LeftClickBlock>)
+                EndermanStaffEvents::onLeftClickBlock);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(
+            EndermanStaffEvents::onLevelTick);
 
         // 狂暴末影人：2% 极低概率直接掉影化粉（主链路仍是研钵 + 工作台）
         LivingDropsEvent.BUS.addListener(FrenziedEndermanDropEvents::onFrenziedEndermanDrops);
@@ -2003,6 +2433,8 @@ public final class EndReverie {
         event.put(DOMKALI_WORM.get(), DomkaliWormEntity.createAttributes().build());
         event.put(ICE_QUEEN.get(), IceQueenEntity.createAttributes().build());
         event.put(DESPAIR_ICE_SCULPTURE.get(), DespairIceSculptureEntity.createAttributes().build());
+        event.put(ENDMAN_SERVANT.get(), EndermanServantEntity.createAttributes().build());
+        event.put(FRENZIED_ENDMAN_SERVANT.get(), FrenziedEndermanServantEntity.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -2077,6 +2509,7 @@ public final class EndReverie {
         event.registerEntityRenderer(ADVANCED_VAMPIRE.get(), AdvancedVampireRenderer::new);
         event.registerBlockEntityRenderer(BOUNDARY_LIGHT_HILT_BE.get(), BoundaryLightHiltRenderer::new);
         event.registerBlockEntityRenderer(PLACED_BOTTLE_BE.get(), PlaceableBottleRenderer::new);
+        event.registerBlockEntityRenderer(END_STONE_GATE_BE.get(), EndStoneGateRenderer::new);
         event.registerEntityRenderer(BLOODTHIRSTY_BAT.get(),
             net.minecraft.client.renderer.entity.BatRenderer::new);
         event.registerEntityRenderer(MAGIC_ORB_ENTITY.get(),
@@ -2098,6 +2531,22 @@ public final class EndReverie {
         // 水炮体积在 4 倍雪球基础上再放大 3 倍 → 12 倍
         event.registerEntityRenderer(OGNA_WATER_CANNON.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 12.0F, true));
+        event.registerEntityRenderer(END_SHURIKEN_PROJECTILE.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
+        event.registerEntityRenderer(MOON_HOOK_PROJECTILE.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
+        event.registerEntityRenderer(WITHERED_EFFECT.get(), WitheredEffectRenderer::new);
+        event.registerEntityRenderer(END_DRAGON_CRYSTAL_PROJECTILE.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
+        event.registerEntityRenderer(FORMATTED_END_DRAGON_CRYSTAL_PROJECTILE.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
+        event.registerEntityRenderer(ENDMAN_SERVANT.get(), EndermanServantRenderer::new);
+        event.registerEntityRenderer(FRENZIED_ENDMAN_SERVANT.get(), EndermanServantRenderer::new);
+        event.registerEntityRenderer(ENDERMAN_STAFF_PEARL.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.5F, true));
+        event.registerEntityRenderer(SERVANT_ENDER_PEARL.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
+        event.registerEntityRenderer(ENDERMAN_STAFF_BEAM.get(), EndermanStaffBeamRenderer::new);
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
         // 冰弹：冰雪女皇周身发射的冰弹（外观为 ICE_BOLT 物品，缩小版抛射物）
         event.registerEntityRenderer(ICE_BOLT_ENTITY.get(),
@@ -2182,9 +2631,34 @@ public final class EndReverie {
                     net.minecraft.client.renderer.chunk.ChunkSectionLayer.TRANSLUCENT);
             });
 
+            // 枯木龙吟砸地：相机震动
+            net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles.BUS.addListener(
+                WitheredShakeNetwork::applyCameraShake);
             // 手持银特质物品的蓝白光晕粒子
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 SilverGlintParticles::onClientPostTick);
+            // 渊海重弓拉弓时水流朝箭矢方向汇聚
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                AbyssalBowEvents::onClientPostTick);
+            // 弹反长钺格挡时身前风息环绕
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                ParryHalberdEvents::onClientPostTick);
+            // 末影手里剑：手持/蓄力紫色粒子汇聚
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                EndShurikenEvents::onClientPostTick);
+            // 蟾宫望月夺云：左键钩锁信号 + 手持玉白粒子
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                MoonBowEvents::onClientPostTick);
+            // 终焉龙晶：手持紫黑龙息环绕粒子
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                EndDragonCrystalClientParticles::onClientTick);
+            // 终焉末地权杖：按键边沿（长按常驻光束、左键空挥召回仆从）与长矛姿态润色
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                EndermanStaffNetwork::onClientPostTick);
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                EndermanStaffPose::onClientTick);
+            net.minecraftforge.client.event.RenderHandEvent.BUS.addListener(
+                EndermanStaffPose::onRenderHand);
 
             // 墨均第一人称「抚剑入墨」动画（主手拿到即播）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(

@@ -26,19 +26,28 @@
     "BlockPileFeatureMixin",
     "PlaceableBottleUseMixin",
     "ItemUseOnBottleMixin",
-    "PotionUseOnBottleMixin"
+    "PotionUseOnBottleMixin",
+    "ThickBrewExplosionMixin",
+    "EnderDragonPatrolDurationMixin",
+    "EnderDragonCrystalHealMixin",
+    "EndDragonHeldCrystalHealMixin",
+    "EndDragonFightCrystalTrackerMixin",
+    "TheEndBiomeSourceMixin",
+    "StructureTemplateMixin",
+    "EnderDragonKillDropMixin"
   ],
   "client": [
     "SilverFoilMixin",
     "SilverSpecialFoilMixin",
     "SilverGlintBufferMixin",
     "ModelPartChildrenMixin",
-    "EnderDragonHornsMixin",
     "WeepingFrostHandMixin",
     "WeepingFrostLayerMixin",
     "EntityRenderStateIdMixin",
     "EntityRenderDispatcherIdMixin",
-    "ItemInHandLayerCrystalMixin"
+    "ItemInHandLayerCrystalMixin",
+    "EnderDragonModelRebuildMixin",
+    "EnderDragonAppearanceMixin"
   ],
   "server": [],
   "injectors": {

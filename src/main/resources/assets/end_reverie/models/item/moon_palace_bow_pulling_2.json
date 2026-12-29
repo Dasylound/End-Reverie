@@ -1,0 +1,6 @@
+{
+  "parent": "end_reverie:item/moon_palace_bow",
+  "textures": {
+    "layer0": "end_reverie:item/moon_palace_bow_pulling_2"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "end_reverie:block/blackwood_log_top",
+    "side": "end_reverie:block/blackwood_log"
+  }
+}

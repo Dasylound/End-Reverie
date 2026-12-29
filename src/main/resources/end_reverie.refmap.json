@@ -47,9 +47,6 @@
     "EnderDragonBreathRateMixin": {
       "method:aiStep": "aiStep"
     },
-    "EnderDragonHornsMixin": {
-      "method:<init>": "<init>"
-    },
     "ModelPartChildrenMixin": {
       "field:children": "children"
     },
@@ -60,7 +57,8 @@
       "method:place": "place"
     },
     "EndCityStructureMixin": {
-      "method:generatePieces": "generatePieces"
+      "method:generatePieces": "generatePieces",
+      "method:findGenerationPoint": "findGenerationPoint"
     },
     "StructurePiecesBuilderMixin": {
       "field:pieces": "pieces"
@@ -104,6 +102,41 @@
     },
     "ItemInHandLayerCrystalMixin": {
       "method:submitArmWithItem": "submitArmWithItem"
+    },
+    "ThickBrewExplosionMixin": {
+      "method:doBrew": "doBrew"
+    },
+    "EnderDragonPatrolDurationMixin": {
+      "method:aiStep": "aiStep"
+    },
+    "EnderDragonCrystalHealMixin": {
+      "method:checkCrystals": "checkCrystals"
+    },
+    "EndDragonFightCrystalTrackerMixin": {
+      "method:onCrystalDestroyed": "onCrystalDestroyed"
+    },
+    "EnderDragonModelRebuildMixin": {
+      "method:createBodyLayer": "createBodyLayer"
+    },
+    "EnderDragonAppearanceMixin": {
+      "method:<clinit>": "<clinit>",
+      "method:withDefaultNamespace": "withDefaultNamespace",
+      "method:submit": "submit",
+      "method:pushPose": "pushPose"
+    },
+    "StructureTemplateMixin": {
+      "field:palettes": "palettes"
+    },
+    "EndDragonHeldCrystalHealMixin": {
+      "method:checkCrystals": "checkCrystals"
+    },
+    "EnderDragonKillDropMixin": {
+      "method:kill": "kill"
+    },
+    "TheEndBiomeSourceMixin": {
+      "method:create": "create",
+      "method:collectPossibleBiomes": "collectPossibleBiomes",
+      "method:getNoiseBiome": "getNoiseBiome"
     }
   }
 }

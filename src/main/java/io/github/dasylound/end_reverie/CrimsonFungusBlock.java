@@ -5,18 +5,33 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** 绯菌：长在绯菌岩上的菌类，不主动增殖，适宜用剑采集，掉落自身；接触幕时转化为睡菌。 */
+/** 绯菌：长在绯菌岩上的菌类，不主动增殖，石头硬度，铲子适宜，带小碰撞箱，掉落自身；接触幕时转化为睡菌。 */
 public class CrimsonFungusBlock extends Block {
     public static final MapCodec<CrimsonFungusBlock> CODEC = simpleCodec(CrimsonFungusBlock::new);
+    /** 小方块碰撞箱：水平 6/16、高 8/16。 */
+    private static final VoxelShape SHAPE = Block.box(5.0, 0.0, 5.0, 11.0, 8.0, 11.0);
 
     public CrimsonFungusBlock(Properties properties) {
         super(properties);
     }
 
     @Override protected MapCodec<? extends Block> codec() { return CODEC; }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPE;
+    }
+
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPE;
+    }
 
     @Override protected boolean isRandomlyTicking(BlockState state) { return true; }
 
