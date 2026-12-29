@@ -18,6 +18,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public class EndermanStaffBeamRenderer extends EntityRenderer<EndermanStaffBeamEntity, EndermanStaffBeamRenderState> {
 
+    /** 平滑后的光束长度：命中点抖动不会让光柱忽长忽短，保持连贯释放。 */
+    private float smoothedLength = 8.0F;
+
     public EndermanStaffBeamRenderer(EntityRendererProvider.Context context) {
         super(context);
     }
@@ -33,14 +36,16 @@ public class EndermanStaffBeamRenderer extends EntityRenderer<EndermanStaffBeamE
         var player = Minecraft.getInstance().player;
         // submitCrystalBeams 内部 translate(0, 2, 0)，服务端把实体放在「杖首 - 2」
         Vec3 entityStart = entity.getPosition(partialTick).add(0.0D, 2.0D, 0.0D);
+        var mc = Minecraft.getInstance();
         if (player != null) {
             Vec3 start = EndermanStaffAim.muzzle(player, partialTick);
+            // 方向恒等于准星/右手指的方向，长度才平滑变化：光柱不会摇摆、忽长忽短或倒射
+            Vec3 look = player.getViewVector(partialTick);
             Vec3 end = EndermanStaffAim.resolve(player, partialTick).end();
-            Vec3 delta = end.subtract(start);
-            // 贴脸瞄准时命中点可能落在杖首之后，给一个最短前向长度，光线绝不倒射
-            if (delta.dot(player.getViewVector(partialTick)) < 0.30D) {
-                delta = player.getViewVector(partialTick).scale(0.30D);
-            }
+            float wanted = (float) Math.min(EndermanStaffAim.RANGE,
+                Math.max(0.8D, end.subtract(start).dot(look)));
+            smoothedLength += (wanted - smoothedLength) * 0.35F;
+            Vec3 delta = look.scale(smoothedLength);
             Vec3 offset = start.subtract(entityStart);
             state.dx = (float) delta.x;
             state.dy = (float) delta.y;
@@ -49,7 +54,8 @@ public class EndermanStaffBeamRenderer extends EntityRenderer<EndermanStaffBeamE
             state.oy = (float) offset.y;
             state.oz = (float) offset.z;
         }
-        state.ageInTicks = entity.getAge() + partialTick;
+        // 用本地连续游戏刻驱动纹理流动，实体哪怕被重建也不会把动画拉回第 0 帧
+        state.ageInTicks = (mc.level == null ? 0L : mc.level.getGameTime()) + partialTick;
     }
 
     @Override
@@ -68,7 +74,7 @@ public class EndermanStaffBeamRenderer extends EntityRenderer<EndermanStaffBeamE
     public boolean shouldRender(EndermanStaffBeamEntity entity, Frustum frustum,
                                 double x, double y, double z) {
         var player = Minecraft.getInstance().player;
-        return player != null && entity.getOwnerEntityId() == player.getId()
-            && frustum.isVisible(entity.getBoundingBox().inflate(EndermanStaffAim.RANGE + 2.0D));
+        // 不做视锥剔除：光柱长达 30 格且起点在相机前方，剔除边缘会让它一闪一闪
+        return player != null && entity.getOwnerEntityId() == player.getId();
     }
 }

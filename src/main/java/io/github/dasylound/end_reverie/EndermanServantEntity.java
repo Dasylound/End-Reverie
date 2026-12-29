@@ -31,10 +31,13 @@ public class EndermanServantEntity extends EnderMan {
 
     private static final String OWNER_KEY = "end_reverie_servant_owner";
     private static final String MARK_KEY = "end_reverie_servant_mark";
+    private static final String FOLLOW_KEY = "end_reverie_servant_following";
 
     private UUID ownerId;
     private BlockPos markPos;
+    private boolean following;
     private int regenTick;
+    private int followTick;
 
     public EndermanServantEntity(EntityType<? extends EnderMan> type, Level level) {
         super(type, level);
@@ -49,9 +52,24 @@ public class EndermanServantEntity extends EnderMan {
         return EnderMan.createAttributes().add(Attributes.ARMOR, 6.0D);
     }
 
-    /** 脱离战斗后也不会自然消失。 */
+    /** 死亡之前绝不自然消失：四层保险，任何距离/区块/存档加载规则都不能刷掉仆从。 */
     @Override
     public void checkDespawn() {}
+
+    @Override
+    public boolean isPersistenceRequired() {
+        return true;
+    }
+
+    @Override
+    public boolean requiresCustomPersistence() {
+        return true;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return false;
+    }
 
     /** 攻击命中敌人固定回复 1 点血。 */
     @Override
@@ -103,6 +121,16 @@ public class EndermanServantEntity extends EnderMan {
         return this.markPos;
     }
 
+    /** 召回后开启：持续跟着主人行动，直到重新用下蹲左键点方块标记位置。 */
+    public void setFollowing(boolean following) {
+        this.following = following;
+        this.followTick = 0;
+    }
+
+    public boolean isFollowing() {
+        return this.following;
+    }
+
     /** 普通仆从：只攻击攻击召唤者的生物，以及召唤者主动攻击过的生物。 */
     protected boolean isEnemyOfOwner(LivingEntity candidate) {
         if (candidate == null || !candidate.isAlive()) return false;
@@ -119,8 +147,53 @@ public class EndermanServantEntity extends EnderMan {
         if (++this.regenTick >= 20) {
             this.regenTick = 0;
             if (this.getHealth() < this.getMaxHealth()) this.heal(5.0F);
+            this.setPersistenceRequired();
         }
-        followMark();
+        if (this.markPos != null) {
+            followMark();
+        } else if (this.following) {
+            followOwner();
+        }
+    }
+
+    /** 跟随模式：远处以末影人式瞬移赶路，近处用寻路贴着主人走；主人离线/异维度则原地待命，绝不消失。 */
+    private void followOwner() {
+        if (!(this.level() instanceof ServerLevel serverLevel) || this.ownerId == null) return;
+        Player owner = serverLevel.getServer().getPlayerList().getPlayer(this.ownerId);
+        if (owner == null || !owner.isAlive()) return;
+        if (owner.level() != this.level()) {
+            // 主人换了维度：跟随模式要连维度一起跟过去，仆从绝不被丢下或自然消失
+            if (owner.level() instanceof ServerLevel target && this.tickCount % 40 == 0) {
+                this.teleportTo(target, owner.getX() + 2.0D, owner.getY(), owner.getZ() + 2.0D,
+                    java.util.Set.of(), this.getYRot(), this.getXRot(), false);
+            }
+            return;
+        }
+        double dist = this.position().distanceTo(owner.position());
+        if (dist > 28.0D) {
+            double angle = this.random.nextDouble() * Math.PI * 2.0D;
+            double x = owner.getX() + Math.cos(angle) * 2.0D;
+            double z = owner.getZ() + Math.sin(angle) * 2.0D;
+            BlockPos feet = BlockPos.containing(x, owner.getY(), z);
+            double y = owner.getY();
+            for (int up = 0; up < 5; up++) {
+                BlockPos base = feet.above(up);
+                if (!serverLevel.getBlockState(base).blocksMotion()
+                    && !serverLevel.getBlockState(base.above()).blocksMotion()
+                    && !serverLevel.getBlockState(base.above(2)).blocksMotion()) {
+                    y = base.getY();
+                    break;
+                }
+            }
+            this.teleportTo(x, y, z);
+            this.getNavigation().stop();
+            serverLevel.sendParticles(net.minecraft.core.particles.ColorParticleOption.create(
+                net.minecraft.core.particles.ParticleTypes.ENTITY_EFFECT, this.getAuraColor()),
+                x, y + 1.0D, z, 16, 0.4D, 0.6D, 0.4D, 0.02D);
+        } else if (dist > 3.0D && ++this.followTick >= 10) {
+            this.followTick = 0;
+            this.getNavigation().moveTo(owner.getX(), owner.getY(), owner.getZ(), 1.3D);
+        }
     }
 
     /** 下蹲左键标记后，引导仆从前往标记格子（远距离以末影人瞬移方式赶路）。 */
@@ -157,6 +230,7 @@ public class EndermanServantEntity extends EnderMan {
                 this.ownerId = null;
             }
         }
+        this.following = input.getBooleanOr(FOLLOW_KEY, false);
         String raw = input.getStringOr(MARK_KEY, "");
         if (raw.isEmpty()) {
             this.markPos = null;
@@ -177,6 +251,7 @@ public class EndermanServantEntity extends EnderMan {
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
         if (this.ownerId != null) output.putString(OWNER_KEY, this.ownerId.toString());
+        output.putBoolean(FOLLOW_KEY, this.following);
         if (this.markPos != null) {
             output.putString(MARK_KEY,
                 this.markPos.getX() + "," + this.markPos.getY() + "," + this.markPos.getZ());
