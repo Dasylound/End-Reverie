@@ -126,6 +126,8 @@ public final class EndReverie {
         FEATURES.register("crimson_fungus_patch", EndFungusFeature::new);
     public static final RegistryObject<BlackwoodTreeFeature> BLACKWOOD_TREE =
         FEATURES.register("blackwood_tree", BlackwoodTreeFeature::new);
+    public static final RegistryObject<NetherIronOreFeature> NETHER_IRON_ORE_FEATURE =
+        FEATURES.register("nether_iron_ore", NetherIronOreFeature::new);
     // 音效注册器
     public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUND_EVENTS =
         DeferredRegister.create(Registries.SOUND_EVENT, MODID);
@@ -1095,6 +1097,20 @@ public final class EndReverie {
     public static final RegistryObject<Item> WHITE_STONE_ORE_ITEM = ITEMS.register("white_stone_ore",
         () -> new BlockItem(WHITE_STONE_ORE.get(), new Item.Properties().setId(ITEMS.key("white_stone_ore"))));
 
+    // 地狱铁矿：只生长在地狱岩浆湖中（NetherIronOreFeature），硬度 4.0/抗爆 6.0，
+    // 需铁级工具开采，0 经验；自带 7 级微光方便在岩浆里辨认。
+    public static final RegistryObject<Block> NETHER_IRON_ORE = BLOCKS.register("nether_iron_ore",
+        () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("nether_iron_ore"))
+            .mapColor(MapColor.STONE)
+            .requiresCorrectToolForDrops()
+            .strength(4.0F, 6.0F)
+            .sound(SoundType.NETHER_ORE)
+            .lightLevel(state -> 7)
+        ));
+    public static final RegistryObject<Item> NETHER_IRON_ORE_ITEM = ITEMS.register("nether_iron_ore",
+        () -> new BlockItem(NETHER_IRON_ORE.get(), new Item.Properties().setId(ITEMS.key("nether_iron_ore"))));
+
     // 压缩铁块：64 个铁块在新末终端压成 1 块，熔炉煅烧 600 tick 得 1 黑铁锭
     public static final RegistryObject<Block> COMPRESSED_IRON_BLOCK = BLOCKS.register("compressed_iron_block",
         () -> new Block(BlockBehaviour.Properties.of()
@@ -1836,6 +1852,7 @@ public final class EndReverie {
                 output.accept(BLACK_TOURMALINE_ORE_ITEM.get());
                 output.accept(MOONSTONE_ORE_ITEM.get());
                 output.accept(WHITE_STONE_ORE_ITEM.get());
+                output.accept(NETHER_IRON_ORE_ITEM.get());
                 // 树木与土壤
                 output.accept(DENSE_TIMBER_ITEM.get());
                 output.accept(RICH_SOIL_ITEM.get());

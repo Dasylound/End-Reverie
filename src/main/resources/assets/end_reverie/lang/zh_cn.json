@@ -247,5 +247,7 @@
   "entity.end_reverie.frenzied_enderman_servant": "末影狂暴仆从",
   "entity.end_reverie.enderman_staff_pearl": "终焉末影珍珠",
   "entity.end_reverie.enderman_staff_beam": "末影能量波",
-  "entity.end_reverie.servant_ender_pearl": "仆从末影珍珠"
+  "entity.end_reverie.servant_ender_pearl": "仆从末影珍珠",
+  "block.end_reverie.nether_iron_ore": "地狱铁矿",
+  "item.end_reverie.nether_iron_ore": "地狱铁矿"
 }
