@@ -227,5 +227,10 @@
   "item.end_reverie.twisted_dragon_heart": "扭曲龙心",
   "item.end_reverie.shadow_frenzy_scale": "影化狂鳞",
   "item.end_reverie.end_dragon_crystal": "终焉龙晶",
-  "item.end_reverie.formatted_end_dragon_crystal": "格式化终焉龙晶"
+  "item.end_reverie.formatted_end_dragon_crystal": "格式化终焉龙晶",
+  "item.end_reverie.enderman_staff": "终焉末地权杖",
+  "entity.end_reverie.enderman_servant": "末影仆从",
+  "entity.end_reverie.frenzied_enderman_servant": "末影狂暴仆从",
+  "entity.end_reverie.enderman_staff_pearl": "终焉末影珍珠",
+  "entity.end_reverie.enderman_staff_beam": "末影能量波"
 }
