@@ -95,6 +95,9 @@
     },
     "EntityInteractWaveMixin": {
       "method:interactOn": "interactOn"
+    },
+    "EnderDragonKillDropMixin": {
+      "method:kill": "kill"
     }
   }
 }
