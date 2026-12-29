@@ -32,6 +32,8 @@ public final class EndermanStaffNetwork {
     private static boolean beamWasDown = false;
     private static boolean attackWasDown = false;
     private static int heartbeat = 0;
+    /** 松开宽限：吃掉单帧按键抖动，避免长按时误发 STOP 让光柱闪一下。 */
+    private static int releaseGrace = 0;
 
     private EndermanStaffNetwork() {}
 
@@ -70,6 +72,7 @@ public final class EndermanStaffNetwork {
             }
             attackWasDown = false;
             heartbeat = 0;
+            releaseGrace = 0;
             return;
         }
         boolean holdsStaff = mc.player.getMainHandItem().is(EndReverie.ENDMAN_STAFF.get())
@@ -81,14 +84,22 @@ public final class EndermanStaffNetwork {
         if (down && !beamWasDown) {
             sendToServer(MODE_BEAM_START);
             heartbeat = 0;
+            releaseGrace = 0;
         } else if (!down && beamWasDown) {
-            sendToServer(MODE_BEAM_STOP);
-            heartbeat = 0;
+            if (++releaseGrace >= 2) {
+                sendToServer(MODE_BEAM_STOP);
+                heartbeat = 0;
+                releaseGrace = 0;
+                beamWasDown = false;
+            }
         } else if (down && ++heartbeat >= 4) {
             heartbeat = 0;
             sendToServer(MODE_BEAM_HEARTBEAT);
         }
-        beamWasDown = down;
+        if (down) {
+            beamWasDown = true;
+            releaseGrace = 0;
+        }
 
         // 左键：按下沿（覆盖点实体 / 点方块 / 点空气三种情况）
         boolean attack = mc.options.keyAttack.isDown();

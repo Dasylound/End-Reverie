@@ -15,7 +15,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 /**
  * 末影能量波光束实体：白色光线直接照抄原版末影龙复活时的
  * {@code EnderDragonRenderer.submitCrystalBeams}。服务端只负责计时与定位，
- * 牵引伤害与位移由 EndermanStaffEvents 统一处理。
+ * 外推、伤害与治疗由 EndermanStaffEvents 统一处理。
  */
 public class EndermanStaffBeamEntity extends Entity {
 

@@ -37,8 +37,8 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
  * 1. 携带免疫：三类末影人（末影人、狂暴末影人、末影守门人）永不攻击携带者；
  * 2. 权杖攻击目标时，周围末影人把该目标视为敌人；
  * 3. 左键：消耗末影珍珠免伤瞬移（3 秒可见冷却），原地留末影仆从；
- *    下蹲左键：瞄准方块则标记指引，瞄准空气则召回仆从到身边；
- * 4. 右键长按：末影能量波常驻不中断，从杖首沿准星命中点射出，牵引前方 20 格内生物，
+ *    下蹲左键：瞄准方块则标记指引，瞄准空气则召回仆从并切换为跟随模式；
+ * 4. 右键长按：末影能量波常驻不中断，从杖首沿准星方向连贯射出，把前方 20 格内生物持续往外推，
  *    每秒 5 伤；同时每秒为持有者回复 1 点生命，准星命中己方仆从时改为每秒为仆从回复 10 点；松手即止；
  * 5. 下蹲右键：消耗末影之眼，原地召唤末影狂暴仆从；
  * 6. 场上最多 2 末影仆从 + 2 末影狂暴仆从（两类分开计数，共 4 名）。
@@ -49,10 +49,8 @@ public final class EndermanStaffEvents {
     private static final Map<UUID, Map<UUID, Long>> OWNER_ENEMIES = new HashMap<>();
     /** 攻击过携带者的生物：UUID -> 过期毫秒 */
     private static final Map<UUID, Map<UUID, Long>> OWNER_AGGRESSORS = new HashMap<>();
-    /** 每个玩家当前牵引的生物 UUID 集合 */
+    /** 每个玩家当前被光束命中并外推的生物 UUID 集合 */
     private static final Map<UUID, Set<UUID>> PULLED = new HashMap<>();
-    /** 每个玩家的牵引伤害计时（tick） */
-    private static final Map<UUID, Integer> PULL_DAMAGE_TICK = new HashMap<>();
     /** 光束激活状态：玩家 UUID -> 最后一次心跳的游戏刻（长按期间持续续报，无寿命上限） */
     private static final Map<UUID, Long> BEAM_ACTIVE = new HashMap<>();
     /** 标记位置：玩家 UUID -> 方块 */
@@ -63,15 +61,19 @@ public final class EndermanStaffEvents {
     private static final long GRUDGE_MS = 60_000L;
     private static final int MAX_SERVANTS = 2;
     private static final int MAX_FRENZIED_SERVANTS = 2;
-    private static final double PULL_MAX_DISTANCE = 20.0D;
+    /** 光束作用半径（格）。 */
+    private static final double BEAM_RANGE = 20.0D;
+    /** 沿光束方向持续把命中的目标往外推的速度。 */
+    private static final double BEAM_PUSH_SPEED = 0.95D;
     /** 光束每秒伤害：5 点。 */
     private static final float BEAM_DAMAGE_PER_SECOND = 5.0F;
     /** 光束持续期间每秒为持有者回复 1 点生命。 */
     private static final float SELF_HEAL_PER_SECOND = 1.0F;
-    /** 准星命中己方仆从时每秒为仆从回复 10 点生命，且不吃伤害、不被牵引。 */
+    /** 准星命中己方仆从时每秒为仆从回复 10 点生命，且不吃伤害、不被外推。 */
     private static final float SERVANT_HEAL_PER_SECOND = 10.0F;
-    private static final int BEAM_TICK_INTERVAL = 20;
-    /** 牵引锥的余弦阈值；准星精确命中的目标无视锥角强制入列。 */
+    /** 每秒结算节拍：直接对齐全局游戏刻，不受光束状态重建影响。 */
+    private static final long BEAM_TICK_INTERVAL = 20L;
+    /** 命中锥的余弦阈值；准星精确命中的目标无视锥角强制入列。 */
     private static final double AIM_CONE_DOT = 0.90D;
     /** 左键瞬移冷却：3 秒 = 60 tick，走物品冷却组，客户端可见灰色遮罩。 */
     public static final int PEARL_COOLDOWN_TICKS = 60;
@@ -314,29 +316,49 @@ public final class EndermanStaffEvents {
         markCast(player);
     }
 
-    /** 下蹲左键对空气：取消标记并把所有属于自己的仆从召回身边。 */
+    /** 下蹲左键对空气：取消标记、召回全部仆从到身边并切换为跟随模式。 */
     private static void recallServants(Player player, ServerLevel level) {
         UUID owner = player.getUUID();
         MARKS.remove(owner);
         int count = 0;
-        for (EndermanServantEntity servant : level.getEntitiesOfClass(EndermanServantEntity.class,
-            player.getBoundingBox().inflate(128.0D))) {
+        // 全维度召回（getEntitiesOfClass 会连带匹配狂暴子类）：不受距离限制
+        AABB wholeLevel = new AABB(-3.0E7, level.getMinY(), -3.0E7,
+            3.0E7, level.getMaxY(), 3.0E7);
+        for (EndermanServantEntity servant : level.getEntitiesOfClass(
+            EndermanServantEntity.class, wholeLevel)) {
             if (!servant.isOwnedBy(owner)) continue;
             servant.setMarkPos(null);
             servant.setTarget(null);
+            servant.setFollowing(true);
+            servant.setPersistenceRequired();
             double angle = (count * Math.PI * 2.0D) / 4.0D;
-            double x = player.getX() + Math.cos(angle) * 1.6D;
-            double z = player.getZ() + Math.sin(angle) * 1.6D;
-            servant.teleportTo(x, player.getY(), z);
+            Vec3 pos = safeRecallPos(level, player, angle);
+            servant.teleportTo(pos.x, pos.y, pos.z);
             servant.getNavigation().stop();
             level.sendParticles(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, servant.getAuraColor()),
-                x, player.getY() + 1.0D, z, 18, 0.4D, 0.5D, 0.4D, 0.03D);
+                pos.x, pos.y + 1.0D, pos.z, 18, 0.4D, 0.5D, 0.4D, 0.03D);
             count++;
         }
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
             SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8F, 1.4F);
         player.displayClientMessage(net.minecraft.network.chat.Component.literal(
-            "§b终焉末地权杖：已召回 " + count + " 名仆从"), true);
+            "§b终焉末地权杖：已召回 " + count + " 名仆从，切换为跟随模式"), true);
+    }
+
+    /** 召回落点：在主人周围找可容纳末影人身高（3 格）的空位，避免卡进方块或掉进虚空。 */
+    private static Vec3 safeRecallPos(ServerLevel level, Player player, double angle) {
+        double x = player.getX() + Math.cos(angle) * 1.8D;
+        double z = player.getZ() + Math.sin(angle) * 1.8D;
+        BlockPos feet = BlockPos.containing(x, player.getY(), z);
+        for (int up = 0; up < 5; up++) {
+            BlockPos base = feet.above(up);
+            if (!level.getBlockState(base).blocksMotion()
+                && !level.getBlockState(base.above()).blocksMotion()
+                && !level.getBlockState(base.above(2)).blocksMotion()) {
+                return new Vec3(x, base.getY(), z);
+            }
+        }
+        return new Vec3(x, player.getY(), z);
     }
 
     private static void markAimedBlock(Player player, ServerLevel level, BlockPos pos) {
@@ -345,6 +367,7 @@ public final class EndermanStaffEvents {
         for (EndermanServantEntity servant : level.getEntitiesOfClass(EndermanServantEntity.class,
             player.getBoundingBox().inflate(32.0D))) {
             if (servant.isOwnedBy(player.getUUID())) {
+                servant.setFollowing(false);
                 servant.setMarkPos(pos);
                 guided++;
             }
@@ -359,7 +382,7 @@ public final class EndermanStaffEvents {
             SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.PLAYERS, 0.7F, 1.3F);
     }
 
-    // ==================== 右键：末影能量波牵引 ====================
+    // ==================== 右键：末影能量波外推 ====================
 
     /** 权杖实际发射点：长矛前指时杖首的世界坐标（几何统一由 EndermanStaffAim 提供）。 */
     public static Vec3 weaponMuzzle(Player player, float partialTick) {
@@ -400,10 +423,9 @@ public final class EndermanStaffEvents {
             SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.9F, 1.2F);
     }
 
-    /** 右键松开：牵引、重力与光束立刻全部收束。 */
+    /** 右键松开：外推状态与光束立刻全部收束。 */
     private static void deactivateBeam(UUID owner, ServerLevel level) {
         BEAM_ACTIVE.remove(owner);
-        PULL_DAMAGE_TICK.remove(owner);
         Set<UUID> targets = PULLED.remove(owner);
         if (targets != null) {
             for (UUID id : targets) {
@@ -466,7 +488,7 @@ public final class EndermanStaffEvents {
         return true;
     }
 
-    // ==================== 每 tick：牵引、光束同步、免疫兜底 ====================
+    // ==================== 每 tick：外推、伤害/治疗、光束同步、免疫兜底 ====================
 
     public static void onLevelTick(TickEvent.LevelTickEvent.Post event) {
         if (!(event.level() instanceof ServerLevel level)) return;
@@ -493,93 +515,89 @@ public final class EndermanStaffEvents {
     private static void updatePulls(ServerLevel level) {
         long now = level.getGameTime();
 
-        // 光束激活者：离线 / 失去权杖 / 死亡 / 长时间无心跳才收束；长按本身没有任何寿命上限
+        // 关键：LevelTickEvent 每个维度各触发一次。别的维度查不到该玩家 ≠ 玩家离线，
+        // 若据此收束就会反复清空光束与每秒节拍（光束闪烁、伤害永远打不出来）。
+        // 用全局在线表判定离线，只由玩家所在维度处理该玩家。
         List<UUID> expired = new ArrayList<>();
         for (Map.Entry<UUID, Long> entry : BEAM_ACTIVE.entrySet()) {
-            Player player = level.getPlayerByUUID(entry.getKey());
-            if (player == null || !isCarrier(player) || !player.isAlive()
+            ServerPlayer online = level.getServer().getPlayerList().getPlayer(entry.getKey());
+            if (online == null || !isCarrier(online) || !online.isAlive()
                 || now - entry.getValue() > BEAM_HEARTBEAT_TIMEOUT) {
                 expired.add(entry.getKey());
             }
         }
         for (UUID owner : expired) deactivateBeam(owner, level);
 
-        // 每 tick 扫描准星前方目标：光线始终指向准星，伤害与牵引都跟着视线走
+        boolean secondTick = now % BEAM_TICK_INTERVAL == 0L;
         for (UUID owner : BEAM_ACTIVE.keySet()) {
             Player player = level.getPlayerByUUID(owner);
-            if (player == null) continue;
+            if (player == null || player.level() != level) continue;
             spawnBeamIfMissing(level, player);
+
             Vec3 muzzle = weaponMuzzle(player);
             Vec3 look = player.getViewVector(1.0F);
-            var aim = EndermanStaffAim.resolve(player, 1.0F);
-            Vec3 aimPoint = aim.end();
-            LivingEntity aimed = aim.aimed();
-            Set<UUID> targets = PULLED.computeIfAbsent(owner, k -> new HashSet<>());
+            LivingEntity aimed = EndermanStaffAim.resolve(player, 1.0F).aimed();
+            Set<UUID> previous = PULLED.getOrDefault(owner, java.util.Collections.emptySet());
+            Set<UUID> hitIds = new HashSet<>();
+            List<LivingEntity> hitEntities = new ArrayList<>();
 
+            // 每 tick 重建命中集合：只有此刻真正被光束照到的目标才吃外推与伤害
             for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class,
-                player.getBoundingBox().inflate(PULL_MAX_DISTANCE))) {
+                player.getBoundingBox().inflate(BEAM_RANGE))) {
                 if (living == player || living instanceof EndermanServantEntity || !living.isAlive()) continue;
                 Vec3 to = living.getEyePosition().subtract(muzzle);
                 double dist = to.length();
-                if (dist > PULL_MAX_DISTANCE || dist < 0.5D) continue;
+                if (dist > BEAM_RANGE || dist < 0.5D) continue;
                 boolean precise = living == aimed;
                 if (!precise && (to.normalize().dot(look) < AIM_CONE_DOT
                     || !player.hasLineOfSight(living))) continue;
-                if (targets.add(living.getUUID())) {
-                    living.setNoGravity(true);
+                hitIds.add(living.getUUID());
+                hitEntities.add(living);
+                if (!previous.contains(living.getUUID())) {
                     remember(OWNER_ENEMIES, owner, living.getUUID());
                     alertNearbyEndermen(player, living);
                 }
+                // 沿光束方向持续把目标往外推：垂直分量收敛，避免推上天或砸进地里
+                Vec3 push = new Vec3(look.x,
+                    Math.max(-0.10D, Math.min(0.30D, look.y)), look.z)
+                    .normalize().scale(BEAM_PUSH_SPEED);
+                living.setDeltaMovement(push);
+                living.hurtMarked = true;
             }
-
-            Vec3 feet = player.position();
-            targets.removeIf(id -> {
+            // 离开光束的目标立刻恢复原本的物理状态
+            for (UUID id : previous) {
+                if (hitIds.contains(id)) continue;
                 Entity found = level.getEntity(id);
-                if (!(found instanceof LivingEntity living) || !living.isAlive()) return true;
-                // 牵引直到目标被推出 20 格以外才结束
-                if (living.position().distanceTo(feet) > PULL_MAX_DISTANCE) {
-                    living.setNoGravity(false);
-                    return true;
-                }
-                Vec3 dir = aimPoint.subtract(living.position());
-                double len = dir.length();
-                if (len > 0.35D) {
-                    living.setDeltaMovement(dir.normalize().scale(Math.min(1.2D, 0.28D + len * 0.06D)));
-                }
-                return false;
-            });
+                if (found instanceof LivingEntity living) living.setNoGravity(false);
+            }
+            PULLED.put(owner, hitIds);
 
-            int tick = PULL_DAMAGE_TICK.merge(owner, 1, Integer::sum);
-            if (tick >= BEAM_TICK_INTERVAL) {
-                PULL_DAMAGE_TICK.put(owner, 0);
-                // 长按攻击：每秒为持有者回复一点生命
-                if (player.getHealth() < player.getMaxHealth()) {
-                    player.heal(SELF_HEAL_PER_SECOND);
-                    level.sendParticles(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0x2E9BFF),
-                        muzzle.x, muzzle.y, muzzle.z, 3, 0.08D, 0.08D, 0.08D, 0.01D);
-                }
-                // 准星命中己方仆从：不伤害、不牵引，改为每秒回复 10 点生命
-                if (aimed instanceof EndermanServantEntity servant && servant.isOwnedBy(owner)) {
-                    servant.heal(SERVANT_HEAL_PER_SECOND);
-                    level.sendParticles(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT,
-                        servant.getAuraColor()), servant.getX(), servant.getY() + 1.0D, servant.getZ(),
-                        10, 0.35D, 0.7D, 0.35D, 0.02D);
-                    level.playSound(null, servant.getX(), servant.getY(), servant.getZ(),
-                        SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.28F, 1.6F);
-                }
-                // 带玩家作为伤害来源：末影人不会因「无来源魔法」随机瞬移躲开
-                DamageSource source = level.damageSources().indirectMagic(player, player);
-                for (UUID id : targets) {
-                    Entity found = level.getEntity(id);
-                    if (!(found instanceof LivingEntity living) || !living.isAlive()) continue;
-                    boolean hurt = living.hurtServer(level, source, BEAM_DAMAGE_PER_SECOND);
-                    if (!hurt) {
-                        // 无敌帧 / 特殊免疫兜底，保证每秒稳定 5 点
-                        if (living.getHealth() <= BEAM_DAMAGE_PER_SECOND) {
-                            living.hurtServer(level, level.damageSources().genericKill(), 1000.0F);
-                        } else {
-                            living.setHealth(living.getHealth() - BEAM_DAMAGE_PER_SECOND);
-                        }
+            if (!secondTick) continue;
+            // 长按攻击：每秒为持有者回复一点生命
+            if (player.getHealth() < player.getMaxHealth()) {
+                player.heal(SELF_HEAL_PER_SECOND);
+                level.sendParticles(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0x2E9BFF),
+                    muzzle.x, muzzle.y, muzzle.z, 3, 0.08D, 0.08D, 0.08D, 0.01D);
+            }
+            // 准星命中己方仆从：不伤害、不外推，改为每秒回复 10 点生命
+            if (aimed instanceof EndermanServantEntity servant && servant.isOwnedBy(owner)) {
+                servant.heal(SERVANT_HEAL_PER_SECOND);
+                level.sendParticles(ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT,
+                    servant.getAuraColor()), servant.getX(), servant.getY() + 1.0D, servant.getZ(),
+                    10, 0.35D, 0.7D, 0.35D, 0.02D);
+                level.playSound(null, servant.getX(), servant.getY(), servant.getZ(),
+                    SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.28F, 1.6F);
+            }
+            // 带玩家作为伤害来源：末影人不会因「无来源魔法」随机瞬移躲开
+            DamageSource source = level.damageSources().indirectMagic(player, player);
+            for (LivingEntity living : hitEntities) {
+                boolean hurt = living.hurtServer(level, source, BEAM_DAMAGE_PER_SECOND);
+                if (!hurt) {
+                    // 无敌帧 / 特殊免疫兜底，保证每秒稳定 5 点
+                    if (living.getHealth() <= BEAM_DAMAGE_PER_SECOND) {
+                        living.hurtServer(level, level.damageSources().genericKill(), 1000.0F);
+                    } else {
+                        living.setHealth(living.getHealth() - BEAM_DAMAGE_PER_SECOND);
                     }
                 }
             }
