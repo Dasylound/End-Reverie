@@ -22,7 +22,8 @@ public class EndermanStaffBeamEntity extends Entity {
     private static final String OWNER_KEY = "end_reverie_staff_beam_owner";
     private static final EntityDataAccessor<Integer> DATA_OWNER_ENTITY_ID =
         SynchedEntityData.defineId(EndermanStaffBeamEntity.class, EntityDataSerializers.INT);
-    public static final int MAX_LIFE = 200;
+    /** 超长保险：正常收束由「松手 / 心跳超时」驱动，这里只防实体泄漏。 */
+    public static final int MAX_LIFE = 1200;
 
     private UUID ownerId;
     private int age;

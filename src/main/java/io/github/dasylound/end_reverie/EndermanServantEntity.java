@@ -2,6 +2,9 @@ package io.github.dasylound.end_reverie;
 
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -31,13 +34,31 @@ public class EndermanServantEntity extends EnderMan {
 
     private UUID ownerId;
     private BlockPos markPos;
+    private int regenTick;
 
     public EndermanServantEntity(EntityType<? extends EnderMan> type, Level level) {
         super(type, level);
+        // 常驻、有名有姓的召唤物
+        this.setPersistenceRequired();
+        this.setCustomName(Component.translatable("entity.end_reverie.enderman_servant"));
+        this.setCustomNameVisible(true);
     }
 
+    /** 数值同末影人，额外 +6 点护甲值。 */
     public static AttributeSupplier.Builder createAttributes() {
-        return EnderMan.createAttributes();
+        return EnderMan.createAttributes().add(Attributes.ARMOR, 6.0D);
+    }
+
+    /** 脱离战斗后也不会自然消失。 */
+    @Override
+    public void checkDespawn() {}
+
+    /** 攻击命中敌人固定回复 1 点血。 */
+    @Override
+    public boolean doHurtTarget(ServerLevel level, Entity target) {
+        boolean hit = super.doHurtTarget(level, target);
+        if (hit) this.heal(1.0F);
+        return hit;
     }
 
     @Override
@@ -94,6 +115,11 @@ public class EndermanServantEntity extends EnderMan {
     public void tick() {
         super.tick();
         if (this.level().isClientSide()) return;
+        // 每秒回复 5 点血（20 tick）
+        if (++this.regenTick >= 20) {
+            this.regenTick = 0;
+            if (this.getHealth() < this.getMaxHealth()) this.heal(5.0F);
+        }
         followMark();
     }
 
