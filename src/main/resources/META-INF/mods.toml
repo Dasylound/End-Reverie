@@ -10,7 +10,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="end_reverie"
-version="0.3.5"
+version="0.3.6"
 displayName="End Reverie"
 #updateJSONURL="https://example.com/updates.json" #optional
 #displayURL="https://example.com/" #optional
