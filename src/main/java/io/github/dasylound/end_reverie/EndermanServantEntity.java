@@ -4,6 +4,8 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,11 +23,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * 末影仆从：全部数值与末影人完全相等（EnderMan.createAttributes()），
  * 蓝色眼睛 + 蓝色粒子（由 FrenziedEndermanPortalMixin 与 EndermanServantEyesLayer 实现）。
  * 攻击所有攻击召唤者的生物，以及召唤者所攻击的生物；可受下蹲左键标记指引前往指定格子。
+ * 战斗中定期投掷末影珍珠补伤：命中敌人造成自身普攻一半的伤害，且不触发任何传送。
  */
 public class EndermanServantEntity extends EnderMan {
 
@@ -38,6 +42,7 @@ public class EndermanServantEntity extends EnderMan {
     private boolean following;
     private int regenTick;
     private int followTick;
+    private int pearlTick;
 
     public EndermanServantEntity(EntityType<? extends EnderMan> type, Level level) {
         super(type, level);
@@ -139,10 +144,49 @@ public class EndermanServantEntity extends EnderMan {
         return EndermanStaffEvents.isOwnerEnemy(this.ownerId, candidate);
     }
 
+    /** 珍珠的合法目标：当前仇恨目标或召唤者敌人表里的生物；绝不误伤主人与其它仆从。 */
+    public boolean isPearlEnemy(LivingEntity candidate) {
+        if (candidate == null || !candidate.isAlive()) return false;
+        if (candidate == this || candidate instanceof EndermanServantEntity) return false;
+        if (this.ownerId != null && candidate.getUUID().equals(this.ownerId)) return false;
+        return candidate == this.getTarget() || isEnemyOfOwner(candidate);
+    }
+
+    /** 投掷间隔（tick）：普通仆从 3 秒，狂暴仆从覆写为 2 秒。 */
+    protected int getPearlCooldown() {
+        return 60;
+    }
+
+    /** 远程补伤：3~16 格且有视线时向目标抛出末影珍珠，伤害为自身普攻的一半。 */
+    private void tryThrowPearl() {
+        LivingEntity target = this.getTarget();
+        if (target == null || !isPearlEnemy(target)) return;
+        double dist = this.position().distanceTo(target.position());
+        if (dist < 3.0D || dist > 16.0D || !this.hasLineOfSight(target)) return;
+        if (++this.pearlTick < this.getPearlCooldown()) return;
+        this.pearlTick = 0;
+        if (!(this.level() instanceof ServerLevel level)) return;
+
+        float damage = (float) (this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.5D);
+        ServantEnderPearlEntity pearl = new ServantEnderPearlEntity(
+            EndReverie.SERVANT_ENDER_PEARL.get(), this, level, damage);
+        Vec3 from = this.getEyePosition().add(this.getViewVector(1.0F).scale(0.65D));
+        pearl.setPos(from.x, from.y, from.z);
+        Vec3 aim = target.getEyePosition().subtract(from);
+        // 弹道补偿：ThrowableProjectile 默认每 tick 下坠 0.03，按飞行 tick 数反推抬高量
+        double travelTicks = aim.length() / 1.15D;
+        double lift = Math.min(4.0D, 0.5D * 0.03D * travelTicks * travelTicks);
+        pearl.shoot(aim.x, aim.y + lift, aim.z, 1.15F, 0.12F);
+        level.addFreshEntity(pearl);
+        level.playSound(null, from.x, from.y, from.z,
+            SoundEvents.ENDER_PEARL_THROW, SoundSource.HOSTILE, 0.7F, 1.0F);
+    }
+
     @Override
     public void tick() {
         super.tick();
         if (this.level().isClientSide()) return;
+        tryThrowPearl();
         // 每秒回复 5 点血（20 tick）
         if (++this.regenTick >= 20) {
             this.regenTick = 0;
