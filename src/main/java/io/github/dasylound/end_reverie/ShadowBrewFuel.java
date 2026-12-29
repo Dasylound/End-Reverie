@@ -45,6 +45,14 @@ public final class ShadowBrewFuel {
             return false;
         }
 
+        // 海洋 / 怪力 / 根源药引是本模组通用药引：烈焰粉、影化粉两种燃料都允许使用，
+        // 避免因燃料归属被拦导致整次酿造不启动。
+        if (ingredient.is(EndReverie.OCEAN_BREW_BASE.get())
+            || ingredient.is(EndReverie.MIGHTY_BREW_BASE.get())
+            || ingredient.is(EndReverie.ROOT_BREW_BASE.get())) {
+            return false;
+        }
+
         // 燃料种类与材料归属必须匹配：影化粉 ↔ 本模组材料，烈焰粉 ↔ 原版材料。
         return ingredient.is(EndReverie.SHADOW_FUEL_INGREDIENTS) != shadow;
     }

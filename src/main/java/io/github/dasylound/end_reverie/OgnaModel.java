@@ -35,6 +35,12 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
     private static final float PIVOT_X = -45.0F;
     private static final float PIVOT_Y = -25.0F;
     private static final float PIVOT_Z = 3.0F;
+    /**
+     * 正面加粗系数：bb_main 的局部 Z 轴在绕 Y 旋转 +90° 后对应实体左右方向，
+     * 这里只放大 Z 轴缩放，让躯体/头部左右变宽，不再显得扁平。
+     * 所有立方体与枢轴都以 bb_main 局部 z = PIVOT_Z 为对称面，因此整体绕该平面等比加宽。
+     */
+    private static final float WIDTH_SCALE = 1.4F;
     /** 常态闭嘴角度（下颚板贴合上颚下沿）；攻击时归零即还原 Blockbench 的张嘴姿态 */
     private static final float JAW_CLOSED = -0.6981F;
     /** 待机游动频率与幅度：与 {@link OgnaEntity#currentHeadRot()} 共用，保证服务端嘴部锚点与客户端动画同步 */
@@ -62,8 +68,12 @@ public class OgnaModel extends EntityModel<OgnaRenderer.OgnaRenderState> {
         // 4 倍放大 + 居中 + 贴脚底（见类注释）；偏移补偿保持与旧版整体位置一致。
         // 模型在 Blockbench 里是沿 X 轴摆放（头在 -X），直接导入会侧身 90°；这里绕 Y 轴旋转 +90°，
         // 让头（局部 +X）指向实体正前方（-Z），与 yaw / 移动方向一致。
+        // 加宽后局部 z = PIVOT_Z 平面在旋转后沿实体 X 方向偏移 PIVOT_Z*4*(WIDTH_SCALE-1)，
+        // 预先从 bb_main 的 X 平移里扣掉，保证加宽前后模型的左右中心线不变。
+        float widenShiftX = PIVOT_Z * 4.0F * (WIDTH_SCALE - 1.0F);
         PartDefinition bbMain = part.addOrReplaceChild("bb_main", CubeListBuilder.create(),
-            PartPose.offsetAndRotation(-27.9375F, -22.1875F, 2.0625F, 0.0F, 1.5708F, 0.0F).withScale(4.0F));
+            new PartPose(-27.9375F - widenShiftX, -22.1875F, 2.0625F, 0.0F, 1.5708F, 0.0F,
+                4.0F, 4.0F, 4.0F * WIDTH_SCALE));
         PartDefinition headNeck = bbMain.addOrReplaceChild("head_neck", CubeListBuilder.create(),
             PartPose.offset(PIVOT_X, PIVOT_Y, PIVOT_Z));
         PartDefinition tailBody = bbMain.addOrReplaceChild("tail_body", CubeListBuilder.create(),

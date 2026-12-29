@@ -37,44 +37,44 @@ public final class DragonMeshFactory {
             CubeListBuilder.create()
                 // 主头骨（更宽更高）
                 .texOffs(112, 30).addBox(-9.0F, -9.0F, -12.0F, 18.0F, 18.0F, 18.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 // 长而上翘的龙吻（原版仅 16 长，加长到 22 并前伸至 -30）
                 .texOffs(176, 44).addBox(-7.0F, -2.0F, -30.0F, 14.0F, 6.0F, 22.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 // 鼻梁高脊
                 .texOffs(UV_HORN_U, UV_HORN_V).addBox(-2.2F, -5.0F, -28.0F, 4.4F, 4.0F, 18.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 // 鼻孔与鼻尖棘
                 .texOffs(112, 0).addBox(-5.0F, -3.0F, -28.0F, 2.0F, 2.0F, 4.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(112, 0).addBox(3.0F, -3.0F, -28.0F, 2.0F, 2.0F, 4.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-1.2F, -2.0F, -32.0F, 2.4F, 3.0F, 3.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 // 赤红龙眼（左右）
                 .texOffs(64, 160).addBox(-9.4F, -5.0F, -12.0F, 2.0F, 3.0F, 4.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(64, 160).addBox(7.4F, -5.0F, -12.0F, 2.0F, 3.0F, 4.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 // 宽厚眉骨
                 .texOffs(176, 44).addBox(-10.0F, -9.5F, -15.0F, 5.0F, 3.0F, 10.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(176, 44).addBox(5.0F, -9.5F, -15.0F, 5.0F, 3.0F, 10.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 // 额顶王冠中棘
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-1.4F, -15.0F, -6.0F, 2.8F, 7.0F, 4.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-0.8F, -20.0F, -3.0F, 1.6F, 6.0F, 2.4F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 // 左右颊侧长刺
                 .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(-13.0F, -4.0F, -9.0F, 4.0F, 2.4F, 3.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(9.0F, -4.0F, -9.0F, 4.0F, 2.4F, 3.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-16.0F, -3.0F, -6.0F, 4.0F, 1.6F, 2.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(12.0F, -3.0F, -6.0F, 4.0F, 1.6F, 2.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F),
+                    CubeDeformation.NONE, 1.0F, 1.0F),
             PartPose.offset(0.0F, 20.0F, -62.0F));
 
         addDragonHorns(head);
@@ -83,15 +83,15 @@ public final class DragonMeshFactory {
         head.addOrReplaceChild("jaw",
             CubeListBuilder.create()
                 .texOffs(176, 65).addBox(-7.0F, 0.0F, -28.0F, 14.0F, 5.0F, 22.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(-5.5F, -6.0F, -26.0F, 2.0F, 7.0F, 2.4F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(3.5F, -6.0F, -26.0F, 2.0F, 7.0F, 2.4F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-4.0F, -4.0F, -18.0F, 1.4F, 5.0F, 1.6F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(2.6F, -4.0F, -18.0F, 1.4F, 5.0F, 1.6F,
-                    CubeDeformation.NONE, 0.0F, 0.0F),
+                    CubeDeformation.NONE, 1.0F, 1.0F),
             PartPose.offset(0.0F, 4.0F, -8.0F));
 
         // ==================== 粗壮颈椎 + 高棘 + 颈侧鬃刺 ====================
@@ -99,15 +99,15 @@ public final class DragonMeshFactory {
             root.addOrReplaceChild("neck" + i,
                 CubeListBuilder.create()
                     .texOffs(192, 104).addBox(-6.0F, -6.0F, -5.5F, 12.0F, 12.0F, 11.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(112, 30).addBox(-6.6F, -8.0F, -2.0F, 13.2F, 3.0F, 5.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-1.2F, -11.0F, -1.4F, 2.4F, 6.0F, 3.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(-9.0F, -3.0F, -1.0F, 3.0F, 1.6F, 2.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(6.0F, -3.0F, -1.0F, 3.0F, 1.6F, 2.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F),
+                        CubeDeformation.NONE, 1.0F, 1.0F),
                 PartPose.offset(0.0F, 20.0F, -12.0F - i * 10.0F));
         }
 
@@ -116,19 +116,19 @@ public final class DragonMeshFactory {
             float taper = 1.0F - i * 0.045F;
             CubeListBuilder tail = CubeListBuilder.create()
                 .texOffs(192, 104).addBox(-6.0F * taper, -6.0F * taper, -5.5F,
-                    12.0F * taper, 12.0F * taper, 11.0F, CubeDeformation.NONE, 0.0F, 0.0F)
+                    12.0F * taper, 12.0F * taper, 11.0F, CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-1.0F, -6.0F * taper - 5.0F, -1.2F,
-                    2.0F, 5.5F, 2.6F, CubeDeformation.NONE, 0.0F, 0.0F)
+                    2.0F, 5.5F, 2.6F, CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(-7.5F * taper, -1.0F, -1.0F,
-                    2.0F, 1.4F, 2.0F, CubeDeformation.NONE, 0.0F, 0.0F)
+                    2.0F, 1.4F, 2.0F, CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(5.5F * taper, -1.0F, -1.0F,
-                    2.0F, 1.4F, 2.0F, CubeDeformation.NONE, 0.0F, 0.0F);
+                    2.0F, 1.4F, 2.0F, CubeDeformation.NONE, 1.0F, 1.0F);
             if (i == 11) {
                 // 尾端巨型十字箭簇鳍
                 tail.texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-1.2F, -11.0F, -2.0F,
-                        2.4F, 12.0F, 7.0F, CubeDeformation.NONE, 0.0F, 0.0F)
+                        2.4F, 12.0F, 7.0F, CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(-8.0F, -1.6F, -1.0F,
-                        16.0F, 3.2F, 6.0F, CubeDeformation.NONE, 0.0F, 0.0F);
+                        16.0F, 3.2F, 6.0F, CubeDeformation.NONE, 1.0F, 1.0F);
             }
             root.addOrReplaceChild("tail" + i, tail,
                 PartPose.offset(0.0F, 10.0F, 60.0F + i * 10.0F));
@@ -138,28 +138,28 @@ public final class DragonMeshFactory {
         PartDefinition body = root.addOrReplaceChild("body",
             CubeListBuilder.create()
                 .texOffs(0, 0).addBox(-14.0F, 0.0F, -18.0F, 28.0F, 28.0F, 68.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 // 胸甲与腹甲
                 .texOffs(220, 53).addBox(-11.0F, -1.5F, -14.0F, 22.0F, 3.0F, 20.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(220, 53).addBox(-10.0F, -1.5F, 14.0F, 20.0F, 3.0F, 30.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 // 两侧肋骨甲片
                 .texOffs(112, 30).addBox(-15.5F, 1.0F, -8.0F, 3.0F, 9.0F, 40.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(112, 30).addBox(12.5F, 1.0F, -8.0F, 3.0F, 9.0F, 40.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 // 背脊王冠棘（越靠前越高）
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-1.6F, -10.0F, -14.0F, 3.2F, 11.0F, 4.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-1.3F, -8.0F, 2.0F, 2.6F, 9.0F, 3.4F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-1.3F, -8.0F, 16.0F, 2.6F, 9.0F, 3.4F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-1.1F, -7.0F, 30.0F, 2.2F, 8.0F, 3.0F,
-                    CubeDeformation.NONE, 0.0F, 0.0F)
+                    CubeDeformation.NONE, 1.0F, 1.0F)
                 .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-0.9F, -6.0F, 42.0F, 1.8F, 7.0F, 2.6F,
-                    CubeDeformation.NONE, 0.0F, 0.0F),
+                    CubeDeformation.NONE, 1.0F, 1.0F),
             PartPose.offset(0.0F, 3.0F, 8.0F));
 
         addDragonWings(body);
@@ -178,20 +178,20 @@ public final class DragonMeshFactory {
                 CubeListBuilder.create()
                     .texOffs(UV_HORN_U, UV_HORN_V)
                     .addBox(s * 5.0F - 2.6F, -19.0F, -5.0F, 5.2F, 12.0F, 6.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_HORN_U, UV_HORN_V)
                     .addBox(s * 7.0F - 2.2F, -27.0F, -1.0F, 4.4F, 10.0F, 5.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_HORN_U, UV_HORN_V)
                     .addBox(s * 9.0F - 1.8F, -33.0F, 4.0F, 3.6F, 8.0F, 4.2F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_SPINE_U, UV_SPINE_V)
                     .addBox(s * 10.5F - 1.0F, -39.0F, 9.0F, 2.0F, 7.0F, 2.6F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     // 分叉倒钩
                     .texOffs(UV_CLAW_U, UV_CLAW_V)
                     .addBox(s * 8.5F - 0.9F, -24.0F, 3.5F, 1.8F, 5.0F, 2.2F,
-                        CubeDeformation.NONE, 0.0F, 0.0F),
+                        CubeDeformation.NONE, 1.0F, 1.0F),
                 PartPose.offset(0.0F, 0.0F, 0.0F));
         }
     }
@@ -203,28 +203,28 @@ public final class DragonMeshFactory {
             PartDefinition wing = body.addOrReplaceChild(tag + "_wing",
                 CubeListBuilder.create()
                     .texOffs(112, 88).addBox(0.0F, -5.0F, -5.0F, 60.0F, 10.0F, 10.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(220, 53).addBox(0.0F, 0.0F, 2.0F, 60.0F, 0.0F, 66.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(46.0F, -8.0F, -4.0F, 3.0F, 5.0F, 3.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F),
+                        CubeDeformation.NONE, 1.0F, 1.0F),
                 PartPose.offset(side * 14.0F, 2.0F, -6.0F));
 
             wing.addOrReplaceChild(tag + "_wing_tip",
                 CubeListBuilder.create()
                     .texOffs(112, 136).addBox(0.0F, -3.0F, -3.0F, 62.0F, 6.0F, 6.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(220, 53).addBox(0.0F, 0.0F, 2.0F, 62.0F, 0.0F, 70.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     // 三根翼爪骨棘
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(58.0F, -6.0F, -1.0F, 7.0F, 2.0F, 2.2F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(63.0F, -10.0F, -0.8F, 2.2F, 5.0F, 1.8F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(56.0F, 1.0F, 8.0F, 6.0F, 1.6F, 2.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(54.0F, 1.0F, 20.0F, 5.0F, 1.4F, 1.8F,
-                        CubeDeformation.NONE, 0.0F, 0.0F),
+                        CubeDeformation.NONE, 1.0F, 1.0F),
                 PartPose.offset(60.0F, 0.0F, 0.0F));
         }
     }
@@ -236,53 +236,53 @@ public final class DragonMeshFactory {
             PartDefinition frontLeg = body.addOrReplaceChild(tag + "_front_leg",
                 CubeListBuilder.create()
                     .texOffs(112, 104).addBox(-5.0F, -5.0F, -5.0F, 10.0F, 24.0F, 10.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-1.0F, -9.0F, -1.0F, 2.0F, 5.0F, 2.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F),
+                        CubeDeformation.NONE, 1.0F, 1.0F),
                 PartPose.offsetAndRotation(side * 14.0F, 17.0F, -6.0F, 1.3F, 0.0F, 0.0F));
 
             PartDefinition frontTip = frontLeg.addOrReplaceChild(tag + "_front_leg_tip",
                 CubeListBuilder.create()
                     .texOffs(226, 138).addBox(-3.6F, -1.0F, -3.6F, 7.2F, 24.0F, 7.2F,
-                        CubeDeformation.NONE, 0.0F, 0.0F),
+                        CubeDeformation.NONE, 1.0F, 1.0F),
                 PartPose.offsetAndRotation(0.0F, 20.0F, -1.0F, -0.5F, 0.0F, 0.0F));
 
             frontTip.addOrReplaceChild(tag + "_front_foot",
                 CubeListBuilder.create()
                     .texOffs(144, 104).addBox(-5.0F, 0.0F, -12.0F, 10.0F, 5.0F, 16.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(-5.0F, 0.0F, -16.0F, 2.0F, 2.0F, 5.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(-1.0F, 0.0F, -17.0F, 2.0F, 2.0F, 6.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(3.0F, 0.0F, -16.0F, 2.0F, 2.0F, 5.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F),
+                        CubeDeformation.NONE, 1.0F, 1.0F),
                 PartPose.offsetAndRotation(0.0F, 23.0F, 0.0F, 0.75F, 0.0F, 0.0F));
 
             PartDefinition hindLeg = body.addOrReplaceChild(tag + "_hind_leg",
                 CubeListBuilder.create()
                     .texOffs(0, 0).addBox(-9.0F, -5.0F, -9.0F, 18.0F, 32.0F, 18.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(-1.2F, -10.0F, -1.2F, 2.4F, 6.0F, 2.4F,
-                        CubeDeformation.NONE, 0.0F, 0.0F),
+                        CubeDeformation.NONE, 1.0F, 1.0F),
                 PartPose.offsetAndRotation(side * 18.0F, 13.0F, 34.0F, 1.0F, 0.0F, 0.0F));
 
             PartDefinition hindTip = hindLeg.addOrReplaceChild(tag + "_hind_leg_tip",
                 CubeListBuilder.create()
                     .texOffs(196, 0).addBox(-7.0F, -2.0F, 0.0F, 14.0F, 32.0F, 14.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F),
+                        CubeDeformation.NONE, 1.0F, 1.0F),
                 PartPose.offsetAndRotation(0.0F, 32.0F, -4.0F, 0.5F, 0.0F, 0.0F));
 
             hindTip.addOrReplaceChild(tag + "_hind_foot",
                 CubeListBuilder.create()
                     .texOffs(112, 0).addBox(-10.0F, 0.0F, -20.0F, 20.0F, 6.0F, 24.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(-10.0F, 0.0F, -25.0F, 2.6F, 2.4F, 6.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(-1.3F, 0.0F, -26.0F, 2.6F, 2.4F, 7.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F)
+                        CubeDeformation.NONE, 1.0F, 1.0F)
                     .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(7.4F, 0.0F, -25.0F, 2.6F, 2.4F, 6.0F,
-                        CubeDeformation.NONE, 0.0F, 0.0F),
+                        CubeDeformation.NONE, 1.0F, 1.0F),
                 PartPose.offsetAndRotation(0.0F, 32.0F, -4.0F, 0.75F, 0.0F, 0.0F));
         }
     }

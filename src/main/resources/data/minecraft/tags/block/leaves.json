@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "end_reverie:cain_leaves"
+    "end_reverie:cain_leaves",
+    "end_reverie:blackwood_leaves"
   ]
 }

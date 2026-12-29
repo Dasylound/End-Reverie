@@ -22,9 +22,12 @@
     "EndDragonFightCrystalTrackerMixin",
     "ChorusGroundMixin",
     "ChorusPlantFeatureMixin",
+    "TheEndBiomeSourceMixin",
     "EndCityStructureMixin",
     "StructurePiecesBuilderMixin",
     "StructureTemplateMixin",
+    "BlockUseWaveMixin",
+    "EntityInteractWaveMixin",
     "EnderDragonKillDropMixin"
   ],
   "client": [
