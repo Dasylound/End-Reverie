@@ -108,3 +108,5 @@
 ## 渲染踩坑（补充）
 
 30. **`CubeListBuilder.addBox` 带 `CubeDeformation` 的 9 参重载最后两个 float 是 UV 缩放**（默认 `1.0F, 1.0F`），传 `0.0F, 0.0F` 会让每个面 UV 面积坍缩成 0、只采样 `texOffs` 角上那一个像素；若该像素透明，整个立方体就完全看不见。末影龙重铸模型曾因此整条龙不可见，已把 `DragonMeshFactory` 全部改回 `1.0F, 1.0F`。
+31. **结构方块保存的是“空气覆盖、结构空位不保存”**：`fillFromWorld` 保存所有方块（含空气），但会把 `structure_void` 排除；因此加载时模板里的空气会覆盖/清空目标位置，而结构空位那格保持原样不动。想在加载时保留原地形，应让模板里对应位置为结构空位（保存时它不进文件）。
+32. **在 `StructurePiece.postProcess` 里手动放结构模板**：不要在某个区块直接 `template.placeInWorld` 整栋（跨区块会被写入半径拦截/重复放置）；像 `EndCityExpansionPiece.placeLibrary` 那样遍历调色板，只放置非空气方块（跳过模板里混入的原地形末地石），用 `chunkBox.isInside` 过滤只写当前区块，再在放置后处理方块实体（箱子 `RandomizableContainer.setBlockEntityLootTable`、书架按坐标派生种子随机塞书）。图书馆模板在 `data/end_reverie/structure/rarend_library.nbt`。
