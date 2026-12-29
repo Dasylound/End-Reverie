@@ -191,6 +191,8 @@ public final class AbyssalBowEvents {
 
     /** 命中目标施加：80% 减速 5 秒、流血 10 秒、锁定 5 秒。 */
     private static void applyHitEffects(ServerLevel level, Arrow arrow, LivingEntity target) {
+        if (arrow.getOwner() instanceof Player shooter
+            && EndermanServantEntity.isOwnedServantOf(target, shooter.getUUID())) return;
         target.addEffect(new MobEffectInstance(EndReverie.ABYSSAL_SLOW.getHolder().orElseThrow(),
             SLOW_TICKS, 0, false, true));
         target.addEffect(new MobEffectInstance(EndReverie.BLEEDING.getHolder().orElseThrow(),

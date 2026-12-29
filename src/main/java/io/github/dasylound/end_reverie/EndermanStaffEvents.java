@@ -34,7 +34,7 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * 终焉末地权杖中枢：
- * 1. 携带免疫：三类末影人（末影人、狂暴末影人、末影守门人）永不攻击携带者；
+ * 1. 手持免疫：仅主手或副手握着权杖时，三类末影人（末影人、狂暴末影人、末影守门人）永不攻击持有者；
  * 2. 权杖攻击目标时，周围末影人把该目标视为敌人；
  * 3. 左键：消耗末影珍珠免伤瞬移（3 秒可见冷却），原地留末影仆从；
  *    下蹲左键：瞄准方块则标记指引，瞄准空气则召回仆从并切换为跟随模式；
@@ -95,14 +95,11 @@ public final class EndermanStaffEvents {
         return new ItemStack(EndReverie.ENDMAN_STAFF.get());
     }
 
-    /** 身上（背包任意格或副手）携带终焉末地权杖即为真。 */
+    /** 手持判定：仅当终焉末地权杖握在主手或副手时为真；单纯放在背包/物品栏里不触发任何权杖能力。 */
     public static boolean isCarrier(Player player) {
         if (player == null) return false;
-        var inv = player.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            if (inv.getItem(i).is(EndReverie.ENDMAN_STAFF.get())) return true;
-        }
-        return player.getOffhandItem().is(EndReverie.ENDMAN_STAFF.get());
+        return player.getMainHandItem().is(EndReverie.ENDMAN_STAFF.get())
+            || player.getOffhandItem().is(EndReverie.ENDMAN_STAFF.get());
     }
 
     /** 三类免疫目标：原版末影人（含狂暴末影人）与末影守门人；不含己方仆从。 */
@@ -119,17 +116,18 @@ public final class EndermanStaffEvents {
         return isCarrier(player);
     }
 
-    /** 攻击兜底：任何情况下三类末影人都不能伤到携带者；并记录谁攻击了携带者。 */
+    /** 攻击兜底：召唤者的任何伤害都打不到自己的仆从；手持权杖时三类末影人也不能伤到持有者。 */
     public static boolean onLivingAttack(LivingAttackEvent event) {
         if (event.getEntity().level().isClientSide()) return false;
+        if (event.getEntity() instanceof EndermanServantEntity servant
+            && servant.isDamageFromOwner(event.getSource())) return true;
+        if (!(event.getEntity() instanceof Player player)) return false;
+        if (!isCarrier(player)) return false;
         Entity source = event.getSource().getEntity();
-        if (event.getEntity() instanceof Player player) {
-            if (source instanceof LivingEntity living) {
-                remember(OWNER_AGGRESSORS, player.getUUID(), living.getUUID());
-            }
-            if (isCarrier(player) && isImmuneSource(source)) return true;
+        if (source instanceof LivingEntity living) {
+            remember(OWNER_AGGRESSORS, player.getUUID(), living.getUUID());
         }
-        return false;
+        return isImmuneSource(source);
     }
 
     /** 每 10 tick 强制清除三类末影人对携带者的已锁定目标，确保「不论什么情况」。 */
