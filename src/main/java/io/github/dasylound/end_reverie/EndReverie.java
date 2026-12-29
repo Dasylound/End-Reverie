@@ -873,6 +873,40 @@ public final class EndReverie {
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_dragon_crystal_roots")))
         );
 
+    // 终焉末地权杖：无耐久召唤利器 + 末影仆从 / 末影狂暴仆从 / 珍珠 / 白色光束
+    public static final RegistryObject<Item> ENDMAN_STAFF = ITEMS.register("enderman_staff",
+        () -> new io.github.dasylound.end_reverie.item.EndermanStaffItem(
+            new Item.Properties().setId(ITEMS.key("enderman_staff")))
+    );
+    public static final RegistryObject<EntityType<EndermanServantEntity>> ENDMAN_SERVANT =
+        ENTITY_TYPES.register("enderman_servant",
+            () -> EntityType.Builder.<EndermanServantEntity>of(EndermanServantEntity::new, MobCategory.MISC)
+                .sized(0.6F, 2.9F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("enderman_servant")))
+        );
+    public static final RegistryObject<EntityType<FrenziedEndermanServantEntity>> FRENZIED_ENDMAN_SERVANT =
+        ENTITY_TYPES.register("frenzied_enderman_servant",
+            () -> EntityType.Builder.<FrenziedEndermanServantEntity>of(FrenziedEndermanServantEntity::new, MobCategory.MISC)
+                .sized(0.6F, 2.9F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("frenzied_enderman_servant")))
+        );
+    public static final RegistryObject<EntityType<EndermanStaffPearlEntity>> ENDERMAN_STAFF_PEARL =
+        ENTITY_TYPES.register("enderman_staff_pearl",
+            () -> EntityType.Builder.<EndermanStaffPearlEntity>of(EndermanStaffPearlEntity::new, MobCategory.MISC)
+                .sized(0.35F, 0.35F)
+                .clientTrackingRange(96)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("enderman_staff_pearl")))
+        );
+    public static final RegistryObject<EntityType<EndermanStaffBeamEntity>> ENDERMAN_STAFF_BEAM =
+        ENTITY_TYPES.register("enderman_staff_beam",
+            () -> EntityType.Builder.<EndermanStaffBeamEntity>of(EndermanStaffBeamEntity::new, MobCategory.MISC)
+                .sized(0.1F, 0.1F)
+                .clientTrackingRange(96)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("enderman_staff_beam")))
+        );
+
     // ==================== 银系材料与方块 ====================
     // 银锭、粗银：属性照搬原版金锭/粗金（可堆叠64），仅换贴图
     public static final RegistryObject<Item> SILVER_INGOT = ITEMS.register("silver_ingot",
@@ -1687,6 +1721,8 @@ public final class EndReverie {
                 // 终焉龙晶 & 格式化终焉龙晶（创造栏专属，生存不可获取）
                 output.accept(END_DRAGON_CRYSTAL.get());
                 output.accept(FORMATTED_END_DRAGON_CRYSTAL.get());
+                // 终焉末地权杖
+                output.accept(ENDMAN_STAFF.get());
                 // 药水
                 output.accept(AZURE_LIFE_POTION.get());
                 output.accept(BOTTLED_ENDER_SPRITE.get());
@@ -1947,6 +1983,22 @@ public final class EndReverie {
         // 海龙欧格娜掉落：海龙鳞片 3~4、欧格娜之角 50% 1 个
         LivingDropsEvent.BUS.addListener(OgnaDropEvents::onOgnaDrops);
 
+        // 终焉末地权杖：携带免疫、仇恨转移、双弹药技能与牵引
+        net.minecraftforge.event.entity.living.LivingChangeTargetEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingChangeTargetEvent>)
+                EndermanStaffEvents::onChangeTarget);
+        net.minecraftforge.event.entity.living.LivingAttackEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingAttackEvent>)
+                EndermanStaffEvents::onLivingAttack);
+        net.minecraftforge.event.entity.player.AttackEntityEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.player.AttackEntityEvent>)
+                EndermanStaffEvents::onAttackEntity);
+        PlayerInteractEvent.LeftClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.LeftClickBlock>)
+                EndermanStaffEvents::onLeftClickBlock);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(
+            EndermanStaffEvents::onLevelTick);
+
         // 狂暴末影人：2% 极低概率直接掉影化粉（主链路仍是研钵 + 工作台）
         LivingDropsEvent.BUS.addListener(FrenziedEndermanDropEvents::onFrenziedEndermanDrops);
 
@@ -1998,6 +2050,8 @@ public final class EndReverie {
         event.put(OGNA.get(), OgnaEntity.createAttributes().build());
         event.put(END_GUARDIAN.get(), EnderGuardianEntity.createAttributes().build());
         event.put(ENDER_SPRITE.get(), EnderSpriteEntity.createAttributes().build());
+        event.put(ENDMAN_SERVANT.get(), EndermanServantEntity.createAttributes().build());
+        event.put(FRENZIED_ENDMAN_SERVANT.get(), FrenziedEndermanServantEntity.createAttributes().build());
     }
 
     /** 注册生成规则：与主世界怪物一样在地面生成，需黑暗处 */
@@ -2086,6 +2140,11 @@ public final class EndReverie {
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
         event.registerEntityRenderer(FORMATTED_END_DRAGON_CRYSTAL_PROJECTILE.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
+        event.registerEntityRenderer(ENDMAN_SERVANT.get(), EndermanServantRenderer::new);
+        event.registerEntityRenderer(FRENZIED_ENDMAN_SERVANT.get(), EndermanServantRenderer::new);
+        event.registerEntityRenderer(ENDERMAN_STAFF_PEARL.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.5F, true));
+        event.registerEntityRenderer(ENDERMAN_STAFF_BEAM.get(), EndermanStaffBeamRenderer::new);
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
     }
 

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "C C",
+    "BQB"
+  ],
+  "key": {
+    "C": "end_reverie:end_dragon_crystal",
+    "Q": "end_reverie:shan_dai_qing",
+    "B": "end_reverie:dragon_bone"
+  },
+  "result": {
+    "id": "end_reverie:enderman_staff",
+    "count": 1
+  }
+}
