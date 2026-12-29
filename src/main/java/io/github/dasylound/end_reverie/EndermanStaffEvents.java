@@ -17,6 +17,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -41,6 +42,7 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
  * 4. 右键长按：末影能量波常驻不中断，从杖首沿准星方向连贯射出，把前方 20 格内生物持续往外推；
  *    准星精确命中的敌人会被「锁定」并吸附到光束前端，跟随准星所指方向移动（可抬升到空中，
  *    松手后自由落体吃摔落伤害），吸附/外推都禁止把目标推进方块里；
+ *    光柱同时把沿线散落的掉落物吸向杖首并自动收进背包；
  *    每秒 5 伤，同时每秒为持有者回复 1 点生命，准星命中己方仆从时改为每秒为仆从回复 10 点；松手即止；
  * 5. 下蹲右键：消耗末影之眼，原地召唤末影狂暴仆从；
  * 6. 场上最多 2 末影仆从 + 2 末影狂暴仆从（两类分开计数，共 4 名）。
@@ -83,6 +85,12 @@ public final class EndermanStaffEvents {
     private static final long BEAM_TICK_INTERVAL = 20L;
     /** 命中锥的余弦阈值；准星精确命中的目标无视锥角强制入列。 */
     private static final double AIM_CONE_DOT = 0.90D;
+    /** 光柱吸取掉落物：射程与横截面半径（贴着光柱才吸，远处收窄、近处略放宽）。 */
+    private static final double ITEM_VACUUM_RANGE = EndermanStaffAim.RANGE;
+    private static final double ITEM_VACUUM_RADIUS = 1.8D;
+    /** 吸取速度：越靠近杖首越快（格/刻）。 */
+    private static final double ITEM_VACUUM_MIN_SPEED = 0.45D;
+    private static final double ITEM_VACUUM_MAX_SPEED = 1.35D;
     /** 左键瞬移冷却：3 秒 = 60 tick，走物品冷却组，客户端可见灰色遮罩。 */
     public static final int PEARL_COOLDOWN_TICKS = 60;
     private static final int CAST_COOLDOWN_TICKS = 10;
@@ -590,6 +598,30 @@ public final class EndermanStaffEvents {
         living.hurtMarked = true;
     }
 
+    /** 右键光束吸取掉落物：只吸光柱沿线、无方块遮挡的物品，沿光柱拉向杖首并解除拾取延迟。 */
+    private static void updateItemVacuum(ServerLevel level, Player player, Vec3 muzzle, Vec3 look) {
+        List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class,
+            player.getBoundingBox().inflate(ITEM_VACUUM_RANGE));
+        if (items.isEmpty()) return;
+        for (ItemEntity item : items) {
+            if (!item.isAlive()) continue;
+            Vec3 pos = item.position().add(0.0D, 0.15D, 0.0D);
+            double along = pos.subtract(muzzle).dot(look);
+            if (along < 0.35D || along > ITEM_VACUUM_RANGE) continue;
+            double lateral = pos.distanceTo(muzzle.add(look.scale(along)));
+            double radius = ITEM_VACUUM_RADIUS + 0.4D * (1.0D - along / ITEM_VACUUM_RANGE);
+            if (lateral > radius || !player.hasLineOfSight(item)) continue;
+            double speed = ITEM_VACUUM_MAX_SPEED
+                - (ITEM_VACUUM_MAX_SPEED - ITEM_VACUUM_MIN_SPEED) * (along / ITEM_VACUUM_RANGE);
+            Vec3 toMuzzle = muzzle.subtract(pos);
+            if (toMuzzle.lengthSqr() < 0.04D) continue;
+            // 轻微抬升避免贴地摩擦；越靠近杖首越快，直接送进原版拾取范围
+            item.setDeltaMovement(toMuzzle.normalize().scale(speed).add(0.0D, 0.08D, 0.0D));
+            item.hurtMarked = true;
+            if (item.hasPickUpDelay()) item.setPickUpDelay(0);
+        }
+    }
+
     private static void updatePulls(ServerLevel level) {
         long now = level.getGameTime();
 
@@ -614,6 +646,7 @@ public final class EndermanStaffEvents {
 
             Vec3 muzzle = weaponMuzzle(player);
             Vec3 look = player.getViewVector(1.0F);
+            updateItemVacuum(level, player, muzzle, look);
             LivingEntity aimed = EndermanStaffAim.resolve(player, 1.0F).aimed();
             Vec3 anchor = beamAnchor(level, player);
             Set<UUID> previous = PULLED.getOrDefault(owner, java.util.Collections.emptySet());

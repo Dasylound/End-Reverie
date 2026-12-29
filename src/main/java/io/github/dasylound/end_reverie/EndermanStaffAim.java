@@ -1,5 +1,6 @@
 package io.github.dasylound.end_reverie;
 
+import io.github.dasylound.end_reverie.item.EndermanStaffItem;
 import java.util.Optional;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -38,7 +39,9 @@ public final class EndermanStaffAim {
         Vec3 rawRight = look.cross(new Vec3(0.0D, 1.0D, 0.0D));
         Vec3 right = rawRight.lengthSqr() < 1.0E-6D
             ? new Vec3(1.0D, 0.0D, 0.0D) : rawRight.normalize();
-        double side = player.getMainArm() == HumanoidArm.RIGHT ? SIDE : -SIDE;
+        boolean offhand = player.getMainHandItem().getItem() instanceof EndermanStaffItem
+            ? false : player.getOffhandItem().getItem() instanceof EndermanStaffItem;
+        double side = (player.getMainArm() == HumanoidArm.RIGHT) != offhand ? SIDE : -SIDE;
         return eye.add(look.scale(FORWARD)).add(right.scale(side)).add(0.0D, -DROP, 0.0D);
     }
 
