@@ -251,22 +251,36 @@ public class EndCityExpansionPiece extends StructurePiece {
         StructureTemplate template = server.getStructureManager().get(LIBRARY_TEMPLATE).orElse(null);
         if (template == null) return;
         Vec3i size = template.getSize();
-        BlockPos origin = new BlockPos(cx - size.getX() / 2, floorY, cz - size.getZ() / 2);
+        // 模板 y=4 是一层地板，对齐世界地面 floorY：整栋下移 4 格，地下室（模板 y=1~3）才落在地下
+        BlockPos origin = new BlockPos(cx - size.getX() / 2, floorY - 4, cz - size.getZ() / 2);
         StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(Rotation.NONE);
         List<StructureTemplate.Palette> palettes = ((StructureTemplateAccessor) template).endReverie$getPalettes();
         if (palettes == null || palettes.isEmpty()) return;
         List<StructureTemplate.StructureBlockInfo> blocks = settings.getRandomPalette(palettes, origin).blocks();
 
-        // 清掉基座列内地下 1~3 格的原地末地石：地下室室内（模板 y=1~3）是空气，但代码跳过空气不写，这里负责把末地石清开
+        // 清掉基座列内的原地末地石：世界 origin.y+1~+3 是地下室室内（模板里是空气，
+        // 但代码跳过空气不写，这里负责把末地石清开）；+4 是地板层，清掉后模板空气的格（如 2×2 洞口）留空成洞
         for (StructureTemplate.StructureBlockInfo info : blocks) {
             if (info.pos().getY() != 0 || info.state().isAir()) continue;
             int bx = origin.getX() + info.pos().getX();
             int bz = origin.getZ() + info.pos().getZ();
-            for (int y = floorY + 1; y <= floorY + 3; y++) {
+            for (int y = origin.getY() + 1; y <= origin.getY() + 4; y++) {
                 BlockPos p = new BlockPos(bx, y, bz);
                 if (chunkBox.isInside(p) && level.getBlockState(p).is(Blocks.END_STONE)) {
                     level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
                 }
+            }
+        }
+
+        // 一层室内（模板 y=5~6 → 世界 floorY+1~2）的原地末地石凸起（山丘）清成空气，避免卡进室内
+        for (StructureTemplate.StructureBlockInfo info : blocks) {
+            int ry = info.pos().getY();
+            int rx = info.pos().getX(), rz = info.pos().getZ();
+            if ((ry != 5 && ry != 6) || rx < 6 || rx > 12 || rz < 2 || rz > 12 || !info.state().isAir()) continue;
+            BlockPos p = origin.offset(StructureTemplate.calculateRelativePosition(settings, info.pos()));
+            if (!chunkBox.isInside(p) || p.getY() < level.getMinY() || p.getY() >= level.getMaxY()) continue;
+            if (level.getBlockState(p).is(Blocks.END_STONE)) {
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
             }
         }
 
