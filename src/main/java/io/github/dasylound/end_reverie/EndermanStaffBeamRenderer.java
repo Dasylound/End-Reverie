@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
  * 末影能量波渲染器：直接调用原版末影龙复活时的白色光束绘制
  * {@link EnderDragonRenderer#submitCrystalBeams}。
  * 起点是客户端本地算出的杖首（零延迟跟随长矛姿态），终点是准星射线真正命中的方块/实体，
- * 因此「对着哪里就射向哪里」，且光线始终从武器发出来。
+ * 且至少延伸到吸附锚点；因此「对着哪里就射向哪里」，被锁定的敌人始终悬在光柱前端。
  */
 public class EndermanStaffBeamRenderer extends EntityRenderer<EndermanStaffBeamEntity, EndermanStaffBeamRenderState> {
 
@@ -42,8 +42,10 @@ public class EndermanStaffBeamRenderer extends EntityRenderer<EndermanStaffBeamE
             // 方向恒等于准星/右手指的方向，长度才平滑变化：光柱不会摇摆、忽长忽短或倒射
             Vec3 look = player.getViewVector(partialTick);
             Vec3 end = EndermanStaffAim.resolve(player, partialTick).end();
-            float wanted = (float) Math.min(EndermanStaffAim.RANGE,
-                Math.max(0.8D, end.subtract(start).dot(look)));
+            // 光束至少延伸到吸附锚点：被锁定的敌人始终悬在可见的光柱前端
+            float wanted = (float) Math.min(EndermanStaffAim.RANGE, Math.max(
+                EndermanStaffAim.holdDistance(player, partialTick),
+                Math.max(0.8D, end.subtract(start).dot(look))));
             smoothedLength += (wanted - smoothedLength) * 0.35F;
             Vec3 delta = look.scale(smoothedLength);
             Vec3 offset = start.subtract(entityStart);
