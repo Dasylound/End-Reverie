@@ -36,7 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * - 每个区块只修改自己范围内的列，避免特性写入半径把大块裁成方形小片。
  */
 public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
-    private static final double MAIN_ISLAND_RADIUS = 600.0D;
+    private static final double MAIN_ISLAND_RADIUS = 1024.0D;
     private static final int SCAN_TOP = 128;
     private static final int MERGE_SEARCH = 14;
     private static final int GRID = 4;
@@ -330,103 +330,39 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
 
     // ==================== 外岛岛屿计划 ====================
 
-    private static boolean isBaseLand(ChunkGenerator gen, LevelHeightAccessor ha, RandomState rs, int gx, int gz) {
-        int wx = gx * GRID + GRID / 2;
-        int wz = gz * GRID + GRID / 2;
-        return gen.getBaseHeight(wx, wz, Heightmap.Types.WORLD_SURFACE_WG, ha, rs) > LAND_MIN_Y;
-    }
-
-    /** 末地城选点：该位置所属外岛是否被抽中拥有绯菌地块。 */
+    /** 末地城选点：该位置所属外岛是否被抽中为原始绯菌群系。 */
     public static boolean isFungusIsland(long seed, ChunkGenerator gen, LevelHeightAccessor ha, RandomState rs, int x, int z) {
         if (Math.hypot(x, z) < MAIN_ISLAND_RADIUS) return false;
-        int gx = Math.floorDiv(x, GRID);
-        int gz = Math.floorDiv(z, GRID);
-        for (IslandPlan p : PLANS.values()) {
-            if (p.maskAt(gx, gz)) return p.selected;
-        }
-        IslandPlan p = getOrCreatePlan(seed, gen, ha, rs, x, z);
-        return p != null && p.selected;
+        return PrimordialFungusBiome.isSelected(seed, rs.sampler().erosion(),
+            Math.floorDiv(x, GRID), Math.floorDiv(z, GRID));
     }
 
     private static IslandPlan getOrCreatePlan(long seed, ChunkGenerator gen, LevelHeightAccessor ha,
                                               RandomState rs, int startX, int startZ) {
         if (Math.hypot(startX, startZ) < MAIN_ISLAND_RADIUS) return null;
-        int sgx = Math.floorDiv(startX, GRID);
-        int sgz = Math.floorDiv(startZ, GRID);
-        if (!isBaseLand(gen, ha, rs, sgx, sgz)) {
-            // 起点可能正好踩在采样网格外缘，附近试一下
-            boolean found = false;
-            for (int dx = -1; dx <= 1 && !found; dx++) {
-                for (int dz = -1; dz <= 1 && !found; dz++) {
-                    if (isBaseLand(gen, ha, rs, sgx + dx, sgz + dz)) {
-                        sgx += dx;
-                        sgz += dz;
-                        found = true;
-                    }
-                }
-            }
-            if (!found) return null;
-        }
-
-        HashSet<Long> seen = new HashSet<>();
-        ArrayDeque<Long> queue = new ArrayDeque<>();
-        ArrayList<Long> cells = new ArrayList<>();
-        long startKey = packGrid(sgx, sgz);
-        seen.add(startKey);
-        queue.add(startKey);
-        int minGx = sgx, maxGx = sgx, minGz = sgz, maxGz = sgz;
-
-        while (!queue.isEmpty() && cells.size() < MAX_ISLAND_CELLS) {
-            long cur = queue.poll();
-            cells.add(cur);
-            int gx = (int) (cur >> 32);
-            int gz = (int) cur;
-            if (gx < minGx) minGx = gx;
-            if (gx > maxGx) maxGx = gx;
-            if (gz < minGz) minGz = gz;
-            if (gz > maxGz) maxGz = gz;
-            int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-            for (int[] d : dirs) {
-                int nx = gx + d[0];
-                int nz = gz + d[1];
-                long nk = packGrid(nx, nz);
-                if (!seen.add(nk)) continue;
-                if (isBaseLand(gen, ha, rs, nx, nz)) {
-                    queue.add(nk);
-                }
-            }
-        }
-        if (cells.isEmpty()) return null;
-
-        PlanKey key = new PlanKey(seed, minGx, minGz);
+        PrimordialFungusBiome.Island sel = PrimordialFungusBiome.getIsland(seed, rs.sampler().erosion(),
+            Math.floorDiv(startX, GRID), Math.floorDiv(startZ, GRID));
+        if (sel == null || !sel.selected) return null;
+        PlanKey key = new PlanKey(seed, sel.minGx, sel.minGz);
         IslandPlan existing = PLANS.get(key);
         if (existing != null) return existing;
-
-        IslandPlan plan = buildPlan(seed, minGx, minGz, maxGx, maxGz, cells, gen, ha, rs);
+        IslandPlan plan = buildPlan(seed, sel, gen, ha, rs);
         if (PLANS.size() > 12000) PLANS.clear();
         IslandPlan raced = PLANS.putIfAbsent(key, plan);
         return raced != null ? raced : plan;
     }
 
-    private static IslandPlan buildPlan(long seed, int minGx, int minGz, int maxGx, int maxGz,
-                                        List<Long> cells, ChunkGenerator gen, LevelHeightAccessor ha, RandomState rs) {
-        int width = maxGx - minGx + 1;
-        int depth = maxGz - minGz + 1;
-        long[] mask = new long[Math.max(1, (width * depth + 63) / 64)];
-        for (long c : cells) {
-            int gx = (int) (c >> 32);
-            int gz = (int) c;
-            int idx = (gx - minGx) + (gz - minGz) * width;
-            mask[idx >>> 6] |= 1L << (idx & 63);
-        }
+    private static IslandPlan buildPlan(long seed, PrimordialFungusBiome.Island sel,
+                                        ChunkGenerator gen, LevelHeightAccessor ha, RandomState rs) {
+        int minGx = sel.minGx, minGz = sel.minGz, maxGx = sel.maxGx, maxGz = sel.maxGz;
+        int width = sel.width, depth = sel.depth;
+        long[] mask = sel.mask;
+        List<Long> cells = new ArrayList<>(sel.cells.length);
+        for (long c : sel.cells) cells.add(c);
         long salt = seed ^ (((long) minGx * 0x9E3779B97F4A7C15L) ^ ((long) minGz * 0xC2B2AE3D27D4EB4FL)) ^ 0x3C6EF372FE94F82BL;
-        IslandPlan plan = new IslandPlan(seed, salt, minGx, minGz, maxGx, maxGz, mask, false);
+        IslandPlan plan = new IslandPlan(seed, salt, minGx, minGz, maxGx, maxGz, mask, true);
 
         RandomSource rng = RandomSource.create(seed ^ ((long) minGx * 341873128712L) ^ ((long) minGz * 132897987541L) ^ 0x5DEECE66DL);
-        boolean selected = rng.nextFloat() < (1.0F / 3.0F);
-        if (!selected) return plan;
-
-        plan.selected = true;
 
         // 质心与各方向最远岛缘
         double sumX = 0.0D, sumZ = 0.0D;

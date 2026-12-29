@@ -5,7 +5,8 @@
     "minecraft:end_highlands",
     "minecraft:end_midlands",
     "minecraft:end_barrens",
-    "minecraft:small_end_islands"
+    "minecraft:small_end_islands",
+    "end_reverie:primordial_fungus"
   ],
   "features": "end_reverie:crimson_fungus_patch",
   "step": "surface_structures"
