@@ -37,7 +37,7 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
  * 终焉末地权杖中枢：
  * 1. 手持免疫：仅主手或副手握着权杖时，三类末影人（末影人、狂暴末影人、末影守门人）永不攻击持有者；
  * 2. 权杖攻击目标时，周围末影人把该目标视为敌人；
- * 3. 左键：消耗末影珍珠免伤瞬移（3 秒可见冷却），原地留末影仆从；
+ * 3. 左键：背包有末影珍珠即可免伤瞬移（不消耗珍珠，3 秒可见冷却），原地留末影仆从；
  *    下蹲左键：瞄准方块则标记指引，瞄准空气则召回仆从并切换为跟随模式；
  * 4. 右键长按：末影能量波常驻不中断，从杖首沿准星方向连贯射出，把前方 20 格内生物持续往外推；
  *    准星精确命中的敌人会被「锁定」并吸附到光束前端，跟随准星所指方向移动（可抬升到空中，
@@ -273,7 +273,7 @@ public final class EndermanStaffEvents {
         CAST_READY.put(player.getUUID(), player.level().getGameTime() + CAST_COOLDOWN_TICKS);
     }
 
-    // ==================== 左键：末影珍珠免伤瞬移 + 原地留仆从 ====================
+    // ==================== 左键：背包有珍珠即可免伤瞬移 + 原地留仆从（不消耗） ====================
 
     private static void tryPearlTeleport(Player player, ServerLevel level) {
         if (player.getCooldowns().isOnCooldown(staffStack())) return;
@@ -282,7 +282,7 @@ public final class EndermanStaffEvents {
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("§b终焉末地权杖：需要末影珍珠"), true);
             return;
         }
-        if (!player.isCreative()) consumeOne(player, Items.ENDER_PEARL);
+        // 末影珍珠仅作「背包持有」条件，释放时不扣除；仅保留 3 秒冷却防止连点
         // 3 秒物品冷却：ServerItemCooldowns.onCooldownStarted 会自动下发客户端显示遮罩
         player.getCooldowns().addCooldown(staffStack(), PEARL_COOLDOWN_TICKS);
 
