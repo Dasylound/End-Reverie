@@ -39,8 +39,8 @@
 - **自定义结构**：`CainCastleStructure` / `WerewolfDenStructure` + `CainGraveyardRegions`（确定性网格划分墓地连通片，不依赖区块生成顺序或 SavedData）。
 
 ### 7. 创造栏与命名约定
-- 三个栏：`end_reverie_tab`「新末」（图标重实木）、`end_reverie_forge_tab`「新末神匠」（图标使徒之剑）、`end_reverie_nature_tab`「新末自然」（图标蓝宝石矿石）。
-- **约定**：矿物与刷怪蛋进「新末自然」；新材料默认进「新末神匠」；主栏是「其他」用途，拿不准先问。注册时同步加进 `displayItems`。
+- 五个栏：`end_reverie_forge_tab`「新末神匠」（图标使徒之剑，武器/工具/护甲/药水）、`end_reverie_stone_tab`「新末基石」（图标未知合金，材料/药引）、`end_reverie_nature_tab`「新末天然」（图标蓝宝石矿石，矿石/树木/菌类/刷怪蛋）、`end_reverie_module_tab`「新末模块」（图标新末终端，功能方块）、`end_reverie_tab`「新末」（图标重实木，其他）。
+- **新增物品记得放好分类**：注册时同步加进对应栏的 `displayItems`，按上面用途归类；拿不准先问，别堆进主栏。
 - 中英文名同时写 `lang/zh_cn.json` 和 `lang/en_us.json`，否则显示注册名。界面不要用中点「·」做分隔。
 
 ### 8. 自定义流体与末地生态特征框架

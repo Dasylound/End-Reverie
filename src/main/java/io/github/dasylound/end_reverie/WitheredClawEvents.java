@@ -3,6 +3,7 @@ package io.github.dasylound.end_reverie;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -36,6 +37,7 @@ public final class WitheredClawEvents {
     public static final float TREE_AOE_DAMAGE = 20.0F;
     public static final float HAND_DAMAGE = 10.0F;
     public static final float DRAGON_DAMAGE = 50.0F;
+    public static final float DRAGON_SUSTAINED_DAMAGE = 10.0F;
     private static final float TREE_CHANCE = 0.20F;
     private static final int ROOT_TICKS = 60;             // 3 秒
     private static final int SKILL_COOLDOWN_TICKS = 100;  // 5 秒
@@ -157,20 +159,24 @@ public final class WitheredClawEvents {
         level.addFreshEntity(dragon);
 
         player.displayClientMessage(
-            Component.literal("§2§l枯木龙吟"), false);
+            Component.literal("枯木龙吟！").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), false);
         EndReverie.logInfo("[WitheredClaw] 枯木龙吟 triggered! tree=" + treePos + " target=" + target.getName());
     }
 
-    /** 木龙俯冲抵达：对目标造成 50 点伤害（召唤者免伤）。 */
+    /** 木龙触地：最近目标 50 伤（召唤者免伤），周围敌人整段钻地期间无法移动。 */
     public static void onDragonImpact(WitheredEffectEntity dragon) {
         if (!(dragon.level() instanceof ServerLevel level)) return;
         dragon.playDragonImpactEffects();
+        // 震动改由木龙实体逐 tick 续发，从入地第一刻持续到整条龙彻底消失
         LivingEntity owner = dragon.getOwner();
         LivingEntity target = null;
+        long rootUntil = level.getGameTime() + WitheredEffectEntity.DRAGON_BURROW_TICKS;
         for (LivingEntity e : level.getEntitiesOfClass(
             LivingEntity.class, new AABB(dragon.position().add(-5.0D, -3.0D, -5.0D),
                 dragon.position().add(5.0D, 7.0D, 5.0D)))) {
             if (e == owner || !e.isAlive() || e.isInvulnerable()) continue;
+            ROOTED.put(e.getUUID(), new RootState(e.position(), rootUntil,
+                owner == null ? e.getUUID() : owner.getUUID()));
             if (target == null || e.position().distanceToSqr(dragon.position())
                 < target.position().distanceToSqr(dragon.position())) {
                 target = e;
@@ -178,7 +184,22 @@ public final class WitheredClawEvents {
         }
         if (target != null) {
             target.hurtServer(level, level.damageSources().magic(), DRAGON_DAMAGE);
-            EndReverie.logInfo("[WitheredClaw] dragon impact 50 dmg -> " + target.getName());
+            EndReverie.logInfo("[WitheredClaw] dragon impact 50 dmg -> " + target.getName()
+                + " rooted=" + WitheredEffectEntity.DRAGON_BURROW_TICKS + " ticks");
+        }
+    }
+
+    /** 木龙下坠/钻地期间持续出伤：每 0.5 秒对接触点周围敌人额外造成 10 点伤害（召唤者免伤）。 */
+    public static void onDragonSustainedDamage(WitheredEffectEntity dragon) {
+        if (!(dragon.level() instanceof ServerLevel level)) return;
+        Vec3 center = dragon.getImpactPos();
+        if (center == null) center = dragon.position();
+        LivingEntity owner = dragon.getOwner();
+        for (LivingEntity e : level.getEntitiesOfClass(
+            LivingEntity.class, new AABB(center.add(-5.0D, -3.0D, -5.0D),
+                center.add(5.0D, 7.0D, 5.0D)))) {
+            if (e == owner || !e.isAlive() || e.isInvulnerable()) continue;
+            e.hurtServer(level, level.damageSources().magic(), DRAGON_SUSTAINED_DAMAGE);
         }
     }
 

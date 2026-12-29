@@ -12,16 +12,19 @@
     "OverworldBiomeBuilderMixin",
     "SurfaceRuleMixin",
     "BrewingStandFuelMixin",
+    "ThickBrewExplosionMixin",
     "EnderDragonBuffMixin",
     "FrenziedEndermanPortalMixin",
     "EnderDragonBreathRateMixin",
     "EnderDragonPatrolDurationMixin",
     "EnderDragonCrystalHealMixin",
+    "EndDragonHeldCrystalHealMixin",
     "EndDragonFightCrystalTrackerMixin",
     "ChorusGroundMixin",
     "ChorusPlantFeatureMixin",
     "EndCityStructureMixin",
-    "StructurePiecesBuilderMixin"
+    "StructurePiecesBuilderMixin",
+    "StructureTemplateMixin"
   ],
   "client": [
     "SilverFoilMixin",

@@ -31,7 +31,7 @@ import net.minecraft.world.level.storage.loot.BuiltInLootTables;
  */
 public class EndCityExpansionPiece extends StructurePiece {
     /** 相对末地城起点的半径：覆盖原版扩建与地面房屋区域。 */
-    private static final int RADIUS = 44;
+    private static final int RADIUS = 64;
 
     private final BlockPos origin;
     private final Rotation rotation;
@@ -142,25 +142,50 @@ public class EndCityExpansionPiece extends StructurePiece {
         level.setBlock(pos, state, 3);
     }
 
-    /** 地面大房屋：离城 15~22 格，参考村庄布局但每层净高 6 格、两层 + 高层屋顶。 */
+    /** 地面大房屋：离城 30~45 格，只在地面完整处建 1~2 层房型。 */
     private void buildGroundHouses(WorldGenLevel level, BoundingBox chunkBox, RandomSource rnd) {
-        int[][] spots = {{17, 14}, {-20, 15}, {15, -18}, {-17, -16}, {24, 2}};
-        int count = 2 + rnd.nextInt(2); // 2~3 栋
+        int[][] spots = {{32, 28}, {-34, 30}, {30, -32}, {-30, -30}, {40, 4}};
+        int count = 2 + rnd.nextInt(2); // 2~3 栋候选
         int floorY = origin.getY();
         for (int i = 0; i < count; i++) {
             int hx = spots[i][0] + rnd.nextInt(5) - 2;
             int hz = spots[i][1] + rnd.nextInt(5) - 2;
             int[] p = worldXZ(hx, hz);
-            buildCityHouse(level, chunkBox, p[0], floorY, p[1]);
+            if (hasSolidGround(level, p[0], floorY, p[1])) {
+                buildCityHouse(level, chunkBox, p[0], floorY, p[1], rnd);
+            }
         }
     }
 
+    /** 足迹内必须有连续完整的地表（不高于地面 2 格），否则不建，防止悬空。 */
+    private static boolean hasSolidGround(WorldGenLevel level, int cx, int floorY, int cz) {
+        final int W = 5, L = 6;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int x = -W - 1; x <= W + 1; x += 2) {
+            for (int z = -L - 1; z <= L + 1; z += 2) {
+                boolean found = false;
+                for (int y = floorY + 2; y >= floorY - 2; y--) {
+                    cursor.set(cx + x, y, cz + z);
+                    if (level.getBlockState(cursor).is(Blocks.END_STONE)) {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) return false;
+            }
+        }
+        return true;
+    }
+
     /**
-     * 一栋大房屋：底面 11×13（半宽 W=5 / 半长 L=6），
-     * 一层墙高 7、二层墙高 6（村庄层高 3 的两倍），金字塔式紫珀屋顶，木门、玻璃窗、梯子上下层。
+     * 一栋大房屋：底面 11×13（半宽 W=5 / 半长 L=6），随机 1 层或 2 层，
+     * 每层墙高 7，金字塔式紫珀屋顶，1~2 扇末地石大门，玻璃窗，室内随机 0~5 个容器。
      */
-    private static void buildCityHouse(WorldGenLevel level, BoundingBox chunkBox, int cx, int floorY, int cz) {
-        final int W = 5, L = 6, H1 = 7, H2 = 6;
+    private static void buildCityHouse(WorldGenLevel level, BoundingBox chunkBox, int cx, int floorY,
+                                       int cz, RandomSource rnd) {
+        final int W = 5, L = 6, H = 7;
+        final int floors = 1 + rnd.nextInt(2);  // 1 层或 2 层
+        final int doorCount = 1 + rnd.nextInt(2); // 1 扇或 2 扇门
         BlockState stone = Blocks.END_STONE_BRICKS.defaultBlockState();
         BlockState purpur = Blocks.PURPUR_BLOCK.defaultBlockState();
         BlockState pillar = Blocks.PURPUR_PILLAR.defaultBlockState();
@@ -168,64 +193,76 @@ public class EndCityExpansionPiece extends StructurePiece {
         BlockState slab = Blocks.PURPUR_SLAB.defaultBlockState();
         BlockState lamp = Blocks.END_ROD.defaultBlockState().setValue(DirectionalBlock.FACING, Direction.DOWN);
 
-        // 地基（向下 6 格，外扩 1 格）——不依赖读地形，避免悬空
-        for (int x = -W - 1; x <= W + 1; x++) {
-            for (int z = -L - 1; z <= L + 1; z++) {
-                for (int y = -6; y <= -1; y++) {
-                    set(level, chunkBox, new BlockPos(cx + x, floorY + y, cz + z), y <= -2 ? pillar : stone);
+        // 地板 2 格厚：替换原有末地石（不高于地面），清掉室内凸起末地石，地面下方 ≤2 格空气也填上
+        for (int x = -W; x <= W; x++) {
+            for (int z = -L; z <= L; z++) {
+                for (int y = 1; y <= 2; y++) {
+                    BlockPos p = new BlockPos(cx + x, floorY + y, cz + z);
+                    if (chunkBox.isInside(p) && level.getBlockState(p).is(Blocks.END_STONE)) {
+                        level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+                set(level, chunkBox, new BlockPos(cx + x, floorY, cz + z), stone);
+                set(level, chunkBox, new BlockPos(cx + x, floorY - 1, cz + z), stone);
+                for (int d = 2; d <= 3; d++) {
+                    BlockPos p = new BlockPos(cx + x, floorY - d, cz + z);
+                    if (!chunkBox.isInside(p) || !level.getBlockState(p).isAir()) break;
+                    set(level, chunkBox, p, stone);
                 }
             }
         }
-        // 地板
-        for (int x = -W; x <= W; x++) {
-            for (int z = -L; z <= L; z++) {
-                set(level, chunkBox, new BlockPos(cx + x, floorY, cz + z), stone);
-            }
-        }
 
-        int floor2 = floorY + H1 + 1;        // 二层楼板
-        int wall2Top = floor2 + H2;          // 二层墙顶
-        int roofY = wall2Top + 1;            // 屋顶底
-        // 墙体（含楼板）
-        for (int y = floorY + 1; y <= wall2Top; y++) {
-            boolean second = y > floor2;
-            int rel = second ? y - (floor2 + 1) : y - (floorY + 1);
+        int wallTop = floorY + floors * (H + 1);
+        int roofY = wallTop + 1;
+        // 墙体（二层时有中间楼板）
+        for (int y = floorY + 1; y <= wallTop; y++) {
+            int floorIdx = (y - floorY - 1) / (H + 1); // 0 一层，1 二层
+            int rel = (y - floorY - 1) % (H + 1);
+            boolean floorSlab = floors == 2 && floorIdx == 1 && rel == 0;
             for (int x = -W; x <= W; x++) {
                 for (int z = -L; z <= L; z++) {
                     boolean edgeX = Math.abs(x) == W;
                     boolean edgeZ = Math.abs(z) == L;
                     if (!edgeX && !edgeZ) {
-                        if (y == floor2) set(level, chunkBox, new BlockPos(cx + x, y, cz + z), purpur);
+                        if (floorSlab) set(level, chunkBox, new BlockPos(cx + x, y, cz + z), purpur);
                         continue;
                     }
-                    if (y == floor2) {
+                    if (floorSlab) {
                         set(level, chunkBox, new BlockPos(cx + x, y, cz + z), purpur);
                         continue;
                     }
                     boolean corner = edgeX && edgeZ;
-                    boolean door = !second && edgeZ && z == L && x == 0 && rel <= 1;
-                    boolean window = !corner && !door && (rel == 3 || rel == 4)
+                    boolean door = floorIdx == 0 && edgeZ && z == L && rel <= 2
+                        && (x == 0 || x == 1 || (doorCount == 2 && (x == 3 || x == 4)));
+                    if (door) continue;
+                    boolean window = !corner && (rel == 3 || rel == 4)
                         && Math.floorMod(edgeZ ? x : z, 4) == 0;
-                    BlockState state;
-                    if (door) {
-                        state = Blocks.SPRUCE_DOOR.defaultBlockState()
-                            .setValue(DoorBlock.FACING, Direction.SOUTH)
-                            .setValue(DoorBlock.HALF, rel == 0 ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER);
-                    } else if (corner) {
-                        state = pillar;
-                    } else if (window) {
-                        state = glass;
-                    } else {
-                        state = ((Math.abs(x) + Math.abs(z)) & 1) == 0 ? stone : purpur;
-                    }
+                    BlockState state = corner ? pillar
+                        : window ? glass
+                        : ((Math.abs(x) + Math.abs(z)) & 1) == 0 ? stone : purpur;
                     set(level, chunkBox, new BlockPos(cx + x, y, cz + z), state);
                 }
             }
         }
-        // 梯子：靠西墙内侧，从一层地板通到二层
-        BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.EAST);
-        for (int y = floorY + 1; y <= floor2 + 1; y++) {
-            set(level, chunkBox, new BlockPos(cx - W + 1, y, cz - L + 1), ladder);
+        // 末地石大门：每扇 3 高 × 2 宽，门轴在右侧列，朝南沿 -X 展开
+        BlockState gate = EndReverie.END_STONE_GATE_BLOCK.get().defaultBlockState()
+            .setValue(EndStoneGateBlock.FACING, Direction.SOUTH);
+        int[] hinges = doorCount == 2 ? new int[]{1, 4} : new int[]{1};
+        for (int hinge : hinges) {
+            for (int row = 0; row < 3; row++) {
+                for (int col = 0; col < 2; col++) {
+                    set(level, chunkBox, new BlockPos(cx + hinge - col, floorY + 1 + row, cz + L),
+                        gate.setValue(EndStoneGateBlock.SLOT, row * 2 + col));
+                }
+            }
+        }
+        // 梯子：两层时靠西墙内侧连通二层
+        if (floors == 2) {
+            int floor2 = floorY + H + 1;
+            BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.EAST);
+            for (int y = floorY + 1; y <= floor2 + 1; y++) {
+                set(level, chunkBox, new BlockPos(cx - W + 1, y, cz - L + 1), ladder);
+            }
         }
         // 屋顶：外扩 1 格紫珀台阶檐 + 4 层金字塔式收窄，顶部封盖
         for (int x = -W - 1; x <= W + 1; x++) {
@@ -246,20 +283,45 @@ public class EndCityExpansionPiece extends StructurePiece {
                 }
             }
         }
-        // 二层顶部末地烛（挂在屋顶底面下）
         set(level, chunkBox, new BlockPos(cx, roofY - 1, cz), lamp);
-        // 室内箱子 / 木桶（都塞末地城战利品）
-        placeContainer(level, chunkBox, new BlockPos(cx + 3, floorY + 1, cz - 4), Blocks.CHEST.defaultBlockState());
-        placeContainer(level, chunkBox, new BlockPos(cx + 3, floor2 + 1, cz - 4), Blocks.CHEST.defaultBlockState());
-        placeContainer(level, chunkBox, new BlockPos(cx - 3, floor2 + 1, cz + 4), Blocks.BARREL.defaultBlockState());
         // 门口台阶
-        set(level, chunkBox, new BlockPos(cx, floorY, cz + L + 1), stone);
-        set(level, chunkBox, new BlockPos(cx, floorY - 1, cz + L + 1), stone);
+        for (int hinge : hinges) {
+            set(level, chunkBox, new BlockPos(cx + hinge - 1, floorY, cz + L + 1), stone);
+            set(level, chunkBox, new BlockPos(cx + hinge - 1, floorY - 1, cz + L + 1), stone);
+        }
+        // 室内随机 0~5 个容器：箱子/木桶，最多一个末影箱或潜影盒，位置随机
+        placeRandomContainers(level, chunkBox, cx, floorY, cz, W, L, H, floors, rnd);
     }
 
-    private static void placeContainer(WorldGenLevel level, BoundingBox chunkBox, BlockPos pos, BlockState state) {
-        if (!chunkBox.isInside(pos)) return;
-        level.setBlock(pos, state, 3);
-        RandomizableContainer.setBlockEntityLootTable(level, level.getRandom(), pos, BuiltInLootTables.END_CITY_TREASURE);
+    private static void placeRandomContainers(WorldGenLevel level, BoundingBox chunkBox,
+                                              int cx, int floorY, int cz,
+                                              int W, int L, int H, int floors, RandomSource rnd) {
+        int total = rnd.nextInt(6); // 0~5 个
+        boolean special = total > 0 && rnd.nextInt(4) == 0;
+        BlockState specialState = rnd.nextBoolean()
+            ? Blocks.ENDER_CHEST.defaultBlockState() : Blocks.SHULKER_BOX.defaultBlockState();
+        for (int i = 0; i < total; i++) {
+            BlockState base = (special && i == total - 1) ? specialState
+                : rnd.nextBoolean() ? Blocks.CHEST.defaultBlockState() : Blocks.BARREL.defaultBlockState();
+            Direction facing = Direction.from2DDataValue(rnd.nextInt(4));
+            BlockState state = base.hasProperty(DirectionalBlock.FACING)
+                ? base.setValue(DirectionalBlock.FACING, facing) : base;
+            boolean loot = !base.is(Blocks.ENDER_CHEST) && !base.is(Blocks.SHULKER_BOX);
+            for (int attempt = 0; attempt < 24; attempt++) {
+                int ry = floorY + 1 + (floors == 2 && rnd.nextBoolean() ? H + 1 : 0);
+                int rx = rnd.nextInt(2 * W - 3) - (W - 2);
+                int rz = rnd.nextInt(2 * L - 3) - (L - 2);
+                BlockPos pos = new BlockPos(cx + rx, ry, cz + rz);
+                if (!chunkBox.isInside(pos) || !level.isEmptyBlock(pos) || !level.isEmptyBlock(pos.above())) continue;
+                BlockState below = level.getBlockState(pos.below());
+                if (below.isAir() || below.is(Blocks.LADDER)) continue;
+                level.setBlock(pos, state, 3);
+                if (loot) {
+                    RandomizableContainer.setBlockEntityLootTable(level, level.getRandom(), pos,
+                        BuiltInLootTables.END_CITY_TREASURE);
+                }
+                break;
+            }
+        }
     }
 }
