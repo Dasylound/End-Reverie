@@ -249,5 +249,11 @@
   "entity.end_reverie.enderman_staff_beam": "End Energy Wave",
   "entity.end_reverie.servant_ender_pearl": "Servant Ender Pearl",
   "block.end_reverie.nether_iron_ore": "Nether Iron Ore",
-  "item.end_reverie.nether_iron_ore": "Nether Iron Ore"
+  "item.end_reverie.nether_iron_ore": "Nether Iron Ore",
+  "item.end_reverie.raw_nether_iron": "Raw Nether Iron",
+  "item.end_reverie.dragon_breath_iron_ingot": "Dragon's Breath Iron Ingot",
+  "block.end_reverie.ender_block": "End Block",
+  "item.end_reverie.ender_block": "End Block",
+  "block.end_reverie.ancient_nether_furnace": "Primordial Nether Furnace",
+  "item.end_reverie.ancient_nether_furnace": "Primordial Nether Furnace"
 }

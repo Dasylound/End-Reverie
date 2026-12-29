@@ -1110,6 +1110,41 @@ public final class EndReverie {
         ));
     public static final RegistryObject<Item> NETHER_IRON_ORE_ITEM = ITEMS.register("nether_iron_ore",
         () -> new BlockItem(NETHER_IRON_ORE.get(), new Item.Properties().setId(ITEMS.key("nether_iron_ore"))));
+    // 粗地狱铁：挖矿掉落物；只能靠龙息烧成龙息铁锭（DragonBreathSmeltingEvents），普通熔炉无效。
+    public static final RegistryObject<Item> RAW_NETHER_IRON = ITEMS.register("raw_nether_iron",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("raw_nether_iron"))));
+    public static final RegistryObject<Item> DRAGON_BREATH_IRON_INGOT = ITEMS.register("dragon_breath_iron_ingot",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_breath_iron_ingot"))));
+
+    // 末影块：影化粉围一圈末地石合成，末狱亘古之炉的主要材料
+    public static final RegistryObject<Block> ENDER_BLOCK = BLOCKS.register("ender_block",
+        () -> new Block(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("ender_block"))
+            .mapColor(MapColor.COLOR_BLACK)
+            .requiresCorrectToolForDrops()
+            .strength(3.0F, 6.0F)
+            .sound(SoundType.STONE)
+        ));
+    public static final RegistryObject<Item> ENDER_BLOCK_ITEM = ITEMS.register("ender_block",
+        () -> new BlockItem(ENDER_BLOCK.get(), new Item.Properties().setId(ITEMS.key("ender_block"))));
+
+    // 末狱亘古之炉：5 末影块 + 3 远古残骸围成；只认粗地狱铁 + 龙息瓶烧制龙息铁锭
+    public static final RegistryObject<Block> ANCIENT_NETHER_FURNACE_BLOCK = BLOCKS.register("ancient_nether_furnace",
+        () -> new AncientNetherFurnaceBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("ancient_nether_furnace"))
+            .mapColor(MapColor.COLOR_BLACK)
+            .requiresCorrectToolForDrops()
+            .strength(6.0F, 12.0F)
+            .sound(SoundType.METAL)
+            .lightLevel(state -> state.getValue(AncientNetherFurnaceBlock.LIT) ? 13 : 4)
+        ));
+    public static final RegistryObject<Item> ANCIENT_NETHER_FURNACE_ITEM = ITEMS.register("ancient_nether_furnace",
+        () -> new BlockItem(ANCIENT_NETHER_FURNACE_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("ancient_nether_furnace"))));
+    public static final RegistryObject<BlockEntityType<AncientNetherFurnaceBlockEntity>> ANCIENT_NETHER_FURNACE_BE =
+        BLOCK_ENTITY_TYPES.register("ancient_nether_furnace",
+            () -> new BlockEntityType<>(AncientNetherFurnaceBlockEntity::new,
+                Set.of(ANCIENT_NETHER_FURNACE_BLOCK.get())));
 
     // 压缩铁块：64 个铁块在新末终端压成 1 块，熔炉煅烧 600 tick 得 1 黑铁锭
     public static final RegistryObject<Block> COMPRESSED_IRON_BLOCK = BLOCKS.register("compressed_iron_block",
@@ -1712,6 +1747,8 @@ public final class EndReverie {
                 output.accept(SILVER_POWDER.get());
                 output.accept(SILVER_BONE.get());
                 output.accept(BLACK_IRON_INGOT.get());
+                output.accept(RAW_NETHER_IRON.get());
+                output.accept(DRAGON_BREATH_IRON_INGOT.get());
                 output.accept(COMPRESSED_IRON_BLOCK_ITEM.get());
                 output.accept(UNKNOWN_ALLOY.get());
                 output.accept(SHAN_DAI_QING.get());
@@ -1768,6 +1805,8 @@ public final class EndReverie {
             .displayItems((parameters, output) -> {
                 output.accept(REVERIE_TERMINAL_ITEM.get());
                 output.accept(INFERNAL_CHEF_ITEM.get());
+                output.accept(ANCIENT_NETHER_FURNACE_ITEM.get());
+                output.accept(ENDER_BLOCK_ITEM.get());
                 output.accept(QUENCH_TABLE_ITEM.get());
                 output.accept(MORTAR_ITEM.get());
                 output.accept(SILVER_GENERATOR_ITEM.get());

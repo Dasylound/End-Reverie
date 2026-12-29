@@ -249,5 +249,11 @@
   "entity.end_reverie.enderman_staff_beam": "末影能量波",
   "entity.end_reverie.servant_ender_pearl": "仆从末影珍珠",
   "block.end_reverie.nether_iron_ore": "地狱铁矿",
-  "item.end_reverie.nether_iron_ore": "地狱铁矿"
+  "item.end_reverie.nether_iron_ore": "地狱铁矿",
+  "item.end_reverie.raw_nether_iron": "粗地狱铁",
+  "item.end_reverie.dragon_breath_iron_ingot": "龙息铁锭",
+  "block.end_reverie.ender_block": "末影块",
+  "item.end_reverie.ender_block": "末影块",
+  "block.end_reverie.ancient_nether_furnace": "末狱亘古之炉",
+  "item.end_reverie.ancient_nether_furnace": "末狱亘古之炉"
 }

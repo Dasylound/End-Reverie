@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PPP",
+    "PTP",
+    "PPP"
+  ],
+  "key": {
+    "P": "end_reverie:shadow_powder",
+    "T": "minecraft:end_stone"
+  },
+  "result": {
+    "id": "end_reverie:ender_block",
+    "count": 1
+  }
+}

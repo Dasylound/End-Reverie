@@ -8,7 +8,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "end_reverie:nether_iron_ore",
+          "name": "end_reverie:raw_nether_iron",
           "functions": [
             {
               "function": "minecraft:explosion_decay"
