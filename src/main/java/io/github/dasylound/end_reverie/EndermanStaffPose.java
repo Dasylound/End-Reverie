@@ -21,6 +21,7 @@ import org.joml.Quaternionf;
  * 2) 右键长按光束时，先补回原版对 useAnimation=NONE 物品跳过的手部定位
  *    applyItemArmTransform，再完成一次「回拉蓄力 → 长矛突刺 → 前伸持矛」的动作：
  *    手臂连杖沿视线前送约 0.30~0.40 格，杖尖压至水平略下，始终指着准星方向；
+ *    同时以握把为轴平滑放大至 1.40 倍，抵消长杖由竖持转为前指时的透视缩短；
  *    松手平滑回位；
  * 3) 杖首持续汇聚蓝紫末影粒子，与光束发射点重合。
  *
@@ -40,8 +41,9 @@ public final class EndermanStaffPose {
     private static final float GRIP_LOCAL_X = 0.0706F;
     private static final float GRIP_LOCAL_Y = -0.0311F;
     private static final float GRIP_LOCAL_Z = 0.1784F;
-    /** 稳定持矛姿态相对原版持握的绕 X 轴前倾角。 */
+    /** 稳定持矛姿态相对原版持握的绕 X 轴前倾角与放大倍数（握把为轴，抵消前指透视缩短）。 */
     private static final float SPEAR_TILT_DEGREES = -78.0F;
+    private static final float SPEAR_SCALE = 1.40F;
     /** 突刺动作各阶段的位移（+Z 后拉，-Z 前刺，单位：格）与角度过冲（度）。 */
     private static final float CHARGE_BACK = 0.08F;
     private static final float THRUST_PEAK = -0.40F;
@@ -162,8 +164,10 @@ public final class EndermanStaffPose {
         float breath = (float) Math.sin(time * 0.09D) * 0.006F * eased;
         float pitch = (float) Math.sin(time * 0.07D) * 0.35F * eased;
 
-        // 以相机空间的握把为轴心旋转：手掌始终扣在杖柄上，杖首从「正常持武器」刺成「长矛前指」
+        // 以相机空间的握把为轴心缩放并旋转：手掌始终扣在杖柄上，杖首从「正常持武器」刺成「长矛前指」
+        float scale = 1.0F + (SPEAR_SCALE - 1.0F) * eased;
         ps.translate(gx, gy + breath, gz);
+        ps.scale(scale, scale, scale);
         ps.mulPose(new Quaternionf().rotateX(
             (float) Math.toRadians(SPEAR_TILT_DEGREES * eased + overshoot + pitch)));
         ps.translate(-gx, -gy, -gz);
