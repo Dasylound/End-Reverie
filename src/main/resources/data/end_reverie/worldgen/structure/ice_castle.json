@@ -1,0 +1,7 @@
+{
+  "type": "end_reverie:ice_castle",
+  "biomes": ["minecraft:snowy_plains"],
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

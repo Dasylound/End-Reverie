@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "W": "end_reverie:decayed_wood",
+    "H": "end_reverie:gargoyle_horn",
+    "G": "#end_reverie:domkali_tame_gems"
+  },
+  "pattern": [
+    " GH",
+    " WG",
+    "W  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "end_reverie:domkali_staff"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "forge:add_spawns",
+  "biomes": "#end_reverie:ice_wilds",
+  "spawners": [
+    {
+      "type": "end_reverie:despair_ice_sculpture",
+      "weight": 12,
+      "minCount": 1,
+      "maxCount": 2
+    }
+  ]
+}
