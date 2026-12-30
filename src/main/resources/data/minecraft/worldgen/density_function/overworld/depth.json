@@ -4,8 +4,8 @@
     "type": "minecraft:y_clamped_gradient",
     "from_value": 1.5,
     "from_y": -64,
-    "to_value": -7.5,
-    "to_y": 1088
+    "to_value": -3.0,
+    "to_y": 512
   },
   "argument2": "minecraft:overworld/offset"
 }

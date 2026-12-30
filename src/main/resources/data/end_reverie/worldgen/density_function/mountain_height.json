@@ -13,10 +13,10 @@
         "type": "minecraft:mul",
         "argument1": {
           "type": "minecraft:add",
-          "argument1": 0.5,
+          "argument1": 0.2,
           "argument2": {
             "type": "minecraft:mul",
-            "argument1": 5.0,
+            "argument1": 1.15,
             "argument2": {
               "type": "minecraft:square",
               "argument": "end_reverie:mountain_ridge_shape"

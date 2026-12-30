@@ -28,7 +28,8 @@
     "StructureTemplateMixin",
     "BlockUseWaveMixin",
     "EntityInteractWaveMixin",
-    "EnderDragonKillDropMixin"
+    "EnderDragonKillDropMixin",
+    "LivingEntityMoFluidMixin"
   ],
   "client": [
     "SilverFoilMixin",
