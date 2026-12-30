@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 龙息弹：无抛物线、沿准星径直飞行的龙息玉瓶弹。
  * 命中敌人直接造成 10 点龙息伤害并触发强化态的 10×10 杂乱岩浆块爆发；
- * 无论命中实体、方块还是飞行到最大距离，都在落点升腾 10 秒 4×4 龙息。
+ * 无论命中实体、方块还是飞行到最大距离，都在落点生成 10 秒原版末影龙龙息云。
  */
 public class DragonBreathBoltEntity extends ThrowableItemProjectile {
 
@@ -112,7 +112,7 @@ public class DragonBreathBoltEntity extends ThrowableItemProjectile {
         detonate(result.getLocation(), null);
     }
 
-    /** 在落点升腾 4×4、持续 10 秒的龙息，并播放龙息爆散声。 */
+    /** 在落点生成 10 秒原版末影龙龙息云，并播放龙息爆散声。 */
     private void detonate(Vec3 pos, LivingEntity directTarget) {
         if (this.detonated) return;
         this.detonated = true;

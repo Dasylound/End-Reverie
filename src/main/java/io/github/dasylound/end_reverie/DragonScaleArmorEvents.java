@@ -3,7 +3,9 @@ package io.github.dasylound.end_reverie;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import net.minecraft.core.Holder;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -42,6 +44,9 @@ public final class DragonScaleArmorEvents {
 
     private static final float ABSORPTION_PER_REGEN = 1.0F;
     private static final int REGEN_INTERVAL_TICKS = 40; // 2 秒
+    /** 头盔夜视一次给足 15 秒，剩余降到 14 秒即续回 15 秒，始终停在满时长杜绝闪烁。 */
+    private static final int ARMOR_EFFECT_DURATION = 300;
+    private static final int EFFECT_REFRESH_THRESHOLD = 280;
 
     private static final AttributeModifier ABSORPTION_CAP = new AttributeModifier(
         EndReverie.id("dragon_scale_armor.absorption_cap"), MAX_ABSORPTION,
@@ -98,6 +103,13 @@ public final class DragonScaleArmorEvents {
         }
     }
 
+    /** 装备效果续期：剩余降到 14 秒就补回 15 秒，效果始终维持高位，客户端画面不闪。 */
+    private static void refreshArmorEffect(Player player, Holder<MobEffect> effect) {
+        MobEffectInstance current = player.getEffect(effect);
+        if (current != null && current.getDuration() > EFFECT_REFRESH_THRESHOLD) return;
+        player.addEffect(new MobEffectInstance(effect, ARMOR_EFFECT_DURATION, 0, true, false));
+    }
+
     /** 每 tick 维护抗火灭火、夜视/迅捷、整套 6 点黄血与每 2 秒回 1 点。 */
     public static void onPlayerTick(TickEvent.PlayerTickEvent.Post event) {
         Player player = event.player();
@@ -108,12 +120,12 @@ public final class DragonScaleArmorEvents {
             player.setRemainingFireTicks(0);
         }
 
-        // 头盔：夜视（无粒子、隐身效果条）；护腿：迅捷 I（+20% 移速）
+        // 头盔：夜视 15 秒并平稳续期（无粒子、隐藏效果条）；护腿：迅捷 I（+20% 移速）
         if (player.getItemBySlot(EquipmentSlot.HEAD).is(EndReverie.DRAGON_SCALE_HELMET.get())) {
-            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20, 0, true, false));
+            refreshArmorEffect(player, MobEffects.NIGHT_VISION);
         }
         if (player.getItemBySlot(EquipmentSlot.LEGS).is(EndReverie.DRAGON_SCALE_LEGGINGS.get())) {
-            player.addEffect(new MobEffectInstance(MobEffects.SPEED, 20, 0, true, false));
+            refreshArmorEffect(player, MobEffects.SPEED);
         }
 
         boolean full = pieces == ARMOR_SLOTS.length;
