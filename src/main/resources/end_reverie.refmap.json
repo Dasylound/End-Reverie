@@ -130,12 +130,6 @@
     "EndDragonHeldCrystalHealMixin": {
       "method:checkCrystals": "checkCrystals"
     },
-    "BlockUseWaveMixin": {
-      "method:useItemOn": "useItemOn"
-    },
-    "EntityInteractWaveMixin": {
-      "method:interactOn": "interactOn"
-    },
     "EnderDragonKillDropMixin": {
       "method:kill": "kill"
     },
@@ -146,6 +140,12 @@
     },
     "PlayerHeldSwordHideMixin": {
       "method:submitArmWithItem": "submitArmWithItem"
+    },
+    "LivingEntityMoFluidMixin": {
+      "method:travelInFluid": "travelInFluid"
+    },
+    "BiomeSnowLineMixin": {
+      "method:getHeightAdjustedTemperature": "getHeightAdjustedTemperature"
     }
   }
 }

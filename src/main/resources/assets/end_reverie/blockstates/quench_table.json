@@ -1,5 +1,6 @@
 {
   "variants": {
-    "": { "model": "minecraft:block/smithing_table" }
+    "half=lower": { "model": "end_reverie:block/quench_table_bottom" },
+    "half=upper": { "model": "end_reverie:block/quench_table_top" }
   }
 }
