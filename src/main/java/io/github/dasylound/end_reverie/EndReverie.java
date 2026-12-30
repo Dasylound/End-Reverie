@@ -233,6 +233,16 @@ public final class EndReverie {
         INFERNAL_CHEF_RECIPE_SERIALIZERS.register("infernal_chef_smelting", () ->
             new net.minecraft.world.item.crafting.AbstractCookingRecipe.Serializer<>(
                 InfernalChefSmeltingRecipe::new, 200));
+    // 末狱亘古之炉专用烧炼配方：只在亘古之炉生效，原版熔炉读不到
+    @SuppressWarnings("unchecked")
+    public static final net.minecraftforge.registries.RegistryObject<net.minecraft.world.item.crafting.RecipeType<net.minecraft.world.item.crafting.SmeltingRecipe>> ANCIENT_FURNACE_SMELTING =
+        INFERNAL_CHEF_RECIPE_TYPES.register("ancient_furnace_smelting", () ->
+            (net.minecraft.world.item.crafting.RecipeType<net.minecraft.world.item.crafting.SmeltingRecipe>)
+                (net.minecraft.world.item.crafting.RecipeType<?>) net.minecraft.world.item.crafting.RecipeType.simple(id("ancient_furnace_smelting")));
+    public static final net.minecraftforge.registries.RegistryObject<net.minecraft.world.item.crafting.RecipeSerializer<net.minecraft.world.item.crafting.SmeltingRecipe>> ANCIENT_FURNACE_SMELTING_SERIALIZER =
+        INFERNAL_CHEF_RECIPE_SERIALIZERS.register("ancient_furnace_smelting", () ->
+            new net.minecraft.world.item.crafting.AbstractCookingRecipe.Serializer<>(
+                AncientNetherFurnaceSmeltingRecipe::new, 200));
 
     // 重实木：9 压 1 的致密木头，比原木更硬、更难挖、难燃耐烧、可作燃料
     public static final RegistryObject<Block> DENSE_TIMBER = BLOCKS.register("dense_timber",
@@ -1324,6 +1334,10 @@ public final class EndReverie {
         BLOCK_ENTITY_TYPES.register("ancient_nether_furnace",
             () -> new BlockEntityType<>(AncientNetherFurnaceBlockEntity::new,
                 Set.of(ANCIENT_NETHER_FURNACE_BLOCK.get())));
+    public static final RegistryObject<net.minecraft.world.inventory.MenuType<AncientNetherFurnaceMenu>> ANCIENT_NETHER_FURNACE_MENU =
+        MENU_TYPES.register("ancient_nether_furnace",
+            () -> new net.minecraft.world.inventory.MenuType<>(
+                AncientNetherFurnaceMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
 
     // 压缩铁块：64 个铁块在新末终端压成 1 块，熔炉煅烧 600 tick 得 1 黑铁锭
     public static final RegistryObject<Block> COMPRESSED_IRON_BLOCK = BLOCKS.register("compressed_iron_block",
@@ -2895,6 +2909,10 @@ public final class EndReverie {
                 // 炼狱厨子：自定义熔炉 GUI 贴图
                 net.minecraft.client.gui.screens.MenuScreens.register(
                     INFERNAL_CHEF_MENU.get(), InfernalChefScreen::new);
+
+                // 末狱亘古之炉：复用原版熔炉界面，燃料锁定龙息瓶
+                net.minecraft.client.gui.screens.MenuScreens.register(
+                    ANCIENT_NETHER_FURNACE_MENU.get(), AncientNetherFurnaceScreen::new);
 
                 // 淬炼台 GUI
                 net.minecraft.client.gui.screens.MenuScreens.register(

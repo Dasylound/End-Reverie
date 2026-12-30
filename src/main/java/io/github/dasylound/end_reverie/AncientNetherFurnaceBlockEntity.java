@@ -2,147 +2,165 @@ package io.github.dasylound.end_reverie;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.AbstractCookingRecipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.item.crafting.SmeltingRecipe;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.UUID;
-
 /**
- * 末狱亘古之炉方块实体：只存待烧原料、烧炼模式与龙息点火进度。
- * 普通燃料一律无效，必须用龙息瓶点火；每瓶龙息烧 1 个原料，
- * 40 tick 后产出对应锭：粗地狱铁 → 龙息铁锭；生龙鳞锭 → 龙鳞锭。
+ * 末狱亘古之炉方块实体：界面与数据同步全部继承原版 AbstractFurnaceBlockEntity，
+ * 只改两件事：
+ * 1) 燃料槽只认龙息瓶（1 瓶燃 200 tick，刚好烧 1 件）；
+ * 2) 配方表 = 亘古之炉专属烧炼配方 + 原版熔炼表（粗地狱铁→龙息铁锭、生龙鳞锭→龙鳞锭）。
  */
-public class AncientNetherFurnaceBlockEntity extends BlockEntity {
-    public static final int SMELT_TICKS = 40;
-    public static final int MODE_NETHER_IRON = 0;
-    public static final int MODE_DRAGON_SCALE = 1;
+public class AncientNetherFurnaceBlockEntity extends AbstractFurnaceBlockEntity {
 
-    private static final String TAG_RAW = "raw_nether_iron";
-    private static final String TAG_LIT = "dragon_breath_ticks";
-    private static final String TAG_OWNER = "dragon_breath_owner";
-    private static final String TAG_MODE = "dragon_breath_mode";
+    /** 1 瓶龙息恰好烧炼 1 个原料（原版熔炉默认烧炼时长 200 tick）。 */
+    public static final int DRAGON_BREATH_BURN_TICKS = 200;
 
-    private int rawCount = 0;
-    private int litTicks = 0;
-    private int mode = MODE_NETHER_IRON;
-    private UUID owner = null;
+    private static final RecipeManager.CachedCheck<SingleRecipeInput, SmeltingRecipe> VANILLA_CHECK =
+        RecipeManager.createCheck(RecipeType.SMELTING);
+    private static RecipeManager.CachedCheck<SingleRecipeInput, SmeltingRecipe> ancientCheck;
 
     public AncientNetherFurnaceBlockEntity(BlockPos pos, BlockState state) {
-        super(EndReverie.ANCIENT_NETHER_FURNACE_BE.get(), pos, state);
+        super(EndReverie.ANCIENT_NETHER_FURNACE_BE.get(), pos, state, RecipeType.SMELTING);
     }
 
-    /** 返回该原料对应的烧炼模式，非本炉原料返回 -1。 */
-    public static int modeOf(ItemStack stack) {
-        if (stack.is(EndReverie.RAW_NETHER_IRON.get())) return MODE_NETHER_IRON;
-        if (stack.is(EndReverie.RAW_DRAGON_SCALE_INGOT.get())) return MODE_DRAGON_SCALE;
-        return -1;
+    private static RecipeHolder<? extends AbstractCookingRecipe> findRecipe(
+            SingleRecipeInput input, ServerLevel level) {
+        if (ancientCheck == null) {
+            ancientCheck = RecipeManager.createCheck(EndReverie.ANCIENT_FURNACE_SMELTING.get());
+        }
+        RecipeHolder<SmeltingRecipe> ancient = ancientCheck.getRecipeFor(input, level).orElse(null);
+        return ancient != null ? ancient : VANILLA_CHECK.getRecipeFor(input, level).orElse(null);
     }
 
-    private static Item rawItem(int mode) {
-        return mode == MODE_DRAGON_SCALE
-            ? EndReverie.RAW_DRAGON_SCALE_INGOT.get() : EndReverie.RAW_NETHER_IRON.get();
+    /** 只有龙息瓶能当燃料，任何原版燃料（煤、木炭、岩浆桶、木板等）燃烧时长都为 0。 */
+    @Override
+    protected int getBurnDuration(FuelValues values, ItemStack stack) {
+        return stack.is(Items.DRAGON_BREATH) ? DRAGON_BREATH_BURN_TICKS : 0;
     }
 
-    private static Item productItem(int mode) {
-        return mode == MODE_DRAGON_SCALE
-            ? EndReverie.DRAGON_SCALE_INGOT.get() : EndReverie.DRAGON_BREATH_IRON_INGOT.get();
+    /** 兜底所有放入路径（GUI、漏斗、配方书）：燃料槽只收龙息瓶。 */
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        if (slot == 1) return stack.is(Items.DRAGON_BREATH);
+        return super.canPlaceItem(slot, stack);
     }
 
-    public int getMode() { return mode; }
-    public boolean hasRaw() { return rawCount > 0; }
-    public int getRawCount() { return rawCount; }
-    public boolean isBurning() { return litTicks > 0; }
-    public boolean canAcceptRaw() { return rawCount < 64; }
-
-    public void addRaw(int count, int newMode) {
-        if (rawCount == 0) mode = newMode;
-        rawCount = Math.min(64, rawCount + count);
-        setChanged();
+    @Override
+    public void setItem(int slot, ItemStack stack) {
+        if (slot == 1 && !stack.isEmpty() && !stack.is(Items.DRAGON_BREATH)) return;
+        super.setItem(slot, stack);
     }
 
-    /** 消耗 1 瓶龙息与 1 个原料，点火开始烧炼。 */
-    public boolean igniteWithDragonBreath(UUID playerId) {
-        if (litTicks > 0 || rawCount <= 0) return false;
-        rawCount--;
-        litTicks = SMELT_TICKS;
-        owner = playerId;
-        setChanged();
+    /** 服务端每 tick：流程与原版 AbstractFurnaceBlockEntity.serverTick 一致，配方查询换成双表。 */
+    public static void tick(ServerLevel level, BlockPos pos, BlockState state,
+                            AncientNetherFurnaceBlockEntity be) {
+        boolean wasLit = be.dataAccess.get(DATA_LIT_TIME) > 0;
+        boolean changed = false;
+        if (wasLit) {
+            be.dataAccess.set(DATA_LIT_TIME, be.dataAccess.get(DATA_LIT_TIME) - 1);
+        }
+
+        ItemStack fuel = be.getItem(1);
+        ItemStack input = be.getItem(0);
+        boolean hasInput = !input.isEmpty();
+        boolean hasFuel = !fuel.isEmpty();
+        SingleRecipeInput single = new SingleRecipeInput(input);
+        RecipeHolder<? extends AbstractCookingRecipe> recipe =
+            hasInput ? findRecipe(single, level) : null;
+        boolean lit = be.dataAccess.get(DATA_LIT_TIME) > 0;
+
+        if (lit || (hasFuel && hasInput)) {
+            if (!lit && canBurn(recipe, single, be, level)) {
+                int burn = be.getBurnDuration(level.fuelValues(), fuel);
+                if (burn > 0) {
+                    be.dataAccess.set(DATA_LIT_TIME, burn);
+                    be.dataAccess.set(DATA_LIT_DURATION, burn);
+                    lit = true;
+                    Item item = fuel.getItem();
+                    fuel.shrink(1);
+                    if (fuel.isEmpty()) be.setItem(1, item.getCraftingRemainder());
+                }
+            }
+            if (lit && canBurn(recipe, single, be, level)) {
+                int progress = be.dataAccess.get(DATA_COOKING_PROGRESS) + 1;
+                be.dataAccess.set(DATA_COOKING_PROGRESS, progress);
+                int total = recipe == null ? 200 : recipe.value().cookingTime();
+                if (progress >= be.dataAccess.get(DATA_COOKING_TOTAL_TIME)) {
+                    be.dataAccess.set(DATA_COOKING_PROGRESS, 0);
+                    be.dataAccess.set(DATA_COOKING_TOTAL_TIME, total);
+                    if (burn(recipe, single, be, level)) {
+                        be.setRecipeUsed(recipe);
+                    }
+                    changed = true;
+                }
+                if (be.dataAccess.get(DATA_LIT_TIME) % 16 == 0) {
+                    level.sendParticles(ParticleTypes.PORTAL,
+                        pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
+                        3, 0.16, 0.22, 0.16, 0.01);
+                }
+            } else {
+                be.dataAccess.set(DATA_COOKING_PROGRESS, 0);
+            }
+        } else if (be.dataAccess.get(DATA_COOKING_PROGRESS) > 0) {
+            be.dataAccess.set(DATA_COOKING_PROGRESS,
+                Math.max(0, be.dataAccess.get(DATA_COOKING_PROGRESS) - 2));
+        }
+
+        if (wasLit != lit) {
+            changed = true;
+            state = state.setValue(AncientNetherFurnaceBlock.LIT, lit);
+            level.setBlock(pos, state, 3);
+        }
+        if (changed) {
+            setChanged(level, pos, state);
+        }
+    }
+
+    private static boolean canBurn(RecipeHolder<? extends AbstractCookingRecipe> recipe,
+                                   SingleRecipeInput input, AncientNetherFurnaceBlockEntity be,
+                                   ServerLevel level) {
+        if (recipe == null) return false;
+        ItemStack out = recipe.value().assemble(input, level.registryAccess());
+        if (out.isEmpty()) return false;
+        ItemStack slotOut = be.getItem(2);
+        if (slotOut.isEmpty()) return true;
+        return ItemStack.isSameItem(slotOut, out) && slotOut.getCount() < out.getMaxStackSize();
+    }
+
+    private static boolean burn(RecipeHolder<? extends AbstractCookingRecipe> recipe,
+                                SingleRecipeInput input, AncientNetherFurnaceBlockEntity be,
+                                ServerLevel level) {
+        if (!canBurn(recipe, input, be, level)) return false;
+        ItemStack out = recipe.value().assemble(input, level.registryAccess());
+        ItemStack slotOut = be.getItem(2);
+        if (slotOut.isEmpty()) be.setItem(2, out.copy());
+        else if (ItemStack.isSameItem(slotOut, out)) slotOut.grow(1);
+        be.getItem(0).shrink(1);
         return true;
     }
 
-    public static void tick(ServerLevel level, BlockPos pos, BlockState state,
-                            AncientNetherFurnaceBlockEntity be) {
-        if (be.litTicks <= 0) return;
-        if (--be.litTicks > 0) {
-            if (be.litTicks % 8 == 0) {
-                level.sendParticles(ParticleTypes.PORTAL,
-                    pos.getX() + 0.5, pos.getY() + 0.95, pos.getZ() + 0.5,
-                    4, 0.18, 0.25, 0.18, 0.01);
-            }
-            return;
-        }
-        int productMode = be.mode;
-        level.setBlock(pos, state.setValue(AncientNetherFurnaceBlock.LIT, false), 3);
-        ItemStack ingot = new ItemStack(productItem(productMode));
-        Player player = be.owner == null ? null : level.getPlayerByUUID(be.owner);
-        if (player != null && player.isAlive() && player.getInventory().add(ingot)) {
-            ingot = ItemStack.EMPTY;
-        }
-        if (!ingot.isEmpty()) {
-            ItemEntity drop = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, ingot);
-            drop.setDefaultPickUpDelay();
-            level.addFreshEntity(drop);
-        }
-        level.sendParticles(ParticleTypes.PORTAL,
-            pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5,
-            24, 0.28, 0.35, 0.28, 0.02);
-        be.owner = null;
-        if (be.rawCount == 0) be.mode = MODE_NETHER_IRON;
-        be.setChanged();
-    }
-
-    /** 破坏炉子时不吞掉炉内原料与正在烧炼的产物。 */
     @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        if (!(level instanceof ServerLevel server)) return;
-        if (rawCount > 0) {
-            server.addFreshEntity(new ItemEntity(server, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                new ItemStack(rawItem(mode), rawCount)));
-        }
-        if (litTicks > 0) {
-            server.addFreshEntity(new ItemEntity(server, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                new ItemStack(productItem(mode))));
-        }
-        rawCount = 0;
-        litTicks = 0;
-        mode = MODE_NETHER_IRON;
-        owner = null;
+    protected Component getDefaultName() {
+        return Component.translatable("container.end_reverie.ancient_nether_furnace");
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
-        output.putInt(TAG_RAW, rawCount);
-        output.putInt(TAG_LIT, litTicks);
-        output.putInt(TAG_MODE, mode);
-        if (owner != null) output.putString(TAG_OWNER, owner.toString());
-    }
-
-    @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        rawCount = input.getIntOr(TAG_RAW, 0);
-        litTicks = input.getIntOr(TAG_LIT, 0);
-        mode = input.getIntOr(TAG_MODE, MODE_NETHER_IRON);
-        String id = input.getStringOr(TAG_OWNER, "");
-        owner = id.isEmpty() ? null : UUID.fromString(id);
+    protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {
+        return new AncientNetherFurnaceMenu(containerId, inventory, this, this.dataAccess);
     }
 }
