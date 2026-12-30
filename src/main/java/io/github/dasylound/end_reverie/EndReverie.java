@@ -2549,7 +2549,7 @@ public final class EndReverie {
         // 终焉末地权杖：右键按住/松开、左键空挥等按键边沿交由服务端裁决
         EndermanStaffNetwork.register();
         LivingHurtEvent.BUS.addListener(WitheredClawEvents::onLivingHurt);
-        // 龙息剑 / 龙息鳞刃·孪生恐惧：双击、龙息阴燃、格挡互斥、直线龙息弹与 4×4 龙息
+        // 龙息剑 / 龙息鳞刃·孪生恐惧：双击、龙息阴燃、格挡互斥、直线龙息弹与原版末影龙龙息云
         LivingHurtEvent.BUS.addListener(
             (java.util.function.Predicate<LivingHurtEvent>) TwinTerrorEvents::onLivingHurt);
         LivingHurtEvent.BUS.addListener(TwinTerrorEvents::onZoneMitigationHurt);
