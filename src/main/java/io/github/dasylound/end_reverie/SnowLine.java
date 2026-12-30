@@ -14,19 +14,31 @@ import java.util.Set;
 /**
  * 高山雪线（配合主世界高度 704 的高山）：
  * 原版雪线是绝对高度，风袭丘陵 y≈120、针叶林 y≈160 起就积雪，山抬高之后整座山都会白掉。
- * 但原版地形（含原有低海拔雪地：雪坡、雪林、针叶林、风袭丘陵等）最高只到 y≈260~280，
- * 所以雪线下限只在 {@link #VANILLA_CEILING} 以上生效：
- * - y ≤ 280：完全按原版温度，原有低海拔积雪全部保留；
- * - 280 < y < 雪线（{@link #SNOW_LINE} ± 16）：温度被强制抬到冰点以上，露出裸岩/草坡；
- * - y ≥ 雪线：按原版温度自然积雪。
- * 只对新高山生效，不动原版地形的雪。
+ *
+ * 做法不是按高度硬分段，而是把温度平滑地拉向一条「全局雪线 y≈{@link #SNOW_LINE}」的曲线：
+ * 高度从 {@link #BLEND_START} 到 {@link #BLEND_END} 之间，混合权重 smoothstep 从 0 渐变到 1，
+ * 混合目标温度 = 0.1505 − (y − 雪线)×0.00125（和原版递减率相同）。
+ * - 低处（混合区以下）几乎完全是原版温度，原有低海拔雪地（雪坡/雪林/针叶林/风袭丘陵）保持原样；
+ * - 混合区内温度连续上升，雪线以下逐渐无雪，没有硬水平线；
+ * - 雪线以上温度继续按原版递减率下降，自然积雪。
+ * 永久冰冻低地群系（雪原/冰刺/雪滩/雪针叶林/冻洋冻河）不参与，保留低海拔积雪。
+ * 地表规则里雪分支用 {@code minecraft:temperature}（即 coldEnoughToSnow）判定，自动跟随这里的温度。
  */
 public final class SnowLine {
-    /** 平地雪线基准高度（扰动 ±16 格）；主世界最高 y=639、主峰约 560~580。 */
+    /** 高山雪线基准高度（±16 格低频起伏）；主世界最高 y=639、主峰约 560~580。 */
     public static final int SNOW_LINE = 384;
 
-    /** 原版自然地形最高只到这里；此高度以下一律按原版温度计算，不动原有低海拔雪地。 */
-    public static final int VANILLA_CEILING = 288;
+    /** 温度向雪线曲线过渡的起始高度（以下完全原版）。 */
+    public static final int BLEND_START = 216;
+
+    /** 过渡结束高度（以上完全按雪线曲线）。 */
+    public static final int BLEND_END = 320;
+
+    /** 原版温度递减率（每格高度降温）。 */
+    private static final double LAPSE = 0.00125D;
+
+    /** 略高于原版冰点阈值 0.15，避免浮点误差导致临界处反复。 */
+    private static final double SNOW_THRESHOLD = 0.1505D;
 
     /** 低海拔也应保留积雪的永久冰冻群系（雪原/冰刺/雪滩/雪针叶林/冻洋冻河）。 */
     private static final Set<Identifier> LOWLAND_SNOW = Set.of(
@@ -49,10 +61,24 @@ public final class SnowLine {
         return SNOW_LINE + Biome.BIOME_INFO_NOISE.getValue(x / 64.0D, z / 64.0D, false) * 16.0D;
     }
 
-    /** 是否处于需要按高山雪线处理的区间：原版地形上限之上、雪线之下。 */
-    public static boolean isBelowSnowLine(BlockPos pos) {
+    /**
+     * 按高山雪线修正温度。返回修正后的温度；低地、永久冰冻低地或原本已足够暖时原样返回。
+     */
+    public static float adjust(BlockPos pos, float vanilla, boolean lowlandSnow) {
+        if (lowlandSnow) return vanilla;
         int y = pos.getY();
-        return y > VANILLA_CEILING && y < lineAt(pos.getX(), pos.getZ());
+        int x = pos.getX();
+        int z = pos.getZ();
+        double line = lineAt(x, z);
+        double global = SNOW_THRESHOLD - (y - line) * LAPSE;
+        if (global <= vanilla) return vanilla;
+
+        // 过渡区起点也带一点空间起伏，避免一条笔直的水平过渡带
+        double wobble = Biome.BIOME_INFO_NOISE.getValue(x / 48.0D, z / 48.0D, false) * 24.0D;
+        double t = (y + wobble - BLEND_START) / (double) (BLEND_END - BLEND_START);
+        if (t <= 0.0D) return vanilla;
+        double w = t >= 1.0D ? 1.0D : t * t * (3.0D - 2.0D * t);
+        return (float) (vanilla + (global - vanilla) * w);
     }
 
     /**
