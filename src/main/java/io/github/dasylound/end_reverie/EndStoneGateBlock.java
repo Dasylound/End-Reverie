@@ -20,11 +20,16 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.entity.player.Player;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 末地石大门：单扇高 3 宽 2（2 列 × 3 行共 6 格），可并排成对。
  * 右键一次推开 45 度，未被阻挡时可连续旋转一整圈；硬度同石头，需精准采集否则破坏不掉落。
- * 门板本体由方块实体渲染器按 ANGLE 旋转绘制，6 格只占用位置、不渲染网格模型。
+ * 门板本体由方块实体渲染器按 ANGLE 旋转绘制，6 格只占用位置、不渲染网格模型；
+ * 碰撞箱按当前角度实时计算（门板厚 0.5 贴在门轴后侧，旋转后离开的格不再阻挡）。
  */
 public class EndStoneGateBlock extends Block implements EntityBlock {
     public static final MapCodec<EndStoneGateBlock> CODEC = simpleCodec(EndStoneGateBlock::new);
@@ -34,6 +39,7 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
     /** 2 列 × 3 行：col = slot % 2，row = slot / 2；slot 0 为门轴所在左下格。 */
     public static final IntegerProperty SLOT = IntegerProperty.create("slot", 0, 5);
     private static final boolean[] REMOVING = new boolean[1];
+    private static final VoxelShape[][][] SHAPES = new VoxelShape[6][8][6];
 
     public EndStoneGateBlock(Properties properties) {
         super(properties);
@@ -51,7 +57,48 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.INVISIBLE; }
 
     @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return Shapes.block();
+        return shapeFor(state.getValue(FACING), state.getValue(ANGLE), state.getValue(SLOT));
+    }
+
+    /** 按门的角度把旋转后的门板（宽 2、高 3、厚 0.5）裁到本格内，生成对应碰撞箱。 */
+    private static VoxelShape shapeFor(Direction facing, int angle, int slot) {
+        int fi = facing.ordinal();
+        VoxelShape cached = SHAPES[fi][angle][slot];
+        if (cached != null) return cached;
+        Direction wd = widthDirection(facing);
+        int cellX = (slot % 2) * wd.getStepX();
+        int cellZ = (slot % 2) * wd.getStepZ();
+        double hx = hingeX(facing);
+        double hz = hingeZ(facing);
+        double rad = Math.toRadians(facingYaw(facing) + angle * 45.0F);
+        double cos = Math.cos(rad);
+        double sin = Math.sin(rad);
+        final int res = 16;
+        List<AABB> boxes = new ArrayList<>();
+        double step = 1.0D / res;
+        for (int sx = 0; sx < res; sx++) {
+            for (int sz = 0; sz < res; sz++) {
+                double px = cellX + (sx + 0.5D) * step - hx;
+                double pz = cellZ + (sz + 0.5D) * step - hz;
+                double lx = px * cos - pz * sin;
+                double lz = px * sin + pz * cos;
+                if (lx >= 0.0D && lx <= 2.0D && lz >= 0.0D && lz <= 0.5D) {
+                    boxes.add(new AABB(sx * step, 0.0D, sz * step,
+                        (sx + 1) * step, 1.0D, (sz + 1) * step));
+                }
+            }
+        }
+        if (boxes.isEmpty()) {
+            cached = Shapes.empty();
+        } else if (boxes.size() == res * res) {
+            cached = Shapes.block();
+        } else {
+            VoxelShape shape = Shapes.empty();
+            for (AABB box : boxes) shape = Shapes.or(shape, Shapes.create(box));
+            cached = shape.optimize();
+        }
+        SHAPES[fi][angle][slot] = cached;
+        return cached;
     }
 
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
@@ -103,14 +150,14 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
         return out;
     }
 
-    /** 右键旋转整扇门 +45 度；被方块或实体挡住则不转，返回是否成功。 */
-    public static boolean rotateGate(Level level, BlockPos clicked, BlockState state) {
+    /** 右键旋转整扇门 +45 度；被方块或其它实体挡住则不转（不把点击者自己算作阻挡），返回是否成功。 */
+    public static boolean rotateGate(Level level, BlockPos clicked, BlockState state, Player actor) {
         if (!(state.getBlock() instanceof EndStoneGateBlock)) return false;
         BlockPos anchor = anchorOf(clicked, state);
         BlockState anchorState = level.getBlockState(anchor);
         if (!(anchorState.getBlock() instanceof EndStoneGateBlock)) return false;
         int next = (anchorState.getValue(ANGLE) + 1) % 8;
-        if (isBlocked(level, anchor, anchorState, next)) return false;
+        if (isBlocked(level, anchor, anchorState, next, actor)) return false;
         for (BlockPos off : gateOffsets(anchorState)) {
             BlockPos p = anchor.offset(off);
             if (level.getBlockState(p).getBlock() instanceof EndStoneGateBlock) {
@@ -121,24 +168,23 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
         return true;
     }
 
-    /** 检查旋转后的门板（2 格长 × 3 格高 × 0.5 格厚）是否碰到非本门方块或生物。 */
-    private static boolean isBlocked(Level level, BlockPos anchor, BlockState state, int angle) {
+    /** 检查旋转后的门板（2 格长 × 3 格高 × 0.5 格厚）是否碰到非本门方块或其它生物。 */
+    private static boolean isBlocked(Level level, BlockPos anchor, BlockState state, int angle, Player actor) {
         Direction facing = state.getValue(FACING);
-        float yaw = facingYaw(facing) + angle * 45.0F;
-        double rad = Math.toRadians(yaw);
+        double rad = Math.toRadians(facingYaw(facing) + angle * 45.0F);
         double dx = Math.cos(rad);
         double dz = -Math.sin(rad);
-        double nx = -dz;
-        double nz = dx;
+        double tx = Math.sin(rad);
+        double tz = Math.cos(rad);
         double hx = anchor.getX() + hingeX(facing);
         double hz = anchor.getZ() + hingeZ(facing);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (double along = 0.1D; along <= 1.9D; along += 0.1D) {
-            for (double across = -0.25D; across <= 0.25D; across += 0.25D) {
+        for (double along = 0.05D; along <= 1.95D; along += 0.1D) {
+            for (double thick = 0.05D; thick <= 0.46D; thick += 0.15D) {
                 for (double y = 0.25D; y <= 2.75D; y += 0.5D) {
-                    cursor.set(Math.floor(hx + dx * along + nx * across),
+                    cursor.set(Math.floor(hx + dx * along + tx * thick),
                         Math.floor(anchor.getY() + y),
-                        Math.floor(hz + dz * along + nz * across));
+                        Math.floor(hz + dz * along + tz * thick));
                     BlockState bs = level.getBlockState(cursor);
                     if (bs.getBlock() instanceof EndStoneGateBlock) continue;
                     if (!bs.isAir() && !bs.canBeReplaced()) return true;
@@ -147,7 +193,8 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
         }
         AABB search = new AABB(hx - 2.3D, anchor.getY(), hz - 2.3D,
             hx + 2.3D, anchor.getY() + 3.0D, hz + 2.3D);
-        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, search, LivingEntity::isAlive)) {
+        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, search,
+                e -> e.isAlive() && e != actor)) {
             AABB box = entity.getBoundingBox();
             double cx = (box.minX + box.maxX) * 0.5D - hx;
             double cz = (box.minZ + box.maxZ) * 0.5D - hz;
@@ -155,10 +202,10 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
             double halfZ = (box.maxZ - box.minZ) * 0.5D;
             double alongCenter = cx * dx + cz * dz;
             double alongHalf = Math.abs(dx) * halfX + Math.abs(dz) * halfZ;
-            double acrossCenter = cx * nx + cz * nz;
-            double acrossHalf = Math.abs(nx) * halfX + Math.abs(nz) * halfZ;
+            double acrossCenter = cx * tx + cz * tz;
+            double acrossHalf = Math.abs(tx) * halfX + Math.abs(tz) * halfZ;
             boolean overlapAlong = alongCenter + alongHalf > 0.0D && alongCenter - alongHalf < 2.0D;
-            boolean overlapAcross = Math.abs(acrossCenter) < 0.25D + acrossHalf;
+            boolean overlapAcross = acrossCenter + acrossHalf > 0.0D && acrossCenter - acrossHalf < 0.5D;
             boolean overlapY = box.maxY > anchor.getY() && box.minY < anchor.getY() + 3.0D;
             if (overlapAlong && overlapAcross && overlapY) return true;
         }
