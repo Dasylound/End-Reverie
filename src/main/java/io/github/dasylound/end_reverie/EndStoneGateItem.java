@@ -23,14 +23,7 @@ public class EndStoneGateItem extends BlockItem {
         Direction facing = context.getHorizontalDirection();
         BlockPos anchor = context.getClickedPos().above();
         if (!canPlaceGate(level, anchor, facing)) return InteractionResult.FAIL;
-        BlockState base = EndReverie.END_STONE_GATE_BLOCK.get().defaultBlockState().setValue(EndStoneGateBlock.FACING, facing);
-        Direction right = EndStoneGateBlock.widthDirection(facing);
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 2; col++) {
-                BlockPos pos = anchor.above(row).relative(right, col);
-                level.setBlock(pos, base.setValue(EndStoneGateBlock.SLOT, row * 2 + col), 3);
-            }
-        }
+        EndStoneGateBlock.placeGate(level, anchor, facing);
         level.playSound(null, anchor, SoundType.STONE.getPlaceSound(), net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 1.0F);
         ItemStack stack = context.getItemInHand();
         if (!context.getPlayer().isCreative()) stack.consume(1, context.getPlayer());
@@ -39,12 +32,8 @@ public class EndStoneGateItem extends BlockItem {
 
     private static boolean canPlaceGate(Level level, BlockPos anchor, Direction facing) {
         if (anchor.getY() + 3 >= level.getMaxY() - 1) return false;
-        Direction right = EndStoneGateBlock.widthDirection(facing);
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 2; col++) {
-                BlockPos pos = anchor.above(row).relative(right, col);
-                if (!level.getBlockState(pos).canBeReplaced()) return false;
-            }
+        for (BlockPos pos : EndStoneGateBlock.occupiedPositions(anchor, facing, 0)) {
+            if (!level.getBlockState(pos).canBeReplaced()) return false;
         }
         return true;
     }

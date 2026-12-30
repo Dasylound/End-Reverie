@@ -429,11 +429,13 @@ public class EndCityExpansionPiece extends StructurePiece {
             .setValue(EndStoneGateBlock.FACING, Direction.SOUTH);
         int[] hinges = doorCount == 2 ? new int[]{1, 4} : new int[]{1};
         for (int hinge : hinges) {
-            for (int row = 0; row < 3; row++) {
-                for (int col = 0; col < 2; col++) {
-                    set(level, chunkBox, new BlockPos(cx + hinge - col, floorY + 1 + row, cz + L),
-                        gate.setValue(EndStoneGateBlock.SLOT, row * 2 + col));
-                }
+            BlockPos anchor = new BlockPos(cx + hinge, floorY + 1, cz + L);
+            for (BlockPos p : EndStoneGateBlock.occupiedPositions(anchor, Direction.SOUTH, 0)) {
+                int row = p.getY() - anchor.getY();
+                int dx = p.getX() - anchor.getX();
+                int dz = p.getZ() - anchor.getZ();
+                set(level, chunkBox, p, gate.setValue(EndStoneGateBlock.SLOT,
+                    EndStoneGateBlock.encodeSlot(row, dx, dz)));
             }
         }
         // 梯子：两层时靠西墙内侧连通二层

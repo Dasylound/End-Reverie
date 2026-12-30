@@ -27,7 +27,7 @@ public class EndStoneGateRenderer implements BlockEntityRenderer<EndStoneGateBlo
 
     @Override
     public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (state.blockState == null || state.blockState.getValue(EndStoneGateBlock.SLOT) != 0) return;
+        if (state.blockState == null || state.blockState.getValue(EndStoneGateBlock.SLOT) != EndStoneGateBlock.ANCHOR_SLOT) return;
         var facing = state.blockState.getValue(EndStoneGateBlock.FACING);
         // 门轴位于锚点格靠外的一条竖边，门板从门轴沿 widthDirection 展开 2 格、高 3 格、厚 0.5 格
         float hingeX = EndStoneGateBlock.hingeX(facing);
