@@ -9,9 +9,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * 给主世界加高山雪线下限：低于 {@link SnowLine#lineAt(int, int)} 时把群系温度抬到冰点以上，
+ * 给主世界加高山雪线下限：在 {@link SnowLine#VANILLA_CEILING}（y=288）之上、雪线之下时把群系温度抬到冰点以上，
  * 这样积雪/结冰/降水判定（coldEnoughToSnow、shouldFreeze、getPrecipitationAt 都走 getTemperature）
- * 统一只在雪线以上生效。永久冰冻低地群系（雪原/冰刺/雪滩/雪针叶林/冻洋）不受影响。
+ * 统一只在雪线以上生效。y≤288 的原版地形（含原有低海拔雪地）完全不受影响；
+ * 永久冰冻低地群系（雪原/冰刺/雪滩/雪针叶林/冻洋）也不受影响。
  */
 @Mixin(Biome.class)
 public abstract class BiomeSnowLineMixin {
