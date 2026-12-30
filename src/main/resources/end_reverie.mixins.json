@@ -36,7 +36,8 @@
     "StructureTemplateMixin",
     "EnderDragonKillDropMixin",
     "LivingEntityMoFluidMixin",
-    "BiomeSnowLineMixin"
+    "BiomeSnowLineMixin",
+    "DragonBreathStackMixin"
   ],
   "client": [
     "SilverFoilMixin",

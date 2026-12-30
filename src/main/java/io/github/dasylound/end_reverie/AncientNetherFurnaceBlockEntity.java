@@ -22,13 +22,13 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * 末狱亘古之炉方块实体：界面与数据同步全部继承原版 AbstractFurnaceBlockEntity，
  * 只改两件事：
- * 1) 燃料槽只认龙息瓶（1 瓶燃 600 tick，可连续烧炼 3 件材料）；
+ * 1) 燃料槽只认龙息瓶（1 瓶燃 700 tick，可烧炼 3.5 件材料，换料时留半程余温）；
  * 2) 配方表 = 亘古之炉专属烧炼配方 + 原版熔炼表（粗地狱铁→龙息铁锭、生龙鳞锭→龙鳞锭）。
  */
 public class AncientNetherFurnaceBlockEntity extends AbstractFurnaceBlockEntity {
 
-    /** 1 瓶龙息烧 3 个原料：原版熔炼 200 tick/件 × 3 = 600 tick。 */
-    public static final int DRAGON_BREATH_BURN_TICKS = 200 * 3;
+    /** 1 瓶龙息烧 3.5 个原料：原版熔炼 200 tick/件 × 3.5 = 700 tick，换原料时还有 100 tick 余火可续。 */
+    public static final int DRAGON_BREATH_BURN_TICKS = 200 * 3 + 100;
 
     private static final RecipeManager.CachedCheck<SingleRecipeInput, SmeltingRecipe> VANILLA_CHECK =
         RecipeManager.createCheck(RecipeType.SMELTING);

@@ -146,6 +146,11 @@
     },
     "BiomeSnowLineMixin": {
       "method:getHeightAdjustedTemperature": "getHeightAdjustedTemperature"
+    },
+    "DragonBreathStackMixin": {
+      "field:components": "components",
+      "method:components": "components",
+      "method:getDefaultMaxStackSize": "getDefaultMaxStackSize"
     }
   }
 }
