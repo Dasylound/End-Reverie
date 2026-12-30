@@ -20,7 +20,8 @@ public class BleedingEffect extends MobEffect {
 
     @Override
     public boolean applyEffectTick(ServerLevel level, LivingEntity living, int amplifier) {
-        if (living.isAlive()) {
+        // 流血伤害没有归属实体，而末影仆从对召唤者的一切伤害免疫；仆从同样不吃流血跳伤
+        if (living.isAlive() && !(living instanceof EndermanServantEntity)) {
             living.hurtServer(level, level.damageSources().magic(), 2.0F + amplifier);
         }
         return false;

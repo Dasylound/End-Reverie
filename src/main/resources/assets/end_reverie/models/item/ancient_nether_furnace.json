@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "end_reverie:block/ancient_nether_furnace_front"
+  }
+}

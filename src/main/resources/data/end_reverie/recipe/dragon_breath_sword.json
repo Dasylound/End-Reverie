@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "combat",
+  "pattern": [
+    "DID",
+    "DID",
+    ".B."
+  ],
+  "key": {
+    "D": "minecraft:dragon_breath",
+    "I": "end_reverie:dragon_breath_iron_ingot",
+    "B": "end_reverie:dragon_bone"
+  },
+  "result": {
+    "id": "end_reverie:dragon_breath_sword",
+    "count": 1
+  }
+}

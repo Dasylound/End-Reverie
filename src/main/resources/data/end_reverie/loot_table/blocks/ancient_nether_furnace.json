@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "name": "ancient_nether_furnace",
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "end_reverie:ancient_nether_furnace"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "end_reverie:blocks/ancient_nether_furnace"
+}

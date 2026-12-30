@@ -1,0 +1,29 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "misc",
+  "pattern": [
+    ".GSG.",
+    "GFDFG",
+    "SDHDS",
+    "GFDFG",
+    ".GSG."
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "S": "end_reverie:silver_ingot",
+    "F": "end_reverie:frost_horn",
+    "D": "minecraft:dragon_breath",
+    "H": "end_reverie:ice_heart"
+  },
+  "counts": {
+    "G": 10,
+    "S": 16,
+    "F": 1,
+    "D": 1,
+    "H": 1
+  },
+  "result": {
+    "id": "end_reverie:weeping_frost",
+    "count": 1
+  }
+}

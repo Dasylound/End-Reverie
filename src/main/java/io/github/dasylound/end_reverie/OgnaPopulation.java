@@ -66,7 +66,17 @@ public final class OgnaPopulation {
             spot, OgnaRegistry.MIN_SPACING);
     }
 
-    /** 在玩家周围由近及远寻找水深 ≥16 格、远离陆地的远海位置 */
+    /**
+     * 在玩家周围由近及远寻找水深 ≥16 格、远离陆地的远海位置。
+     *
+     * 关键约束：这里运行在服务端主线程，绝不能对未加载区块调用 getBlockState/getFluidState——
+     * ServerLevel 会同步生成整块区块（ServerChunkCache.getChunk → managedBlock），
+     * 一轮 7×24 个候选点足以让主线程僵死数十秒（日志表现为 Can't keep up 30~50 秒、
+     * 客户端黑屏且无法退出世界）。因此只检查「已加载」的候选点：方块采样所涉及的
+     * 5×5 区块邻域（isOpenDeepSea 会在 x±32 采样）必须全部已在内存中，否则直接跳过。
+     * 玩家身处远海时加载范围内自然能找到候选点；在内陆时本次不做任何区块加载，
+     * 等玩家靠近海洋后再由后续检查或自然刷新兜底。
+     */
     private static BlockPos findNearbyOpenSea(ServerLevel level, BlockPos origin) {
         int sea = level.getSeaLevel();
         int[] radii = {80, 128, 192, 288, 448, 640, 896};
@@ -75,9 +85,8 @@ public final class OgnaPopulation {
                 double angle = (attempt / 24.0D) * Math.PI * 2.0D + level.random.nextDouble() * 0.2D;
                 int x = origin.getX() + (int) Math.round(Math.cos(angle) * radius);
                 int z = origin.getZ() + (int) Math.round(Math.sin(angle) * radius);
-                // 只探测已经加载的区块：读取未加载区块的方块会触发服务端同步生成区块，
-                // 新图刚进服时会在玩家周围几百格外强制生成大量区块，把主线程卡住几十秒
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                // 只碰已加载区块：候选点及其 ±32 格采样邻域（5×5 区块）必须全部已加载
+                if (!isNeighborhoodLoaded(level, x, z, 2)) continue;
                 // 生成点放海面下 12 格；isOpenDeepSea 自起点向上检查水柱，
                 // 故从海面下 28 格起查 16 格，确认其下方确有 ≥16 格深水
                 BlockPos pos = new BlockPos(x, sea - 12, z);
@@ -88,5 +97,17 @@ public final class OgnaPopulation {
             }
         }
         return null;
+    }
+
+    /** 仅做内存查询（ChunkSource.hasChunk 不触发加载/生成），判断 x,z 周围 chunkRadius 圈区块是否全部已加载 */
+    private static boolean isNeighborhoodLoaded(ServerLevel level, int x, int z, int chunkRadius) {
+        int cx = x >> 4;
+        int cz = z >> 4;
+        for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
+            for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
+                if (!level.hasChunk(cx + dx, cz + dz)) return false;
+            }
+        }
+        return true;
     }
 }
