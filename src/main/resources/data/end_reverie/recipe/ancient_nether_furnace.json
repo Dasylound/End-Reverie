@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "EEE",
+    "E E",
+    "AAA"
+  ],
+  "key": {
+    "E": "end_reverie:ender_block",
+    "A": "minecraft:ancient_debris"
+  },
+  "result": {
+    "id": "end_reverie:ancient_nether_furnace",
+    "count": 1
+  }
+}

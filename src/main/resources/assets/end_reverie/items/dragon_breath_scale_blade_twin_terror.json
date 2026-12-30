@@ -1,0 +1,23 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": [
+          "gui",
+          "ground",
+          "on_shelf"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "end_reverie:item/dragon_breath_scale_blade_twin_terror_twin"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "end_reverie:item/dragon_breath_scale_blade_twin_terror_single"
+    }
+  }
+}

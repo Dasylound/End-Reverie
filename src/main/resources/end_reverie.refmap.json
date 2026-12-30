@@ -35,9 +35,6 @@
       "field:fuel": "fuel",
       "field:brewTime": "brewTime"
     },
-    "ThickBrewExplosionMixin": {
-      "method:doBrew": "doBrew"
-    },
     "EnderDragonBuffMixin": {
       "method:createAttributes": "createAttributes",
       "method:readAdditionalSaveData": "readAdditionalSaveData",
@@ -49,6 +46,65 @@
     },
     "EnderDragonBreathRateMixin": {
       "method:aiStep": "aiStep"
+    },
+    "ModelPartChildrenMixin": {
+      "field:children": "children"
+    },
+    "ChorusGroundMixin": {
+      "method:canSurvive": "canSurvive"
+    },
+    "ChorusPlantFeatureMixin": {
+      "method:place": "place"
+    },
+    "EndCityStructureMixin": {
+      "method:generatePieces": "generatePieces",
+      "method:findGenerationPoint": "findGenerationPoint"
+    },
+    "StructurePiecesBuilderMixin": {
+      "field:pieces": "pieces"
+    },
+    "BlockUseWaveMixin": {
+      "method:useItemOn": "useItemOn"
+    },
+    "PlaceableBottleUseMixin": {
+      "method:useItemOn": "useItemOn"
+    },
+    "ItemUseOnBottleMixin": {
+      "method:useOn": "useOn"
+    },
+    "PotionUseOnBottleMixin": {
+      "method:useOn": "useOn"
+    },
+    "EntityInteractWaveMixin": {
+      "method:interactOn": "interactOn"
+    },
+    "IceSpikeFeatureMixin": {
+      "method:place": "place"
+    },
+    "IcebergFeatureMixin": {
+      "method:place": "place",
+      "method:setIcebergBlock": "setIcebergBlock"
+    },
+    "BlockPileFeatureMixin": {
+      "method:place": "place",
+      "method:tryPlaceBlock": "tryPlaceBlock"
+    },
+    "WeepingFrostHandMixin": {
+      "method:renderItem": "renderItem"
+    },
+    "WeepingFrostLayerMixin": {
+      "method:submit": "submit",
+      "field:transform": "transform"
+    },
+    "EntityRenderStateIdMixin": {},
+    "EntityRenderDispatcherIdMixin": {
+      "method:extractEntity": "extractEntity"
+    },
+    "ItemInHandLayerCrystalMixin": {
+      "method:submitArmWithItem": "submitArmWithItem"
+    },
+    "ThickBrewExplosionMixin": {
+      "method:doBrew": "doBrew"
     },
     "EnderDragonPatrolDurationMixin": {
       "method:aiStep": "aiStep"
@@ -68,22 +124,6 @@
       "method:submit": "submit",
       "method:pushPose": "pushPose"
     },
-    "ModelPartChildrenMixin": {
-      "field:children": "children"
-    },
-    "ChorusGroundMixin": {
-      "method:canSurvive": "canSurvive"
-    },
-    "ChorusPlantFeatureMixin": {
-      "method:place": "place"
-    },
-    "EndCityStructureMixin": {
-      "method:generatePieces": "generatePieces",
-      "method:findGenerationPoint": "findGenerationPoint"
-    },
-    "StructurePiecesBuilderMixin": {
-      "field:pieces": "pieces"
-    },
     "StructureTemplateMixin": {
       "field:palettes": "palettes"
     },
@@ -96,13 +136,16 @@
     "EntityInteractWaveMixin": {
       "method:interactOn": "interactOn"
     },
+    "EnderDragonKillDropMixin": {
+      "method:kill": "kill"
+    },
     "TheEndBiomeSourceMixin": {
       "method:create": "create",
       "method:collectPossibleBiomes": "collectPossibleBiomes",
       "method:getNoiseBiome": "getNoiseBiome"
     },
-    "EnderDragonKillDropMixin": {
-      "method:kill": "kill"
+    "PlayerHeldSwordHideMixin": {
+      "method:submitArmWithItem": "submitArmWithItem"
     }
   }
 }

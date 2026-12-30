@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "end_reverie:block/ancient_nether_furnace",
+    "north": "end_reverie:block/ancient_nether_furnace_front_on",
+    "south": "end_reverie:block/ancient_nether_furnace",
+    "east": "end_reverie:block/ancient_nether_furnace",
+    "west": "end_reverie:block/ancient_nether_furnace",
+    "up": "end_reverie:block/ancient_nether_furnace",
+    "down": "end_reverie:block/ancient_nether_furnace"
+  }
+}
