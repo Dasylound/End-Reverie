@@ -1,0 +1,10 @@
+{
+  "type": "end_reverie:ancient_furnace_smelting",
+  "category": "misc",
+  "ingredient": "end_reverie:raw_nether_iron",
+  "result": {
+    "id": "end_reverie:dragon_breath_iron_ingot"
+  },
+  "experience": 0.35,
+  "cookingtime": 200
+}
