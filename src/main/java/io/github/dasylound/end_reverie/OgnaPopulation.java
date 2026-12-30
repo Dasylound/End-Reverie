@@ -75,6 +75,9 @@ public final class OgnaPopulation {
                 double angle = (attempt / 24.0D) * Math.PI * 2.0D + level.random.nextDouble() * 0.2D;
                 int x = origin.getX() + (int) Math.round(Math.cos(angle) * radius);
                 int z = origin.getZ() + (int) Math.round(Math.sin(angle) * radius);
+                // 只探测已经加载的区块：读取未加载区块的方块会触发服务端同步生成区块，
+                // 新图刚进服时会在玩家周围几百格外强制生成大量区块，把主线程卡住几十秒
+                if (!level.hasChunk(x >> 4, z >> 4)) continue;
                 // 生成点放海面下 12 格；isOpenDeepSea 自起点向上检查水柱，
                 // 故从海面下 28 格起查 16 格，确认其下方确有 ≥16 格深水
                 BlockPos pos = new BlockPos(x, sea - 12, z);

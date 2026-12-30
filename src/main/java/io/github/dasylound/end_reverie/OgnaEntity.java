@@ -185,6 +185,7 @@ public class OgnaEntity extends PathfinderMob {
     /** 判断是否为远海：水深至少 minDepth 格，且周围 32 格内没有干燥陆地列 */
     public static boolean isOpenDeepSea(net.minecraft.world.level.ServerLevelAccessor level,
                                         BlockPos pos, int minDepth) {
+        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) return false;
         for (int y = pos.getY(); y < pos.getY() + minDepth && y < level.getHeight(); y++) {
             if (!level.getFluidState(pos.atY(y)).is(FluidTags.WATER)) return false;
         }
@@ -199,6 +200,7 @@ public class OgnaEntity extends PathfinderMob {
 
     private static boolean isDryLandColumn(net.minecraft.world.level.ServerLevelAccessor level,
                                            int x, int z, int seaLevel) {
+        if (!level.hasChunk(x >> 4, z >> 4)) return false;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int y = seaLevel + 2; y >= seaLevel - 6; y--) {
             BlockState state = level.getBlockState(cursor.set(x, y, z));
