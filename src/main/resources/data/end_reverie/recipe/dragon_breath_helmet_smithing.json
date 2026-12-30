@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "end_reverie:dragon_breath_template",
+  "base": "end_reverie:bailing_helmet",
+  "addition": "end_reverie:dragon_breath_iron_ingot",
+  "result": {
+    "id": "end_reverie:dragon_breath_helmet"
+  }
+}

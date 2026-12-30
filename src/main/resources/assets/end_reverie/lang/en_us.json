@@ -262,5 +262,14 @@
   "item.end_reverie.dragon_breath_scale_blade_twin_terror": "Dragon's Breath Scale Blade · Twin Terror",
   "effect.end_reverie.dragon_breath_smolder": "Dragon's Breath Smolder",
   "effect.end_reverie.dragon_breath_field": "Dragon's Breath Corrosion",
-  "entity.end_reverie.dragon_breath_bolt": "Dragon's Breath Bolt"
+  "entity.end_reverie.dragon_breath_bolt": "Dragon's Breath Bolt",
+  "item.end_reverie.dragon_breath_template": "Dragon's Breath Template",
+  "item.end_reverie.dragon_breath_template.applies_to": "Bailing Alloy Armor",
+  "item.end_reverie.dragon_breath_template.ingredients": "Dragon's Breath Iron Ingot",
+  "item.end_reverie.dragon_breath_template.base_slot_description": "Place a piece of Bailing Alloy Armor here",
+  "item.end_reverie.dragon_breath_template.additions_slot_description": "Place a Dragon's Breath Iron Ingot here",
+  "item.end_reverie.dragon_breath_helmet": "Dragon's Breath Alloy Helmet",
+  "item.end_reverie.dragon_breath_chestplate": "Dragon's Breath Alloy Chestplate",
+  "item.end_reverie.dragon_breath_leggings": "Dragon's Breath Alloy Leggings",
+  "item.end_reverie.dragon_breath_boots": "Dragon's Breath Alloy Boots"
 }

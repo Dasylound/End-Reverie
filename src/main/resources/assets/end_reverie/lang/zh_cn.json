@@ -262,5 +262,14 @@
   "item.end_reverie.dragon_breath_scale_blade_twin_terror": "龙息鳞刃·孪生恐惧",
   "effect.end_reverie.dragon_breath_smolder": "龙息阴燃",
   "effect.end_reverie.dragon_breath_field": "龙息侵蚀",
-  "entity.end_reverie.dragon_breath_bolt": "龙息弹"
+  "entity.end_reverie.dragon_breath_bolt": "龙息弹",
+  "item.end_reverie.dragon_breath_template": "龙息模板",
+  "item.end_reverie.dragon_breath_template.applies_to": "百灵合金盔甲",
+  "item.end_reverie.dragon_breath_template.ingredients": "龙息铁锭",
+  "item.end_reverie.dragon_breath_template.base_slot_description": "放入一件百灵合金盔甲",
+  "item.end_reverie.dragon_breath_template.additions_slot_description": "放入龙息铁锭",
+  "item.end_reverie.dragon_breath_helmet": "龙息合金头盔",
+  "item.end_reverie.dragon_breath_chestplate": "龙息合金胸甲",
+  "item.end_reverie.dragon_breath_leggings": "龙息合金护腿",
+  "item.end_reverie.dragon_breath_boots": "龙息合金靴子"
 }

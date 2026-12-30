@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "III",
+    "ITI",
+    "III"
+  ],
+  "key": {
+    "I": "end_reverie:dragon_breath_iron_ingot",
+    "T": "end_reverie:transcendence_template"
+  },
+  "result": {
+    "id": "end_reverie:dragon_breath_template",
+    "count": 1
+  }
+}

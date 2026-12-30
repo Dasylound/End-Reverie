@@ -1152,6 +1152,73 @@ public final class EndReverie {
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("dragon_breath_bolt")))
         );
 
+    // ==================== 龙息模板 + 龙息合金装 ====================
+    // 龙息模板：龙息铁锭围一圈超越模板；用于锻造台把百灵合金装升级为龙息合金装
+    public static final RegistryObject<Item> DRAGON_BREATH_TEMPLATE = ITEMS.register("dragon_breath_template",
+        () -> new SmithingTemplateItem(
+            Component.translatable("item.end_reverie.dragon_breath_template.applies_to"),
+            Component.translatable("item.end_reverie.dragon_breath_template.ingredients"),
+            Component.translatable("item.end_reverie.dragon_breath_template.base_slot_description"),
+            Component.translatable("item.end_reverie.dragon_breath_template.additions_slot_description"),
+            List.of(
+                Identifier.withDefaultNamespace("container/slot/helmet"),
+                Identifier.withDefaultNamespace("container/slot/chestplate"),
+                Identifier.withDefaultNamespace("container/slot/leggings"),
+                Identifier.withDefaultNamespace("container/slot/boots")
+            ),
+            List.of(Identifier.withDefaultNamespace("container/slot/ingot")),
+            new Item.Properties().setId(ITEMS.key("dragon_breath_template"))
+        )
+    );
+    // 龙息合金装修复材料：龙息铁锭
+    public static final TagKey<Item> DRAGON_BREATH_ARMOR_REPAIR =
+        TagKey.create(Registries.ITEM, id("dragon_breath_armor_repair"));
+    public static final ResourceKey<EquipmentAsset> DRAGON_BREATH_EQUIPMENT_ASSET =
+        ResourceKey.create(EquipmentAssets.ROOT_ID, id("dragon_breath"));
+
+    // 百灵合金装基数 74：龙息合金装每部位护甲 +1（6/11/9/6），逐件耐久 +100（914/1284/1210/1062）
+    public static final ArmorMaterial DRAGON_BREATH_ARMOR_MATERIAL = new ArmorMaterial(
+        74,
+        Map.of(
+            ArmorType.BOOTS, 6,
+            ArmorType.LEGGINGS, 9,
+            ArmorType.CHESTPLATE, 11,
+            ArmorType.HELMET, 6,
+            ArmorType.BODY, 23
+        ),
+        30,
+        SoundEvents.ARMOR_EQUIP_NETHERITE,
+        6.0F,
+        0.2F,
+        DRAGON_BREATH_ARMOR_REPAIR,
+        DRAGON_BREATH_EQUIPMENT_ASSET
+    );
+
+    public static final RegistryObject<Item> DRAGON_BREATH_HELMET = ITEMS.register("dragon_breath_helmet",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_breath_helmet"))
+            .humanoidArmor(DRAGON_BREATH_ARMOR_MATERIAL, ArmorType.HELMET)
+            .attributes(DragonBreathArmorEvents.armorAttributes(ArmorType.HELMET, 6))
+            .durability(914).fireResistant())
+    );
+    public static final RegistryObject<Item> DRAGON_BREATH_CHESTPLATE = ITEMS.register("dragon_breath_chestplate",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_breath_chestplate"))
+            .humanoidArmor(DRAGON_BREATH_ARMOR_MATERIAL, ArmorType.CHESTPLATE)
+            .attributes(DragonBreathArmorEvents.armorAttributes(ArmorType.CHESTPLATE, 11))
+            .durability(1284).fireResistant())
+    );
+    public static final RegistryObject<Item> DRAGON_BREATH_LEGGINGS = ITEMS.register("dragon_breath_leggings",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_breath_leggings"))
+            .humanoidArmor(DRAGON_BREATH_ARMOR_MATERIAL, ArmorType.LEGGINGS)
+            .attributes(DragonBreathArmorEvents.armorAttributes(ArmorType.LEGGINGS, 9))
+            .durability(1210).fireResistant())
+    );
+    public static final RegistryObject<Item> DRAGON_BREATH_BOOTS = ITEMS.register("dragon_breath_boots",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_breath_boots"))
+            .humanoidArmor(DRAGON_BREATH_ARMOR_MATERIAL, ArmorType.BOOTS)
+            .attributes(DragonBreathArmorEvents.armorAttributes(ArmorType.BOOTS, 6))
+            .durability(1062).fireResistant())
+    );
+
     // 末影块：影化粉围一圈末地石合成，末狱亘古之炉的主要材料
     public static final RegistryObject<Block> ENDER_BLOCK = BLOCKS.register("ender_block",
         () -> new Block(BlockBehaviour.Properties.of()
@@ -1909,6 +1976,12 @@ public final class EndReverie {
                 // 龙息剑与龙息鳞刃·孪生恐惧
                 output.accept(DRAGON_BREATH_SWORD.get());
                 output.accept(DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR.get());
+                // 龙息模板与龙息合金装
+                output.accept(DRAGON_BREATH_TEMPLATE.get());
+                output.accept(DRAGON_BREATH_HELMET.get());
+                output.accept(DRAGON_BREATH_CHESTPLATE.get());
+                output.accept(DRAGON_BREATH_LEGGINGS.get());
+                output.accept(DRAGON_BREATH_BOOTS.get());
                 // 药水
                 output.accept(AZURE_LIFE_POTION.get());
                 output.accept(BOTTLED_ENDER_SPRITE.get());
@@ -2096,6 +2169,11 @@ public final class EndReverie {
         // 沉重套装：移速 -25%、伤害减半、反磨对手武器耐久、整套 10 点黄血每 2 秒回 1 点
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(HeavyArmorEvents::onPlayerTick);
         LivingHurtEvent.BUS.addListener(HeavyArmorEvents::onLivingHurt);
+        // 龙息合金装：任意部位抗火、每件 2.5% 固定免伤，整套 4 点黄血每 2 秒回 1 点
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(
+            DragonBreathArmorEvents::onPlayerTick);
+        LivingHurtEvent.BUS.addListener(
+            (java.util.function.Predicate<LivingHurtEvent>) DragonBreathArmorEvents::onLivingHurt);
         // 渊海重弓：拉弓定身、重型箭水流、减速/流血/锁定必中、3×3 破坏
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(AbyssalBowEvents::onPlayerTick);
         net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(AbyssalBowEvents::onLevelTick);
