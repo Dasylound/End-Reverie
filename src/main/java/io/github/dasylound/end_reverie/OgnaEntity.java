@@ -217,6 +217,7 @@ public class OgnaEntity extends PathfinderMob {
 
     private static boolean isDryLandColumn(net.minecraft.world.level.ServerLevelAccessor level,
                                            int x, int z, int seaLevel) {
+        if (!level.hasChunk(x >> 4, z >> 4)) return false;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int y = seaLevel + 2; y >= seaLevel - 6; y--) {
             BlockState state = level.getBlockState(cursor.set(x, y, z));

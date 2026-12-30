@@ -34,7 +34,9 @@
     "EndDragonFightCrystalTrackerMixin",
     "TheEndBiomeSourceMixin",
     "StructureTemplateMixin",
-    "EnderDragonKillDropMixin"
+    "EnderDragonKillDropMixin",
+    "LivingEntityMoFluidMixin",
+    "BiomeSnowLineMixin"
   ],
   "client": [
     "SilverFoilMixin",

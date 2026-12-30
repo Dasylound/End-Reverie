@@ -25,21 +25,25 @@ public class EndStoneGateRenderer implements BlockEntityRenderer<EndStoneGateBlo
         BlockEntityRenderer.super.extractRenderState(be, state, partialTick, cameraPos, overlay);
     }
 
+    /** 门板会伸出锚点格 2~3 格，走区块视锥剔除会在贴近时整扇消失，改为全局提交。 */
+    @Override public boolean shouldRenderOffScreen() { return true; }
+
+    @Override public int getViewDistance() { return 96; }
+
     @Override
     public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (state.blockState == null || state.blockState.getValue(EndStoneGateBlock.SLOT) != 0) return;
+        if (state.blockState == null || state.blockState.getValue(EndStoneGateBlock.SLOT) != EndStoneGateBlock.ANCHOR_SLOT) return;
         var facing = state.blockState.getValue(EndStoneGateBlock.FACING);
+        var hinge = state.blockState.getValue(EndStoneGateBlock.HINGE);
         // 门轴位于锚点格靠外的一条竖边，门板从门轴沿 widthDirection 展开 2 格、高 3 格、厚 0.5 格
-        float hingeX = EndStoneGateBlock.hingeX(facing);
-        float hingeZ = EndStoneGateBlock.hingeZ(facing);
-        float yaw = EndStoneGateBlock.facingYaw(facing)
-            + state.blockState.getValue(EndStoneGateBlock.ANGLE) * 45.0F;
+        float hingeX = EndStoneGateBlock.hingeX(facing, hinge);
+        float hingeZ = EndStoneGateBlock.hingeZ(facing, hinge);
+        float yaw = EndStoneGateBlock.rotationDegrees(facing, hinge, state.blockState.getValue(EndStoneGateBlock.ANGLE));
         pose.pushPose();
         pose.translate(hingeX, 0.0F, hingeZ);
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
-        // 模型为 1×1×0.5 格：X 放大到 2 格宽、Y 放大到 3 格高，厚度居中于门板平面
+        // 模型为 1×1×0.5 格：X 放大到 2 格宽、Y 放大到 3 格高；厚度从门轴向后侧展开（不居中，避免贴墙时卡住）
         pose.scale(2.0F, 3.0F, 1.0F);
-        pose.translate(0.0F, 0.0F, -0.25F);
         Minecraft mc = Minecraft.getInstance();
         collector.submitBlockModel(pose, ItemBlockRenderTypes.getRenderType(state.blockState),
             mc.getBlockRenderer().getBlockModel(state.blockState), 1.0F, 1.0F, 1.0F,
