@@ -187,6 +187,9 @@ public final class EndReverie {
         EFFECTS.register("dragon_breath_smolder", DragonBreathSmolderEffect::new);
     public static final RegistryObject<net.minecraft.world.effect.MobEffect> DRAGON_BREATH_FIELD =
         EFFECTS.register("dragon_breath_field", DragonBreathFieldEffect::new);
+    // 龙族伤害（云载瞬间效果）：由原版龙息云每 20 tick 原生结算专属龙族伤害
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> DRAGON_BREATH_DAMAGE =
+        EFFECTS.register("dragon_breath_damage", DragonBreathDamageEffect::new);
     public static final RegistryObject<net.minecraft.world.item.alchemy.Potion> ROOT_POTION =
         POTIONS.register("root_potion", () -> new net.minecraft.world.item.alchemy.Potion(
             "end_reverie.root_potion",
@@ -634,6 +637,10 @@ public final class EndReverie {
     /** 龙族伤害：龙息云、龙息弹、阴燃与龙息附伤的专属独立伤害属性，无视护甲与保护，亡灵照常扣血。 */
     public static final ResourceKey<DamageType> DRAGON_DAMAGE_TYPE =
         ResourceKey.create(Registries.DAMAGE_TYPE, id("dragon_damage"));
+
+    /** 龙族标签：末影龙与海龙欧格娜，享受龙族伤害原值，其他生物吃 1.5 倍。 */
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> DRAGON_TYPE_TAG =
+        net.minecraft.tags.TagKey.create(Registries.ENTITY_TYPE, id("dragon"));
 
     // 紫电绀澜：银矛的下界合金升级，攻速 2.23、耐久 1162、电系伤害
     public static final ToolMaterial VIOLET_SURGE_MATERIAL = new ToolMaterial(
