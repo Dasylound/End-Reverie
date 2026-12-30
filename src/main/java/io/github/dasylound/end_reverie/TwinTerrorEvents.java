@@ -1,6 +1,7 @@
 package io.github.dasylound.end_reverie;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.PowerParticleOption;
 import net.minecraft.server.level.ServerLevel;
@@ -36,7 +37,9 @@ import java.util.UUID;
  * 龙息剑 / 龙息鳞刃·孪生恐惧 全部战斗机制：
  *
  * <p>龙息剑：15 点近战 + 5 点龙息魔法伤害，耐久 1200。
- * <p>孪生恐惧：基础 10 点 × 每次攻击双击、3 秒龙息阴燃（4 点魔法/秒，水牛奶不可清除，
+ * <p>孪生恐惧：基础 10 点 × 每次攻击双击 + 14 点不进面板的龙息魔法伤害
+ * （走 {@code end_reverie:twin_dragon_breath}，无视护甲与保护附魔，确保实吃）、
+ * 3 秒龙息阴燃（4 点魔法/秒，水牛奶不可清除，
  * 携带者对我方使用者伤害 -30%）、右键 5 秒 CD 直线龙息弹 + 10 秒 4×4 龙息（伤害同
  * 末影龙龙息 6 点/秒、移速 -50%、护甲与免伤 -20%、我方免疫、直击额外 10 点）、
  * 下蹲格挡成功消耗 5 点耐久并 5 秒无法再格挡，同时开启 5 秒左/右互斥强化：
@@ -49,6 +52,8 @@ public final class TwinTerrorEvents {
     public static final float DRAGON_SWORD_DAMAGE = 15.0F;
     public static final float DRAGON_SWORD_MAGIC_DAMAGE = 5.0F;
     public static final float TWIN_BASE_DAMAGE = 10.0F;
+    /** 不写进武器面板的 14 点龙息魔法伤害：绕过护甲与保护附魔，必定实吃。 */
+    public static final float TWIN_MAGIC_DAMAGE = 14.0F;
     public static final float BOLT_DIRECT_DAMAGE = 10.0F;
     public static final float ZONE_DAMAGE_PER_SECOND = 6.0F; // 原版末影龙龙息：瞬伤 0 级 = 6
     public static final float BURST_INITIAL_DAMAGE = 60.0F;
@@ -234,6 +239,8 @@ public final class TwinTerrorEvents {
             applySmolder(victim);
             // 每次攻击触发两次攻击效果：第二击 10 点
             bonusHit(level, victim, player, TWIN_BASE_DAMAGE, source);
+            // 面板外 14 点龙息魔法伤害：无视护甲与保护附魔，不受两段近战减伤影响
+            bonusHit(level, victim, player, TWIN_MAGIC_DAMAGE, twinMagicSource(level, player));
             level.sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F),
                 victim.getX(), victim.getY() + victim.getBbHeight() * 0.5D, victim.getZ(),
                 10, 0.4D, 0.5D, 0.4D, 0.015D);
@@ -259,6 +266,14 @@ public final class TwinTerrorEvents {
                 player.getX(), player.getY() + 1.6D, player.getZ(),
                 4, 0.35D, 0.2D, 0.35D, 0.01D);
         }
+    }
+
+    /** 面板外 14 点龙息魔法伤害源：bypasses_armor + bypasses_enchantments，保护附魔挡不住。 */
+    private static DamageSource twinMagicSource(ServerLevel level, Player player) {
+        return new DamageSource(
+            level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
+                .getOrThrow(EndReverie.TWIN_MAGIC_DAMAGE_TYPE),
+            player, player);
     }
 
     /** 施加一次不触发本武器主逻辑的附加伤害，并临时清零无敌时间。 */

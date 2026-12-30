@@ -627,6 +627,10 @@ public final class EndReverie {
     public static final ResourceKey<DamageType> ELECTRIC_DAMAGE =
         ResourceKey.create(Registries.DAMAGE_TYPE, id("electric"));
 
+    /** 孪生恐惧面板外 14 点龙息魔法伤害：经非替换标签绕过护甲与保护附魔，确保实吃。 */
+    public static final ResourceKey<DamageType> TWIN_MAGIC_DAMAGE_TYPE =
+        ResourceKey.create(Registries.DAMAGE_TYPE, id("twin_dragon_breath"));
+
     // 紫电绀澜：银矛的下界合金升级，攻速 2.23、耐久 1162、电系伤害
     public static final ToolMaterial VIOLET_SURGE_MATERIAL = new ToolMaterial(
         BlockTags.INCORRECT_FOR_STONE_TOOL, 320, 5.0F, 2.5F, 18, SILVER_TOOL_MATERIALS
