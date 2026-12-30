@@ -33,7 +33,7 @@ public class DragonBreathSmolderEffect extends MobEffect {
         if (!living.isAlive()) return false;
         if (living instanceof EndermanServantEntity) return false;
         living.hurtServer(level, TwinTerrorEvents.dragonDamageSource(level, null, null),
-            DAMAGE_PER_SECOND + amplifier);
+            TwinTerrorEvents.dragonDamageFor(living, DAMAGE_PER_SECOND + amplifier));
         level.sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F),
             living.getX(), living.getY() + living.getBbHeight() * 0.6D, living.getZ(),
             6, 0.35D, 0.45D, 0.35D, 0.01D);
