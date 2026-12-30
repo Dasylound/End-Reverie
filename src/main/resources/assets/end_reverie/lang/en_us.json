@@ -341,5 +341,8 @@
   "item.end_reverie.dragon_scale_boots": "Dragon Scale Alloy Boots",
   "death.attack.twin_dragon_breath": "%1$s was consumed by the Dragon's Breath magic of [Twin Terror]",
   "death.attack.twin_dragon_breath.player": "You were consumed by %2$s's [Twin Terror] Dragon's Breath magic",
-  "death.attack.twin_dragon_breath.item": "You were consumed by the Dragon's Breath magic of %3$s wielded by %2$s"
+  "death.attack.twin_dragon_breath.item": "You were consumed by the Dragon's Breath magic of %3$s wielded by %2$s",
+  "death.attack.end_reverie.dragon_damage": "%1$s was consumed by dragon damage",
+  "death.attack.end_reverie.dragon_damage.player": "You were consumed by %2$s's dragon damage",
+  "death.attack.end_reverie.dragon_damage.item": "You were consumed by the dragon damage of %3$s wielded by %2$s"
 }

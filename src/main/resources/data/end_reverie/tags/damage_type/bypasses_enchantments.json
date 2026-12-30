@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "end_reverie:twin_dragon_breath"
+    "end_reverie:twin_dragon_breath",
+    "end_reverie:dragon_damage"
   ]
 }

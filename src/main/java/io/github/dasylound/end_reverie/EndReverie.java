@@ -631,6 +631,10 @@ public final class EndReverie {
     public static final ResourceKey<DamageType> TWIN_MAGIC_DAMAGE_TYPE =
         ResourceKey.create(Registries.DAMAGE_TYPE, id("twin_dragon_breath"));
 
+    /** 龙族伤害：龙息云、龙息弹、阴燃与龙息附伤的专属独立伤害属性，无视护甲与保护，亡灵照常扣血。 */
+    public static final ResourceKey<DamageType> DRAGON_DAMAGE_TYPE =
+        ResourceKey.create(Registries.DAMAGE_TYPE, id("dragon_damage"));
+
     // 紫电绀澜：银矛的下界合金升级，攻速 2.23、耐久 1162、电系伤害
     public static final ToolMaterial VIOLET_SURGE_MATERIAL = new ToolMaterial(
         BlockTags.INCORRECT_FOR_STONE_TOOL, 320, 5.0F, 2.5F, 18, SILVER_TOOL_MATERIALS

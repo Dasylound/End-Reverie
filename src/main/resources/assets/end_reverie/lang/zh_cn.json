@@ -341,5 +341,8 @@
   "item.end_reverie.dragon_scale_boots": "龙鳞合金靴子",
   "death.attack.twin_dragon_breath": "%1$s 被【龙息鳞刃·孪生恐惧】的龙息魔法吞噬",
   "death.attack.twin_dragon_breath.player": "你被 %2$s 用【龙息鳞刃·孪生恐惧】的龙息魔法吞噬",
-  "death.attack.twin_dragon_breath.item": "你被 %2$s 用 %3$s 的龙息魔法吞噬"
+  "death.attack.twin_dragon_breath.item": "你被 %2$s 用 %3$s 的龙息魔法吞噬",
+  "death.attack.end_reverie.dragon_damage": "%1$s 被龙族伤害吞噬",
+  "death.attack.end_reverie.dragon_damage.player": "你被 %2$s 的龙族伤害吞噬",
+  "death.attack.end_reverie.dragon_damage.item": "你被 %2$s 用 %3$s 的龙族伤害吞噬"
 }

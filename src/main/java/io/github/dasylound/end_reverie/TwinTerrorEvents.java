@@ -41,8 +41,8 @@ import java.util.UUID;
  * （走 {@code end_reverie:twin_dragon_breath}，无视护甲与保护附魔，确保实吃）、
  * 3 秒龙息阴燃（4 点魔法/秒，水牛奶不可清除，
  * 携带者对我方使用者伤害 -30%）、右键 5 秒 CD 直线龙息弹 + 10 秒原版末影龙龙息云
- * （外观/扩散照搬 DragonFireball，伤害改用 minecraft:dragon_breath 每 20 tick 6 点，
- * 避免原版 HARM 效果对亡灵反转为治疗；半径 3→7 扩张、我方免疫，
+ * （外观/扩散照搬 DragonFireball，伤害走专属 {@code end_reverie:dragon_damage}「龙族伤害」
+ * 每 20 tick 6 点，无视护甲与保护、亡灵照常扣血；半径 3→7 扩张、我方免疫，
  * 另附移速 -50%、护甲与免伤 -20%、直击额外 10 点）、
  * 下蹲格挡成功消耗 5 点耐久并 5 秒无法再格挡，同时开启 5 秒左/右互斥强化：
  * 先左键则每击回 2 血；先右键则龙息弹命中后在 10×10 范围炸出一片杂乱岩浆块，
@@ -57,7 +57,7 @@ public final class TwinTerrorEvents {
     /** 不写进武器面板的 14 点龙息魔法伤害：绕过护甲与保护附魔，必定实吃。 */
     public static final float TWIN_MAGIC_DAMAGE = 14.0F;
     public static final float BOLT_DIRECT_DAMAGE = 10.0F;
-    /** 原版末影龙龙息伤害：每 20 tick 6 点，走 dragon_breath 伤害类型，亡灵同样扣血。 */
+    /** 原版末影龙龙息伤害：每 20 tick 6 点，走专属「龙族伤害」，亡灵同样扣血。 */
     public static final float ZONE_DAMAGE_PER_SECOND = 6.0F;
     public static final float BURST_INITIAL_DAMAGE = 60.0F;
     public static final float BURST_PULSE_DAMAGE = 10.0F;
@@ -185,7 +185,15 @@ public final class TwinTerrorEvents {
         Entity direct = source.getDirectEntity();
         Entity attackerEntity = source.getEntity();
 
-        // 0) 我方单位免疫岩浆爆发铺出的岩浆块（hot_floor 烫脚与点燃）
+        // 0) 我方单位免疫自己铺出的龙息云（龙族伤害由云直接结算，这里做事件层双保险）
+        if (direct instanceof AreaEffectCloud cloud) {
+            ZoneState zone = ZONES.get(cloud.getUUID());
+            if (zone != null && zone.ownerId() != null && isFriendlyTo(zone.ownerId(), victim)) {
+                return true;
+            }
+        }
+
+        // 0b) 我方单位免疫岩浆爆发铺出的岩浆块（hot_floor 烫脚与点燃）
         if ((source.is(DamageTypeTags.BURN_FROM_STEPPING) || source.is(DamageTypeTags.IS_FIRE))
             && isInFriendlyBurst(victim)) {
             return true;
@@ -229,7 +237,8 @@ public final class TwinTerrorEvents {
         ItemStack held = player.getMainHandItem();
         if (held.is(EndReverie.DRAGON_BREATH_SWORD.get())) {
             event.setAmount(DRAGON_SWORD_DAMAGE);
-            bonusHit(level, victim, player, DRAGON_SWORD_MAGIC_DAMAGE, level.damageSources().dragonBreath());
+            bonusHit(level, victim, player, DRAGON_SWORD_MAGIC_DAMAGE,
+                dragonDamageSource(level, player, player));
             level.sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F),
                 victim.getX(), victim.getY() + victim.getBbHeight() * 0.5D, victim.getZ(),
                 10, 0.35D, 0.45D, 0.35D, 0.01D);
@@ -276,6 +285,20 @@ public final class TwinTerrorEvents {
             level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
                 .getOrThrow(EndReverie.TWIN_MAGIC_DAMAGE_TYPE),
             player, player);
+    }
+
+    /**
+     * 专属「龙族伤害」源（{@code end_reverie:dragon_damage}）：
+     * 独立伤害属性、scaling=always、经非替换标签绕过护甲与保护附魔；
+     * 显式携带直击实体与攻击者，不走原版 dragonBreath 通用源，也不经过 HARM 药水的亡灵反转。
+     */
+    public static DamageSource dragonDamageSource(ServerLevel level,
+                                                  @Nullable Entity direct,
+                                                  @Nullable Entity attacker) {
+        return new DamageSource(
+            level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
+                .getOrThrow(EndReverie.DRAGON_DAMAGE_TYPE),
+            direct, attacker);
     }
 
     /** 施加一次不触发本武器主逻辑的附加伤害，并临时清零无敌时间。 */
@@ -340,7 +363,7 @@ public final class TwinTerrorEvents {
         target.invulnerableTime = 0;
         try {
             IN_BONUS_HIT.set(true);
-            target.hurtServer(level, level.damageSources().dragonBreath(), BOLT_DIRECT_DAMAGE);
+            target.hurtServer(level, dragonDamageSource(level, null, player), BOLT_DIRECT_DAMAGE);
         } finally {
             target.invulnerableTime = prev;
             IN_BONUS_HIT.set(false);
@@ -362,7 +385,8 @@ public final class TwinTerrorEvents {
      * 在落点生成原版末影龙龙息云（外观与扩散照搬 DragonFireball.onHit）：
      * DRAGON_BREATH 粒子、半径 3→7 原版速率扩张、potionDurationScale 0.25、持续 10 秒。
      * <p>刻意不挂原版 HARM II 效果：HARM 对亡灵（isInvertedHealAndHarm）会反转为治疗；
-     * 伤害改由 onLevelTick 以 minecraft:dragon_breath 伤害类型统一结算，亡灵照常扣血。
+     * 伤害改由 onLevelTick 以专属「龙族伤害」end_reverie:dragon_damage 统一结算，
+     * 无视护甲与保护附魔，亡灵照常扣血。
      */
     public static void spawnDragonBreathZone(ServerLevel level, Vec3 pos,
                                              @Nullable Entity owner, @Nullable LivingEntity directTarget) {
@@ -493,7 +517,7 @@ public final class TwinTerrorEvents {
 
         BOLT_COOLDOWN.entrySet().removeIf(e -> e.getValue() <= now);
 
-        // 龙息领域：每 20 tick 以 dragon_breath 伤害类型结算 6 点（亡灵同样扣血），并维持减速/破甲 debuff
+        // 龙息领域：每 20 tick 以专属「龙族伤害」结算 6 点（无视护甲/保护，亡灵同样扣血），并维持减速/破甲 debuff
         if (!ZONES.isEmpty()) {
             List<UUID> expired = new ArrayList<>();
             for (ZoneState zone : ZONES.values()) {
@@ -513,11 +537,13 @@ public final class TwinTerrorEvents {
                     double dx = victim.getX() - cloud.getX();
                     double dz = victim.getZ() - cloud.getZ();
                     if (dx * dx + dz * dz > r * r) continue;
+                    Entity ownerEntity = zone.ownerId() == null ? null : level.getEntity(zone.ownerId());
                     int prev = victim.invulnerableTime;
                     victim.invulnerableTime = 0;
                     IN_BONUS_HIT.set(true);
                     try {
-                        victim.hurtServer(level, level.damageSources().dragonBreath(), ZONE_DAMAGE_PER_SECOND);
+                        victim.hurtServer(level, dragonDamageSource(level, cloud, ownerEntity),
+                            ZONE_DAMAGE_PER_SECOND);
                     } finally {
                         victim.invulnerableTime = prev;
                         IN_BONUS_HIT.set(false);
