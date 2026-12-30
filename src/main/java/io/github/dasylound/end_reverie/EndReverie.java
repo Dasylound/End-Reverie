@@ -1219,6 +1219,56 @@ public final class EndReverie {
             .durability(1062).fireResistant())
     );
 
+    // ==================== 龙鳞合金装 ====================
+    // 8 个龙鳞锭围一圈 + 龙息合金任意部位 -> 龙鳞合金装
+    // 龙息套基数 +1 护甲（7/12/10/7）、+50 耐久（964/1334/1260/1112）
+    public static final TagKey<Item> DRAGON_SCALE_ARMOR_REPAIR =
+        TagKey.create(Registries.ITEM, id("dragon_scale_armor_repair"));
+    public static final ResourceKey<EquipmentAsset> DRAGON_SCALE_EQUIPMENT_ASSET =
+        ResourceKey.create(EquipmentAssets.ROOT_ID, id("dragon_scale"));
+
+    public static final ArmorMaterial DRAGON_SCALE_ARMOR_MATERIAL = new ArmorMaterial(
+        79,
+        Map.of(
+            ArmorType.BOOTS, 7,
+            ArmorType.LEGGINGS, 10,
+            ArmorType.CHESTPLATE, 12,
+            ArmorType.HELMET, 7,
+            ArmorType.BODY, 25
+        ),
+        30,
+        SoundEvents.ARMOR_EQUIP_NETHERITE,
+        6.0F,
+        0.2F,
+        DRAGON_SCALE_ARMOR_REPAIR,
+        DRAGON_SCALE_EQUIPMENT_ASSET
+    );
+
+    public static final RegistryObject<Item> DRAGON_SCALE_HELMET = ITEMS.register("dragon_scale_helmet",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_scale_helmet"))
+            .humanoidArmor(DRAGON_SCALE_ARMOR_MATERIAL, ArmorType.HELMET)
+            .attributes(DragonScaleArmorEvents.armorAttributes(ArmorType.HELMET, 7))
+            .durability(964).fireResistant())
+    );
+    public static final RegistryObject<Item> DRAGON_SCALE_CHESTPLATE = ITEMS.register("dragon_scale_chestplate",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_scale_chestplate"))
+            .humanoidArmor(DRAGON_SCALE_ARMOR_MATERIAL, ArmorType.CHESTPLATE)
+            .attributes(DragonScaleArmorEvents.armorAttributes(ArmorType.CHESTPLATE, 12))
+            .durability(1334).fireResistant())
+    );
+    public static final RegistryObject<Item> DRAGON_SCALE_LEGGINGS = ITEMS.register("dragon_scale_leggings",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_scale_leggings"))
+            .humanoidArmor(DRAGON_SCALE_ARMOR_MATERIAL, ArmorType.LEGGINGS)
+            .attributes(DragonScaleArmorEvents.armorAttributes(ArmorType.LEGGINGS, 10))
+            .durability(1260).fireResistant())
+    );
+    public static final RegistryObject<Item> DRAGON_SCALE_BOOTS = ITEMS.register("dragon_scale_boots",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_scale_boots"))
+            .humanoidArmor(DRAGON_SCALE_ARMOR_MATERIAL, ArmorType.BOOTS)
+            .attributes(DragonScaleArmorEvents.armorAttributes(ArmorType.BOOTS, 7))
+            .durability(1112).fireResistant())
+    );
+
     // 末影块：影化粉围一圈末地石合成，末狱亘古之炉的主要材料
     public static final RegistryObject<Block> ENDER_BLOCK = BLOCKS.register("ender_block",
         () -> new Block(BlockBehaviour.Properties.of()
@@ -1982,6 +2032,11 @@ public final class EndReverie {
                 output.accept(DRAGON_BREATH_CHESTPLATE.get());
                 output.accept(DRAGON_BREATH_LEGGINGS.get());
                 output.accept(DRAGON_BREATH_BOOTS.get());
+                // 龙鳞合金装
+                output.accept(DRAGON_SCALE_HELMET.get());
+                output.accept(DRAGON_SCALE_CHESTPLATE.get());
+                output.accept(DRAGON_SCALE_LEGGINGS.get());
+                output.accept(DRAGON_SCALE_BOOTS.get());
                 // 药水
                 output.accept(AZURE_LIFE_POTION.get());
                 output.accept(BOTTLED_ENDER_SPRITE.get());
@@ -2174,6 +2229,13 @@ public final class EndReverie {
             DragonBreathArmorEvents::onPlayerTick);
         LivingHurtEvent.BUS.addListener(
             (java.util.function.Predicate<LivingHurtEvent>) DragonBreathArmorEvents::onLivingHurt);
+        // 龙鳞合金装：每件 5% 固定免伤、抗火、整套 6 点黄血每 2 秒回 1，
+        // 靴子摔落保护 IV、护腿迅捷 I、胸甲荆棘 II、头盔夜视
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(
+            DragonScaleArmorEvents::onPlayerTick);
+        LivingHurtEvent.BUS.addListener(
+            (java.util.function.Predicate<LivingHurtEvent>) DragonScaleArmorEvents::onLivingHurt);
+        LivingHurtEvent.BUS.addListener(DragonScaleArmorEvents::onThornsAttack);
         // 渊海重弓：拉弓定身、重型箭水流、减速/流血/锁定必中、3×3 破坏
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(AbyssalBowEvents::onPlayerTick);
         net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(AbyssalBowEvents::onLevelTick);

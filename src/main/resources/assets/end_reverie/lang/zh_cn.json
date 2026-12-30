@@ -271,5 +271,9 @@
   "item.end_reverie.dragon_breath_helmet": "龙息合金头盔",
   "item.end_reverie.dragon_breath_chestplate": "龙息合金胸甲",
   "item.end_reverie.dragon_breath_leggings": "龙息合金护腿",
-  "item.end_reverie.dragon_breath_boots": "龙息合金靴子"
+  "item.end_reverie.dragon_breath_boots": "龙息合金靴子",
+  "item.end_reverie.dragon_scale_helmet": "龙鳞合金头盔",
+  "item.end_reverie.dragon_scale_chestplate": "龙鳞合金胸甲",
+  "item.end_reverie.dragon_scale_leggings": "龙鳞合金护腿",
+  "item.end_reverie.dragon_scale_boots": "龙鳞合金靴子"
 }
