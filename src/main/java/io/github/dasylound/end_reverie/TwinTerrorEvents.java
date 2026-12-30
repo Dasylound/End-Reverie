@@ -11,7 +11,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -42,7 +41,8 @@ import java.util.UUID;
  * （走 {@code end_reverie:twin_dragon_breath}，无视护甲与保护附魔，确保实吃）、
  * 3 秒龙息阴燃（4 点魔法/秒，水牛奶不可清除，
  * 携带者对我方使用者伤害 -30%）、右键 5 秒 CD 直线龙息弹 + 10 秒原版末影龙龙息云
- * （照搬 DragonFireball：HARM II 6 点/秒、0.25 缩放、半径 3→7 扩张、我方免疫，
+ * （外观/扩散照搬 DragonFireball，伤害改用 minecraft:dragon_breath 每 20 tick 6 点，
+ * 避免原版 HARM 效果对亡灵反转为治疗；半径 3→7 扩张、我方免疫，
  * 另附移速 -50%、护甲与免伤 -20%、直击额外 10 点）、
  * 下蹲格挡成功消耗 5 点耐久并 5 秒无法再格挡，同时开启 5 秒左/右互斥强化：
  * 先左键则每击回 2 血；先右键则龙息弹命中后在 10×10 范围炸出一片杂乱岩浆块，
@@ -57,7 +57,7 @@ public final class TwinTerrorEvents {
     /** 不写进武器面板的 14 点龙息魔法伤害：绕过护甲与保护附魔，必定实吃。 */
     public static final float TWIN_MAGIC_DAMAGE = 14.0F;
     public static final float BOLT_DIRECT_DAMAGE = 10.0F;
-    /** 原版末影龙龙息：HARM II 经 0.5 倍缩放 = 每 20 tick 6 点，由 AreaEffectCloud 原生结算。 */
+    /** 原版末影龙龙息伤害：每 20 tick 6 点，走 dragon_breath 伤害类型，亡灵同样扣血。 */
     public static final float ZONE_DAMAGE_PER_SECOND = 6.0F;
     public static final float BURST_INITIAL_DAMAGE = 60.0F;
     public static final float BURST_PULSE_DAMAGE = 10.0F;
@@ -185,15 +185,7 @@ public final class TwinTerrorEvents {
         Entity direct = source.getDirectEntity();
         Entity attackerEntity = source.getEntity();
 
-        // 0) 原版末影龙龙息云（indirectMagic 的 directEntity 即 AreaEffectCloud）对我方完全免疫
-        if (direct instanceof AreaEffectCloud cloud) {
-            ZoneState zone = ZONES.get(cloud.getUUID());
-            if (zone != null && zone.ownerId() != null && isFriendlyTo(zone.ownerId(), victim)) {
-                return true;
-            }
-        }
-
-        // 0b) 我方单位免疫岩浆爆发铺出的岩浆块（hot_floor 烫脚与点燃）
+        // 0) 我方单位免疫岩浆爆发铺出的岩浆块（hot_floor 烫脚与点燃）
         if ((source.is(DamageTypeTags.BURN_FROM_STEPPING) || source.is(DamageTypeTags.IS_FIRE))
             && isInFriendlyBurst(victim)) {
             return true;
@@ -367,9 +359,10 @@ public final class TwinTerrorEvents {
     // ==================== 原版末影龙龙息云 ====================
 
     /**
-     * 在落点生成原版末影龙龙息云（完全照搬 DragonFireball.onHit 配方）：
-     * DRAGON_BREATH 粒子、半径 3→7 扩张、potionDurationScale 0.25、HARM II 瞬伤
-     * （每 20 tick 实打 6 点），持续 10 秒；我方免疫由 onLivingHurt 裁决。
+     * 在落点生成原版末影龙龙息云（外观与扩散照搬 DragonFireball.onHit）：
+     * DRAGON_BREATH 粒子、半径 3→7 原版速率扩张、potionDurationScale 0.25、持续 10 秒。
+     * <p>刻意不挂原版 HARM II 效果：HARM 对亡灵（isInvertedHealAndHarm）会反转为治疗；
+     * 伤害改由 onLevelTick 以 minecraft:dragon_breath 伤害类型统一结算，亡灵照常扣血。
      */
     public static void spawnDragonBreathZone(ServerLevel level, Vec3 pos,
                                              @Nullable Entity owner, @Nullable LivingEntity directTarget) {
@@ -378,11 +371,10 @@ public final class TwinTerrorEvents {
         cloud.setCustomParticle(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F));
         cloud.setRadius(3.0F);
         cloud.setDuration(ZONE_DURATION_TICKS);
-        cloud.setWaitTime(0); // 与 ZONES 的 10 秒免疫窗口严格对齐
+        cloud.setWaitTime(0); // 与 ZONES 的 10 秒结算窗口严格对齐
         // 照搬原版 600 tick 涨至 7 格的扩散速率，10 秒内半径 3 → 4.33
         cloud.setRadiusPerTick((7.0F - cloud.getRadius()) / 600.0F);
         cloud.setPotionDurationScale(0.25F);
-        cloud.addEffect(new MobEffectInstance(MobEffects.INSTANT_DAMAGE, 1, 1));
         level.addFreshEntity(cloud);
         ZONES.put(cloud.getUUID(), new ZoneState(
             cloud.getUUID(), owner == null ? null : owner.getUUID(),
@@ -501,7 +493,7 @@ public final class TwinTerrorEvents {
 
         BOLT_COOLDOWN.entrySet().removeIf(e -> e.getValue() <= now);
 
-        // 龙息领域：伤害完全交给原版 AreaEffectCloud 原生结算，这里只维护过期与减速/破甲 debuff
+        // 龙息领域：每 20 tick 以 dragon_breath 伤害类型结算 6 点（亡灵同样扣血），并维持减速/破甲 debuff
         if (!ZONES.isEmpty()) {
             List<UUID> expired = new ArrayList<>();
             for (ZoneState zone : ZONES.values()) {
@@ -521,6 +513,15 @@ public final class TwinTerrorEvents {
                     double dx = victim.getX() - cloud.getX();
                     double dz = victim.getZ() - cloud.getZ();
                     if (dx * dx + dz * dz > r * r) continue;
+                    int prev = victim.invulnerableTime;
+                    victim.invulnerableTime = 0;
+                    IN_BONUS_HIT.set(true);
+                    try {
+                        victim.hurtServer(level, level.damageSources().dragonBreath(), ZONE_DAMAGE_PER_SECOND);
+                    } finally {
+                        victim.invulnerableTime = prev;
+                        IN_BONUS_HIT.set(false);
+                    }
                     victim.addEffect(new MobEffectInstance(
                         EndReverie.DRAGON_BREATH_FIELD.getHolder().orElseThrow(),
                         25, 0, false, true));
