@@ -1578,6 +1578,7 @@ public final class EndReverie {
             .mapColor(MapColor.STONE)
             .strength(1.5F)
             .sound(net.minecraft.world.level.block.SoundType.STONE)
+            .noOcclusion()
             .requiresCorrectToolForDrops())
     );
     public static final RegistryObject<Item> END_STONE_GATE_ITEM = ITEMS.register("end_stone_gate",
@@ -2586,7 +2587,7 @@ public final class EndReverie {
             (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) event -> {
                 if (event.getLevel().isClientSide() || event.getEntity().isCrouching()) return false;
                 return EndStoneGateBlock.rotateGate(event.getLevel(), event.getPos(),
-                    event.getLevel().getBlockState(event.getPos()));
+                    event.getLevel().getBlockState(event.getPos()), event.getEntity());
             });
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);

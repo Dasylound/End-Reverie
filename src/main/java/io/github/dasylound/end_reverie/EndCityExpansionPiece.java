@@ -28,6 +28,7 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -424,16 +425,24 @@ public class EndCityExpansionPiece extends StructurePiece {
                 }
             }
         }
-        // 末地石大门：每扇 3 高 × 2 宽，门轴在右侧列，朝南沿 -X 展开
-        BlockState gate = EndReverie.END_STONE_GATE_BLOCK.get().defaultBlockState()
-            .setValue(EndStoneGateBlock.FACING, Direction.SOUTH);
-        int[] hinges = doorCount == 2 ? new int[]{1, 4} : new int[]{1};
-        for (int hinge : hinges) {
-            for (int row = 0; row < 3; row++) {
-                for (int col = 0; col < 2; col++) {
-                    set(level, chunkBox, new BlockPos(cx + hinge - col, floorY + 1 + row, cz + L),
-                        gate.setValue(EndStoneGateBlock.SLOT, row * 2 + col));
-                }
+        // 末地石大门：每扇 3 高 × 2 宽。单扇为 RIGHT 铰链；两扇时左门 LEFT、右门 RIGHT，自动配对对称开合
+        BlockState gate = EndReverie.END_STONE_GATE_BLOCK.get().defaultBlockState();
+        int[] gateAnchors = doorCount == 2 ? new int[]{0, 4} : new int[]{1};
+        DoorHingeSide[] gateHinges = doorCount == 2
+            ? new DoorHingeSide[]{DoorHingeSide.LEFT, DoorHingeSide.RIGHT}
+            : new DoorHingeSide[]{DoorHingeSide.RIGHT};
+        for (int gi = 0; gi < gateAnchors.length; gi++) {
+            BlockPos anchor = new BlockPos(cx + gateAnchors[gi], floorY + 1, cz + L);
+            DoorHingeSide hinge = gateHinges[gi];
+            for (BlockPos p : EndStoneGateBlock.occupiedPositions(anchor, Direction.SOUTH, hinge, 0)) {
+                int row = p.getY() - anchor.getY();
+                int dx = p.getX() - anchor.getX();
+                int dz = p.getZ() - anchor.getZ();
+                set(level, chunkBox, p, gate
+                    .setValue(EndStoneGateBlock.FACING, Direction.SOUTH)
+                    .setValue(EndStoneGateBlock.HINGE, hinge)
+                    .setValue(EndStoneGateBlock.SLOT,
+                        EndStoneGateBlock.encodeSlot(row, dx, dz)));
             }
         }
         // 梯子：两层时靠西墙内侧连通二层
@@ -465,9 +474,10 @@ public class EndCityExpansionPiece extends StructurePiece {
         }
         set(level, chunkBox, new BlockPos(cx, roofY - 1, cz), lamp);
         // 门口台阶
-        for (int hinge : hinges) {
-            set(level, chunkBox, new BlockPos(cx + hinge - 1, floorY, cz + L + 1), stone);
-            set(level, chunkBox, new BlockPos(cx + hinge - 1, floorY - 1, cz + L + 1), stone);
+        int[] stepOffsets = doorCount == 2 ? new int[]{0, 3} : new int[]{0};
+        for (int sx : stepOffsets) {
+            set(level, chunkBox, new BlockPos(cx + sx, floorY, cz + L + 1), stone);
+            set(level, chunkBox, new BlockPos(cx + sx, floorY - 1, cz + L + 1), stone);
         }
         // 室内随机 0~5 个容器：箱子/木桶，最多一个末影箱或潜影盒，位置随机
         placeRandomContainers(level, chunkBox, cx, floorY, cz, W, L, H, floors, rnd);
