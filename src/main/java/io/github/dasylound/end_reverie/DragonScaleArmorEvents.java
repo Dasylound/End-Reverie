@@ -44,9 +44,9 @@ public final class DragonScaleArmorEvents {
 
     private static final float ABSORPTION_PER_REGEN = 1.0F;
     private static final int REGEN_INTERVAL_TICKS = 40; // 2 秒
-    /** 头盔夜视一次给足 15 秒，仅在剩余不足 3 秒时续期，杜绝每 tick 覆盖造成画面闪烁。 */
+    /** 头盔夜视一次给足 15 秒，剩余降到 14 秒即续回 15 秒，始终停在满时长杜绝闪烁。 */
     private static final int ARMOR_EFFECT_DURATION = 300;
-    private static final int EFFECT_REFRESH_THRESHOLD = 60;
+    private static final int EFFECT_REFRESH_THRESHOLD = 280;
 
     private static final AttributeModifier ABSORPTION_CAP = new AttributeModifier(
         EndReverie.id("dragon_scale_armor.absorption_cap"), MAX_ABSORPTION,
@@ -103,7 +103,7 @@ public final class DragonScaleArmorEvents {
         }
     }
 
-    /** 装备效果续期：仅在缺失或剩余不足 3 秒时补到 15 秒，避免每 tick 重发同步包让客户端画面闪烁。 */
+    /** 装备效果续期：剩余降到 14 秒就补回 15 秒，效果始终维持高位，客户端画面不闪。 */
     private static void refreshArmorEffect(Player player, Holder<MobEffect> effect) {
         MobEffectInstance current = player.getEffect(effect);
         if (current != null && current.getDuration() > EFFECT_REFRESH_THRESHOLD) return;
