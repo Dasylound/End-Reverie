@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.AreaEffectCloud;
@@ -39,7 +40,9 @@ import java.util.UUID;
  * 携带者对我方使用者伤害 -30%）、右键 5 秒 CD 直线龙息弹 + 10 秒 4×4 龙息（伤害同
  * 末影龙龙息 6 点/秒、移速 -50%、护甲与免伤 -20%、我方免疫、直击额外 10 点）、
  * 下蹲格挡成功消耗 5 点耐久并 5 秒无法再格挡，同时开启 5 秒左/右互斥强化：
- * 先左键则每击回 2 血；先右键则龙息弹命中后地下钻出岩浆块龙头造成 60 点伤害。
+ * 先左键则每击回 2 血；先右键则龙息弹命中后在 10×10 范围炸出一片杂乱岩浆块，
+ * 伴随保留的末影龙龙吟，2 秒内快速成形又快速消散，区域内敌人先吃 60 点爆发伤害，
+ * 再受两次 10 点余波伤害，我方单位完全免疫岩浆块与爆发伤害。
  */
 public final class TwinTerrorEvents {
 
@@ -48,7 +51,8 @@ public final class TwinTerrorEvents {
     public static final float TWIN_BASE_DAMAGE = 10.0F;
     public static final float BOLT_DIRECT_DAMAGE = 10.0F;
     public static final float ZONE_DAMAGE_PER_SECOND = 6.0F; // 原版末影龙龙息：瞬伤 0 级 = 6
-    public static final float BITE_DAMAGE = 60.0F;
+    public static final float BURST_INITIAL_DAMAGE = 60.0F;
+    public static final float BURST_PULSE_DAMAGE = 10.0F;
     public static final float SMOLDER_DAMAGE_REDUCTION = 0.30F;
     public static final float ZONE_DAMAGE_WEAKEN = 0.20F;
     public static final float GUARD_HEAL = 2.0F;
@@ -59,7 +63,9 @@ public final class TwinTerrorEvents {
     public static final int GUARD_DURABILITY_COST = 5;
     public static final int ZONE_DURATION_TICKS = 200;  // 10 秒
     public static final int ZONE_HALF_WIDTH = 2;        // 4×4
-    public static final int BITE_TICKS = 34;
+    public static final int BURST_HALF_WIDTH = 5;       // 10×10
+    public static final int BURST_BLOCKS = 56;          // 杂乱散布的岩浆块数量
+    public static final int BURST_TICKS = 40;           // 2 秒存续（快速成形 + 快速消散）
 
     private static final int CHOICE_NONE = 0;
     private static final int CHOICE_LEFT = 1;
@@ -68,14 +74,40 @@ public final class TwinTerrorEvents {
     /** 玩家格挡冷却 / 强化窗口 / 左右选择（互斥）。 */
     private record GuardState(long cooldownUntil, long empowerUntil, int choice) {}
     private record ZoneState(UUID cloudId, UUID ownerId, Vec3 center, long expireTick) {}
-    private record BiteState(UUID ownerId, LivingEntity target, long startTick,
-                             Map<BlockPos, BlockState> original, List<BlockPos> parts,
-                             boolean bitten) {}
+
+    /** 一次 10×10 岩浆块爆发：分三波骤起、两波余波伤害、三波速退并完整还原地形。 */
+    private static final class MagmaBurst {
+        final UUID ownerId;
+        final Vec3 center;
+        final long startTick;
+        final Map<BlockPos, BlockState> original = new LinkedHashMap<>();
+        final List<BlockPos> wave0 = new ArrayList<>();
+        final List<BlockPos> wave1 = new ArrayList<>();
+        final List<BlockPos> wave2 = new ArrayList<>();
+        boolean wave1Placed;
+        boolean wave2Placed;
+        boolean pulse1Done;
+        boolean pulse2Done;
+        boolean wave0Cleared;
+        boolean wave1Cleared;
+
+        MagmaBurst(UUID ownerId, Vec3 center, long startTick) {
+            this.ownerId = ownerId;
+            this.center = center;
+            this.startTick = startTick;
+        }
+
+        AABB area() {
+            return new AABB(
+                center.x - BURST_HALF_WIDTH, center.y - 2.0D, center.z - BURST_HALF_WIDTH,
+                center.x + BURST_HALF_WIDTH, center.y + 4.0D, center.z + BURST_HALF_WIDTH);
+        }
+    }
 
     private static final Map<UUID, Long> BOLT_COOLDOWN = new HashMap<>();
     private static final Map<UUID, GuardState> GUARDS = new HashMap<>();
     private static final Map<UUID, ZoneState> ZONES = new LinkedHashMap<>();
-    private static final List<BiteState> BITES = new ArrayList<>();
+    private static final List<MagmaBurst> BURSTS = new ArrayList<>();
     /** 防止额外双击 / 龙息附伤递归触发本监听器。 */
     private static final ThreadLocal<Boolean> IN_BONUS_HIT = ThreadLocal.withInitial(() -> false);
 
@@ -108,6 +140,16 @@ public final class TwinTerrorEvents {
         return false;
     }
 
+    /** 判断生物是否站在「自己所属那一方」的岩浆爆发区域内。 */
+    private static boolean isInFriendlyBurst(LivingEntity victim) {
+        for (MagmaBurst burst : BURSTS) {
+            if (isFriendlyTo(burst.ownerId, victim) && burst.area().contains(victim.position())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean isHoldingTwin(Player player) {
         return player.getMainHandItem().is(EndReverie.DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR.get())
             || player.getOffhandItem().is(EndReverie.DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR.get());
@@ -135,6 +177,12 @@ public final class TwinTerrorEvents {
         DamageSource source = event.getSource();
         Entity direct = source.getDirectEntity();
         Entity attackerEntity = source.getEntity();
+
+        // 0) 我方单位免疫岩浆爆发铺出的岩浆块（hot_floor 烫脚与点燃）
+        if ((source.is(DamageTypeTags.BURN_FROM_STEPPING) || source.is(DamageTypeTags.IS_FIRE))
+            && isInFriendlyBurst(victim)) {
+            return true;
+        }
 
         // 1) 携带龙息阴燃的敌人，对孪生恐惧使用者造成的伤害减少 30%
         if (victim instanceof Player vp && isHoldingTwin(vp)
@@ -190,7 +238,7 @@ public final class TwinTerrorEvents {
                 victim.getX(), victim.getY() + victim.getBbHeight() * 0.5D, victim.getZ(),
                 10, 0.4D, 0.5D, 0.4D, 0.015D);
 
-            // 格挡强化互斥：先左键则锁定左键回血，先右键则锁定右键龙头
+            // 格挡强化互斥：先左键则锁定左键回血，先右键则锁定右键岩浆爆发
             GuardState st = GUARDS.get(player.getUUID());
             if (st != null && now < st.empowerUntil()) {
                 if (st.choice() == CHOICE_NONE) {
@@ -266,7 +314,7 @@ public final class TwinTerrorEvents {
         return true;
     }
 
-    /** 龙息弹直击敌人：额外 10 点伤害；若处于右键强化态，再唤岩浆龙头咬击 60 点。 */
+    /** 龙息弹直击敌人：额外 10 点伤害；若处于右键强化态，再唤 10×10 岩浆块爆发。 */
     public static void onBoltDirectHit(ServerLevel level, LivingEntity target, @Nullable Entity owner) {
         if (!(owner instanceof Player player)) return;
         if (isFriendlyTo(player.getUUID(), target)) return;
@@ -285,9 +333,9 @@ public final class TwinTerrorEvents {
         if (st == null || level.getGameTime() >= st.empowerUntil()) return;
         if (st.choice() == CHOICE_NONE) {
             GUARDS.put(player.getUUID(), new GuardState(st.cooldownUntil(), st.empowerUntil(), CHOICE_RIGHT));
-            spawnMagmaDragonBite(level, player, target);
+            spawnMagmaBurst(level, player, target);
         } else if (st.choice() == CHOICE_RIGHT) {
-            spawnMagmaDragonBite(level, player, target);
+            spawnMagmaBurst(level, player, target);
         }
     }
 
@@ -308,71 +356,111 @@ public final class TwinTerrorEvents {
             pos, level.getGameTime() + ZONE_DURATION_TICKS));
     }
 
-    // ==================== 岩浆块龙头咬击 ====================
+    // ==================== 10×10 杂乱岩浆块爆发（2 秒） ====================
 
-    /** 从目标脚下分三段钻出岩浆块组成的龙头，咬住目标造成 60 点伤害后退散。 */
-    private static void spawnMagmaDragonBite(ServerLevel level, Player owner, LivingEntity target) {
+    /**
+     * 目标周围 10×10 范围骤然炸出一片杂乱岩浆块（不再是龙首造型）：
+     * 起手对区域内敌人造成 60 点伤害并伴末影龙龙吟，存续 2 秒内再来两次 10 点余波；
+     * 岩浆块分三波快速成形、三波快速消散并完整还原地形，我方完全免疫。
+     */
+    private static void spawnMagmaBurst(ServerLevel level, Player owner, LivingEntity target) {
         Vec3 t = target.position();
-        Vec3 look = owner.getViewVector(1.0F);
-        int fx = Math.abs(look.x) >= Math.abs(look.z) ? (look.x >= 0 ? 1 : -1) : 0;
-        int fz = fx == 0 ? (look.z >= 0 ? 1 : -1) : 0;
-        int sx = -fz, sz = fx;
-        int baseY = BlockPos.containing(t).getY();
+        BlockPos centerPos = BlockPos.containing(t);
+        RandomSource rnd = level.getRandom();
 
-        List<BlockPos> parts = new ArrayList<>();
-        // 第 0 段：颈部（自地下向上）
-        for (int dy = -3; dy <= -1; dy++) {
-            parts.add(new BlockPos((int) t.x, baseY + dy, (int) t.z));
+        List<BlockPos> candidates = new ArrayList<>();
+        for (int dx = -BURST_HALF_WIDTH; dx < BURST_HALF_WIDTH; dx++) {
+            for (int dz = -BURST_HALF_WIDTH; dz < BURST_HALF_WIDTH; dz++) {
+                int x = centerPos.getX() + dx;
+                int z = centerPos.getZ() + dz;
+                int y = findGroundY(level, x, centerPos.getY(), z, rnd);
+                if (y != Integer.MIN_VALUE) candidates.add(new BlockPos(x, y, z));
+            }
         }
-        // 第 1 段：头颅、双角与吻部
-        parts.add(new BlockPos((int) t.x, baseY, (int) t.z));
-        parts.add(new BlockPos((int) t.x + sx, baseY, (int) t.z + sz));
-        parts.add(new BlockPos((int) t.x - sx, baseY, (int) t.z - sz));
-        parts.add(new BlockPos((int) t.x + sx, baseY + 1, (int) t.z + sz));
-        parts.add(new BlockPos((int) t.x - sx, baseY + 1, (int) t.z - sz));
-        parts.add(new BlockPos((int) t.x + fx, baseY, (int) t.z + fz));
-        parts.add(new BlockPos((int) t.x + fx * 2, baseY, (int) t.z + fz * 2));
-        parts.add(new BlockPos((int) t.x + sx * 2 + fx, baseY + 2, (int) t.z + sz * 2 + fz));
-        parts.add(new BlockPos((int) t.x - sx * 2 + fx, baseY + 2, (int) t.z - sz * 2 + fz));
-        // 第 2 段：合拢的下颚
-        parts.add(new BlockPos((int) t.x + fx, baseY - 1, (int) t.z + fz));
-        parts.add(new BlockPos((int) t.x + fx * 2, baseY - 1, (int) t.z + fz * 2));
-        parts.add(new BlockPos((int) t.x + sx, baseY - 1, (int) t.z + sz));
-        parts.add(new BlockPos((int) t.x - sx, baseY - 1, (int) t.z - sz));
-
-        Map<BlockPos, BlockState> original = new LinkedHashMap<>();
-        long now = level.getGameTime();
-        BITES.add(new BiteState(owner.getUUID(), target, now, original, parts, false));
-        endBiteStage(level, BITES.get(BITES.size() - 1), 0);
+        // Fisher-Yates 洗牌后取子集，高低错落，形成「一堆杂乱的岩浆块」而非整齐方阵
+        for (int i = candidates.size() - 1; i > 0; i--) {
+            int j = rnd.nextInt(i + 1);
+            BlockPos tmp = candidates.get(i);
+            candidates.set(i, candidates.get(j));
+            candidates.set(j, tmp);
+        }
+        int count = Math.min(BURST_BLOCKS, candidates.size());
+        MagmaBurst burst = new MagmaBurst(owner.getUUID(), t, level.getGameTime());
+        for (int i = 0; i < count; i++) {
+            List<BlockPos> wave = i % 3 == 0 ? burst.wave0 : (i % 3 == 1 ? burst.wave1 : burst.wave2);
+            wave.add(candidates.get(i));
+        }
+        BURSTS.add(burst);
+        placeWave(level, burst, burst.wave0);
+        applyBurstDamage(level, burst, BURST_INITIAL_DAMAGE);
+        level.sendParticles(ParticleTypes.FLAME,
+            t.x, t.y + 0.8D, t.z, 48, 4.5D, 1.5D, 4.5D, 0.05D);
         level.playSound(null, t.x, t.y, t.z,
             SoundEvents.EVOKER_FANGS_ATTACK, SoundSource.PLAYERS, 1.0F, 0.6F);
+        // 保留用户认可的龙吟声：末影龙咆哮
+        level.playSound(null, t.x, t.y, t.z,
+            SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.0F, 0.7F);
     }
 
-    /** 逐段放置岩浆块，并保存原方块状态以便退场时完整还原地形。 */
-    private static void endBiteStage(ServerLevel level, BiteState bite, int stage) {
-        int from = stage == 0 ? 0 : stage == 1 ? 3 : 10;
-        int to = stage == 0 ? 3 : stage == 1 ? 10 : bite.parts().size();
-        for (int i = from; i < to; i++) {
-            BlockPos pos = bite.parts().get(i);
-            if (bite.original().containsKey(pos)) continue;
+    /** 在目标附近上下 2~3 格找可安全替换的实心地面，并随机抬高 0~1 格制造参差感。 */
+    private static int findGroundY(ServerLevel level, int x, int centerY, int z, RandomSource rnd) {
+        for (int dy = 2; dy >= -3; dy--) {
+            BlockState st = level.getBlockState(new BlockPos(x, centerY + dy, z));
+            if (st.isAir() || st.is(Blocks.LAVA) || st.is(Blocks.WATER)) continue;
+            if (st.isSolid()) {
+                if (st.hasBlockEntity() || st.is(Blocks.BEDROCK) || st.is(Blocks.BARRIER)
+                    || st.is(Blocks.END_PORTAL_FRAME) || st.is(Blocks.COMMAND_BLOCK)) {
+                    return Integer.MIN_VALUE;
+                }
+                return centerY + dy + (rnd.nextFloat() < 0.38F ? 1 : 0);
+            }
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    /** 放置一波岩浆块，并保存原方块状态以便退场时完整还原地形。 */
+    private static void placeWave(ServerLevel level, MagmaBurst burst, List<BlockPos> wave) {
+        for (BlockPos pos : wave) {
+            if (burst.original.containsKey(pos)) continue;
             BlockState old = level.getBlockState(pos);
-            if (old.is(Blocks.BEDROCK) || old.is(Blocks.END_PORTAL_FRAME)
+            if (old.hasBlockEntity() || old.is(Blocks.BEDROCK) || old.is(Blocks.END_PORTAL_FRAME)
                 || old.is(Blocks.COMMAND_BLOCK) || old.is(Blocks.BARRIER)) continue;
-            bite.original().put(pos, old);
+            burst.original.put(pos, old);
             level.setBlock(pos, Blocks.MAGMA_BLOCK.defaultBlockState(), 3);
         }
     }
 
-    private static void restoreBite(ServerLevel level, BiteState bite) {
-        for (Map.Entry<BlockPos, BlockState> e : bite.original().entrySet()) {
-            level.setBlock(e.getKey(), e.getValue(), 3);
+    /** 快速消散一波岩浆块，还原那一波的原方块。 */
+    private static void clearWave(ServerLevel level, MagmaBurst burst, List<BlockPos> wave) {
+        for (BlockPos pos : wave) {
+            BlockState old = burst.original.get(pos);
+            if (old != null) level.setBlock(pos, old, 3);
         }
-        bite.original().clear();
+    }
+
+    /** 对 10×10 区域内所有非我方生物结算一次爆发伤害，并迸出火焰粒子。 */
+    private static void applyBurstDamage(ServerLevel level, MagmaBurst burst, float amount) {
+        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, burst.area())) {
+            if (!victim.isAlive() || victim.isInvulnerable()) continue;
+            if (isFriendlyTo(burst.ownerId, victim)) continue;
+            int prev = victim.invulnerableTime;
+            victim.invulnerableTime = 0;
+            IN_BONUS_HIT.set(true);
+            try {
+                victim.hurtServer(level, level.damageSources().magic(), amount);
+            } finally {
+                victim.invulnerableTime = prev;
+                IN_BONUS_HIT.set(false);
+            }
+            level.sendParticles(ParticleTypes.FLAME,
+                victim.getX(), victim.getY() + 0.8D, victim.getZ(),
+                14, 0.7D, 0.9D, 0.7D, 0.02D);
+        }
     }
 
     // ==================== 逐 tick 驱动 ====================
 
-    /** 服务端tick：维护龙息领域伤害/削弱、岩浆龙头动画与过期状态清理。 */
+    /** 服务端tick：维护龙息领域伤害/削弱、10×10 岩浆块爆发与过期状态清理。 */
     public static void onLevelTick(TickEvent.LevelTickEvent.Post event) {
         if (event.side() != net.minecraftforge.fml.LogicalSide.SERVER) return;
         if (!(event.level() instanceof ServerLevel level)) return;
@@ -411,38 +499,45 @@ public final class TwinTerrorEvents {
             for (UUID id : expired) ZONES.remove(id);
         }
 
-        // 免伤减弱：统一通过 LivingHurtEvent 在敌人受击时放大 20%
-        for (int i = BITES.size() - 1; i >= 0; i--) {
-            BiteState bite = BITES.get(i);
-            long age = now - bite.startTick();
-            if (age == 8) {
-                endBiteStage(level, bite, 1);
-            } else if (age == 14 && !bite.bitten()) {
-                endBiteStage(level, bite, 2);
-                LivingEntity target = bite.target();
-                if (target != null && target.isAlive()
-                    && !isFriendlyTo(bite.ownerId(), target)) {
-                    int prev = target.invulnerableTime;
-                    target.invulnerableTime = 0;
-                    IN_BONUS_HIT.set(true);
-                    try {
-                        target.hurtServer(level, level.damageSources().magic(), BITE_DAMAGE);
-                    } finally {
-                        target.invulnerableTime = prev;
-                        IN_BONUS_HIT.set(false);
-                    }
-                    level.sendParticles(ParticleTypes.FLAME,
-                        target.getX(), target.getY() + 0.8D, target.getZ(),
-                        32, 1.0D, 1.0D, 1.0D, 0.03D);
-                    level.playSound(null, target.getX(), target.getY(), target.getZ(),
-                        SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.0F, 0.7F);
+        // 10×10 岩浆块爆发：0.25s / 0.5s 续成形，0.7s / 1.4s 各一次 10 点余波，
+        // 1.6s / 1.8s / 2.0s 三波速退；我方在区域内始终熄灭余火
+        for (int i = BURSTS.size() - 1; i >= 0; i--) {
+            MagmaBurst burst = BURSTS.get(i);
+            long age = now - burst.startTick;
+            if (!burst.wave1Placed && age >= 5) {
+                placeWave(level, burst, burst.wave1);
+                burst.wave1Placed = true;
+            }
+            if (!burst.wave2Placed && age >= 10) {
+                placeWave(level, burst, burst.wave2);
+                burst.wave2Placed = true;
+            }
+            if (!burst.pulse1Done && age >= 14) {
+                applyBurstDamage(level, burst, BURST_PULSE_DAMAGE);
+                burst.pulse1Done = true;
+            }
+            if (!burst.pulse2Done && age >= 28) {
+                applyBurstDamage(level, burst, BURST_PULSE_DAMAGE);
+                burst.pulse2Done = true;
+            }
+            if (!burst.wave0Cleared && age >= 32) {
+                clearWave(level, burst, burst.wave0);
+                burst.wave0Cleared = true;
+            }
+            if (!burst.wave1Cleared && age >= 36) {
+                clearWave(level, burst, burst.wave1);
+                burst.wave1Cleared = true;
+            }
+            if (age >= BURST_TICKS) {
+                for (Map.Entry<BlockPos, BlockState> e : burst.original.entrySet()) {
+                    level.setBlock(e.getKey(), e.getValue(), 3);
                 }
-                BITES.set(i, new BiteState(
-                    bite.ownerId(), bite.target(), bite.startTick(),
-                    bite.original(), bite.parts(), true));
-            } else if (age >= BITE_TICKS) {
-                restoreBite(level, bite);
-                BITES.remove(i);
+                burst.original.clear();
+                BURSTS.remove(i);
+                continue;
+            }
+            for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, burst.area())) {
+                if (isFriendlyTo(burst.ownerId, living)) living.setRemainingFireTicks(0);
             }
         }
     }
