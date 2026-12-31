@@ -3,8 +3,8 @@
   "input": {
     "type": "minecraft:add",
     "argument1": "end_reverie:base_offset",
-    "argument2": "end_reverie:mountain_height"
+    "argument2": "end_reverie:mountain_boost"
   },
   "min": -2.5,
-  "max": 3.55
+  "max": 1.5
 }

@@ -62,7 +62,9 @@ public class QuenchTableBlock extends Block implements EntityBlock {
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
-        if (state.getValue(HALF) == DoubleBlockHalf.LOWER && !level.isClientSide()) {
+        // 像门/床一样一次放好两格：客户端也直接补上半格，避免先看到单格再等服务器同步补上
+        if (state.getValue(HALF) == DoubleBlockHalf.LOWER
+                && level.getBlockState(pos.above()).canBeReplaced()) {
             level.setBlock(pos.above(), defaultBlockState().setValue(HALF, DoubleBlockHalf.UPPER), 3);
         }
     }

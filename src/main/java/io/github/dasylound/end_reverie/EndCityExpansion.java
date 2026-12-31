@@ -28,7 +28,13 @@ import java.util.Set;
  * 新生成的模板里 Chest 标记由原版 EndCityPiece 自动塞入 END_CITY_TREASURY 战利品。
  */
 public final class EndCityExpansion {
-    private static final int MAX_DEPTH = 10;
+    private static final int MAX_DEPTH = 8;
+    /** 末地最高可建 y=255，扩建片段顶面超过该高度就不再生成，避免塔楼/大殿顶到限高被截断。 */
+    private static final int MAX_CITY_Y = 240;
+    /** 自建大殿的出现概率倒数（1/4）；其余情况走原版宽塔模板扩建。 */
+    private static final int CUSTOM_PALACE_CHANCE = 4;
+    /** 自建大殿自身高度（地板到穹顶最高处）。 */
+    public static final int CUSTOM_PALACE_HEIGHT = 20;
     /** 跨批最小间距：不同批次的实心方块之间至少留 1 格空气，不贴着建。 */
     private static final int CLEARANCE = 1;
     /** 原版 TOWER_BRIDGES：普通塔的四个桥接口。 */
@@ -46,14 +52,17 @@ public final class EndCityExpansion {
 
     private EndCityExpansion() {}
 
-    /** 扩建结果：上层大殿包围盒 + 大殿内额外战利品容器候选点（[0]=木桶，[1][2]=箱子）。 */
+    /** 扩建结果：宽塔大殿包围盒 + 大殿内额外战利品容器候选点（[0]=木桶，[1][2]=箱子）；或自建大殿中心与基座高度。 */
     public static final class ExpansionResult {
         public final BoundingBox palaceBox;
         public final BlockPos[] lootSpots;
+        /** 自建大殿的水平中心（x,z）与基座 y；null 表示本城走宽塔模板扩建。 */
+        public final BlockPos customPalace;
 
-        ExpansionResult(BoundingBox palaceBox, BlockPos[] lootSpots) {
+        ExpansionResult(BoundingBox palaceBox, BlockPos[] lootSpots, BlockPos customPalace) {
             this.palaceBox = palaceBox;
             this.lootSpots = lootSpots;
+            this.customPalace = customPalace;
         }
     }
 
@@ -76,6 +85,11 @@ public final class EndCityExpansion {
         }
         // 从最高的片段开始尝试接宽塔，被其他建筑挡住就换次高的
         candidates.sort((a, b) -> Integer.compare(b.getBoundingBox().maxY(), a.getBoundingBox().maxY()));
+        // 小概率改走自建大殿：立在整座末地城最高处之上；放不下（超限高）则退回宽塔
+        if (!candidates.isEmpty() && random.nextInt(CUSTOM_PALACE_CHANCE) == 0) {
+            ExpansionResult palace = tryCustomPalace(pieces, candidates.get(0));
+            if (palace != null) return palace;
+        }
         SolidCache cache = new SolidCache(pieces);
         for (EndCityPieces.EndCityPiece parent : candidates) {
             List<StructurePiece> out = new ArrayList<>();
@@ -83,9 +97,21 @@ public final class EndCityExpansion {
             BoundingBox palace = fatTower(mgr, parent, out, middleBoxes, random, cache);
             if (palace == null) continue;
             if (!commit(out, pieces, parent, random, cache)) continue;
-            return new ExpansionResult(palace, pickLootSpots(palace, middleBoxes));
+            return new ExpansionResult(palace, pickLootSpots(palace, middleBoxes), null);
         }
         return null;
+    }
+
+    /** 自建大殿：放在整座城的最高点上方 4 格，中心取最高片段的水平中心；会顶到限高就返回 null。 */
+    private static ExpansionResult tryCustomPalace(List<StructurePiece> pieces, EndCityPieces.EndCityPiece top) {
+        int maxY = 0;
+        for (StructurePiece p : pieces) maxY = Math.max(maxY, p.getBoundingBox().maxY());
+        int baseY = maxY + 4;
+        if (baseY + CUSTOM_PALACE_HEIGHT > MAX_CITY_Y) return null;
+        BoundingBox bb = top.getBoundingBox();
+        int cx = (bb.minX() + bb.maxX()) / 2;
+        int cz = (bb.minZ() + bb.maxZ()) / 2;
+        return new ExpansionResult(null, new BlockPos[0], new BlockPos(cx, baseY, cz));
     }
 
     private static BlockPos[] pickLootSpots(BoundingBox palace, List<BoundingBox> middleBoxes) {
@@ -148,6 +174,9 @@ public final class EndCityExpansion {
             if (collide) break;
         }
         if (collide) return false;
+        for (StructurePiece p : out) {
+            if (p.getBoundingBox().maxY() > MAX_CITY_Y) return false;
+        }
         int depth = random.nextInt();
         for (StructurePiece p : out) p.setGenDepth(depth);
         pieces.addAll(out);

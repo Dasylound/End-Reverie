@@ -2753,10 +2753,7 @@ public final class EndReverie {
         // 狂暴末影人：2% 极低概率直接掉影化粉（主链路仍是研钵 + 工作台）
         LivingDropsEvent.BUS.addListener(FrenziedEndermanDropEvents::onFrenziedEndermanDrops);
 
-        // 宝石：挖砂岩掉托帕石（5%）
-        BlockEvent.BreakEvent.BUS.addListener(ModEvents::onBreakSandstone);
-
-        // 宝石：沙漠神殿箱子 20% 掉托帕石（往原版战利品表追加一个池）
+        // 宝石：沙漠神殿 / 沙漠村庄箱子 20% 掉托帕石（往原版战利品表追加一个池）
         LootTableLoadEvent.BUS.addListener(ModEvents::onLootTableLoad);
 
         // 黑碧玺矿石：弱避雷针（雷击落点附近有小半径矿石时重定向过来）

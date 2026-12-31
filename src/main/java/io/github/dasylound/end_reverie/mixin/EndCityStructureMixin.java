@@ -60,6 +60,7 @@ public abstract class EndCityStructureMixin {
             pieces, context.structureTemplateManager(), context.random());
         builder.addPiece(new EndCityExpansionPiece(
             EndReverie.END_CITY_EXPANSION.get(), pos, rotation, context.seed(),
-            result == null ? null : result.lootSpots));
+            result == null ? null : result.lootSpots,
+            result == null ? null : result.customPalace));
     }
 }

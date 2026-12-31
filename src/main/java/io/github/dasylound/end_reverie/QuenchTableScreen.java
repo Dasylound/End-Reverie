@@ -25,16 +25,17 @@ public class QuenchTableScreen extends AbstractContainerScreen<QuenchTableMenu> 
         int x = getGuiLeft();
         int y = getGuiTop();
         graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, 0.0F, 0.0F, WIDTH, HEIGHT, 256, 256);
-        // 热量条：圆形下方槽位内，按剩余燃烧时间自下而上填充
+        // 热量条：按贴图右侧的 16×4 横条槽位（x 200~215, y 113~116）自左向右填充
         float progress = this.menu.getBurnProgress();
-        int bx = x + 177;
+        int bx = x + 200;
         int by = y + 113;
-        int bh = 14;
-        graphics.fill(bx, by, bx + 14, by + bh, 0xFF2B2320);
-        int fill = (int) (bh * progress);
+        int bw = 16;
+        int bh = 4;
+        graphics.fill(bx, by, bx + bw, by + bh, 0xFF2B2320);
+        int fill = Math.round(bw * progress);
         if (fill > 0) {
-            graphics.fill(bx, by + bh - fill, bx + 14, by + bh, 0xFFE86A2A);
-            graphics.fill(bx + 2, by + bh - fill, bx + 12, by + bh, 0xFFFFB44C);
+            graphics.fill(bx, by, bx + fill, by + bh, 0xFFE86A2A);
+            graphics.fill(bx, by + 1, bx + fill, by + bh - 1, 0xFFFFB44C);
         }
     }
 

@@ -29,26 +29,26 @@ public class QuenchTableMenu extends AbstractContainerMenu {
     public QuenchTableMenu(int containerId, Inventory inventory, Container container, ContainerData data) {
         super(EndReverie.QUENCH_TABLE_MENU.get(), containerId);
         this.container = container;
-        // 左侧 2×2 输入格：锻造台三格 + 一个任意格
-        int[] xs = {8, 26, 8, 26};
-        int[] ys = {48, 48, 66, 66};
+        // 左侧 2×2 输入格：按 quench_table.png 格子底色量出的坐标
+        int[] xs = {9, 27, 10, 28};
+        int[] ys = {49, 48, 67, 66};
         for (int i = 0; i < 4; i++) {
             this.addSlot(new Slot(container, i, xs[i], ys[i]));
         }
         // 圆形火焰图案里的燃料格：仅影化粉
-        this.addSlot(new Slot(container, QuenchTableBlockEntity.FUEL_SLOT, 176, 80) {
+        this.addSlot(new Slot(container, QuenchTableBlockEntity.FUEL_SLOT, 178, 82) {
             @Override public boolean mayPlace(ItemStack stack) {
                 return stack.is(EndReverie.SHADOW_POWDER.get());
             }
         });
         // 热量条下方两格：占位箱
-        this.addSlot(new Slot(container, 5, 176, 144));
-        this.addSlot(new Slot(container, 6, 176, 160));
+        this.addSlot(new Slot(container, 5, 183, 126));
+        this.addSlot(new Slot(container, 6, 183, 152));
 
-        // 玩家背包 3×9 与快捷栏 9（按贴图 y=96 与 y=160）
+        // 玩家背包 3×9 与快捷栏 9（按贴图 y=102/120/138 与 y=160）
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(inventory, 9 + row * 9 + col, 8 + col * 18, 96 + row * 18));
+                this.addSlot(new Slot(inventory, 9 + row * 9 + col, 8 + col * 18, 102 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {

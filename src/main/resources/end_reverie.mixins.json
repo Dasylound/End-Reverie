@@ -39,7 +39,6 @@
     "InventoryMenuMixin",
     "AbstractContainerMenuMixin",
     "LivingEntityMoFluidMixin",
-    "BiomeSnowLineMixin",
     "DragonBreathStackMixin"
   ],
   "client": [

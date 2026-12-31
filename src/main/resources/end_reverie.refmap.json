@@ -165,9 +165,6 @@
     "LivingEntityMoFluidMixin": {
       "method:travelInFluid": "travelInFluid"
     },
-    "BiomeSnowLineMixin": {
-      "method:getHeightAdjustedTemperature": "getHeightAdjustedTemperature"
-    },
     "DragonBreathStackMixin": {
       "field:components": "components",
       "method:components": "components",

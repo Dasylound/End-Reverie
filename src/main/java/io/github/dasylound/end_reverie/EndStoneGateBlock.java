@@ -101,15 +101,19 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
         return hinge == DoorHingeSide.LEFT ? yaw - angle * 45.0F : yaw + angle * 45.0F;
     }
 
-    /** 门轴在锚点格内的局部 X 坐标。 */
+    /** 门轴在锚点格内的局部 X 坐标（位于格子的外侧面一条竖边，转动时不会扫进相邻墙体）。 */
     public static float hingeX(Direction facing, DoorHingeSide hinge) {
-        return 0.5F - 0.5F * widthDirection(facing, hinge).getStepX();
+        return 0.5F - 0.5F * widthDirection(facing, hinge).getStepX() + 0.5F * facing.getStepX();
     }
 
     /** 门轴在锚点格内的局部 Z 坐标。 */
     public static float hingeZ(Direction facing, DoorHingeSide hinge) {
-        return 0.5F - 0.5F * widthDirection(facing, hinge).getStepZ();
+        return 0.5F - 0.5F * widthDirection(facing, hinge).getStepZ() + 0.5F * facing.getStepZ();
     }
+
+    /** 门板厚度方向的范围（相对门轴的局部 Z）：LEFT 在门轴内侧负方向，RIGHT 在正方向，两者关闭时都贴墙外侧。 */
+    public static float thickMin(DoorHingeSide hinge) { return hinge == DoorHingeSide.LEFT ? -0.5F : 0.0F; }
+    public static float thickMax(DoorHingeSide hinge) { return hinge == DoorHingeSide.LEFT ? 0.0F : 0.5F; }
 
     public static int encodeSlot(int row, int dx, int dz) {
         return row * 25 + (dz + 2) * 5 + (dx + 2);
@@ -139,6 +143,8 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
         double tx = Math.sin(rad);
         double tz = Math.cos(rad);
         int mask = 0;
+        final double tMin = thickMin(hinge);
+        final double tMax = thickMax(hinge);
         final int res = 16;
         final double step = 1.0D / res;
         for (int oz = -2; oz <= 2; oz++) {
@@ -150,7 +156,7 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
                         double pz = oz + (sz + 0.5D) * step - hz;
                         double along = px * dx + pz * dz;
                         double thick = px * tx + pz * tz;
-                        if (along >= 0.0D && along <= 2.0D && thick >= 0.0D && thick <= 0.5D) hit = true;
+                        if (along >= 0.0D && along <= 2.0D && thick >= tMin && thick <= tMax) hit = true;
                     }
                 }
                 if (hit) mask |= 1 << ((oz + 2) * 5 + (ox + 2));
@@ -192,6 +198,8 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
         double rad = Math.toRadians(rotationDegrees(facing, hinge, angle));
         double cos = Math.cos(rad);
         double sin = Math.sin(rad);
+        final double tMin = thickMin(hinge);
+        final double tMax = thickMax(hinge);
         final int res = 16;
         final double step = 1.0D / res;
         List<AABB> boxes = new ArrayList<>();
@@ -201,7 +209,7 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
                 double pz = dz + (sz + 0.5D) * step - hz;
                 double along = px * cos - pz * sin;
                 double thick = px * sin + pz * cos;
-                if (along >= 0.0D && along <= 2.0D && thick >= 0.0D && thick <= 0.5D) {
+                if (along >= 0.0D && along <= 2.0D && thick >= tMin && thick <= tMax) {
                     boxes.add(new AABB(sx * step, 0.0D, sz * step,
                         (sx + 1) * step, 1.0D, (sz + 1) * step));
                 }
@@ -300,17 +308,13 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
         }
 
         // 方块阻挡检查：新位置只能是本门（主门或配对门）占位、空气或可替换方块
-        for (int i = 0; i < count; i++) {
-            BlockPos a = anchors.get(i);
-            BlockState s = states.get(i);
-            for (BlockPos p : occupiedPositions(a, s.getValue(FACING), s.getValue(HINGE), nextAngles[i])) {
-                BlockState bs = level.getBlockState(p);
-                if (bs.getBlock() instanceof EndStoneGateBlock) {
-                    if (!anchorSet.contains(anchorOf(p, bs))) return false;
-                } else if (!bs.isAir() && !bs.canBeReplaced()) {
-                    return false;
-                }
-            }
+        if (!canPlaceAngles(level, anchors, states, nextAngles, anchorSet)) {
+            // 继续外摆被墙挡住时（例如门在墙洞里开到 90° 后），改为直接收回关闭；已经关着就放弃
+            boolean opened = false;
+            for (BlockState s : states) if (s.getValue(ANGLE) != 0) opened = true;
+            if (!opened) return false;
+            for (int i = 0; i < count; i++) nextAngles[i] = 0;
+            if (!canPlaceAngles(level, anchors, states, nextAngles, anchorSet)) return false;
         }
 
         // 先把新门板位置上的实体挤开（活塞式）
@@ -350,6 +354,23 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
         return true;
     }
 
+    private static boolean canPlaceAngles(Level level, List<BlockPos> anchors, List<BlockState> states,
+                                         int[] angles, Set<BlockPos> anchorSet) {
+        for (int i = 0; i < anchors.size(); i++) {
+            BlockPos a = anchors.get(i);
+            BlockState s = states.get(i);
+            for (BlockPos p : occupiedPositions(a, s.getValue(FACING), s.getValue(HINGE), angles[i])) {
+                BlockState bs = level.getBlockState(p);
+                if (bs.getBlock() instanceof EndStoneGateBlock) {
+                    if (!anchorSet.contains(anchorOf(p, bs))) return false;
+                } else if (!bs.isAir() && !bs.canBeReplaced()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     /** 把与旋转后门板（2 长 × 3 高 × 0.5 厚）重叠的实体沿门板局部坐标最近的方向推出去。 */
     private static void pushEntities(Level level, BlockPos anchor, Direction facing, DoorHingeSide hinge, int angle) {
         double rad = Math.toRadians(rotationDegrees(facing, hinge, angle));
@@ -359,6 +380,8 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
         double tz = Math.cos(rad);
         double hx = anchor.getX() + hingeX(facing, hinge);
         double hz = anchor.getZ() + hingeZ(facing, hinge);
+        double tMin = thickMin(hinge);
+        double tMax = thickMax(hinge);
         AABB search = new AABB(hx - 3.5D, anchor.getY() - 0.5D, hz - 3.5D,
             hx + 3.5D, anchor.getY() + 3.5D, hz + 3.5D);
         for (Entity entity : level.getEntitiesOfClass(Entity.class, search,
@@ -379,12 +402,12 @@ public class EndStoneGateBlock extends Block implements EntityBlock {
                     if (thick > thickMax) thickMax = thick;
                 }
             }
-            if (alongMax <= 0.0D || alongMin >= 2.0D || thickMax <= 0.0D || thickMin >= 0.5D) continue;
+            if (alongMax <= 0.0D || alongMin >= 2.0D || thickMax <= tMin || thickMin >= tMax) continue;
             double eps = 0.01D;
             double pushAlongNeg = -(alongMax + eps);
             double pushAlongPos = 2.0D - alongMin + eps;
-            double pushThickNeg = -(thickMax + eps);
-            double pushThickPos = 0.5D - thickMin + eps;
+            double pushThickNeg = tMin - thickMax - eps;
+            double pushThickPos = tMax - thickMin + eps;
             double shiftAlong = 0.0D, shiftThick = 0.0D;
             double best = Math.abs(pushThickNeg);
             shiftThick = pushThickNeg;
