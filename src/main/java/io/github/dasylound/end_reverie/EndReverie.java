@@ -2191,259 +2191,275 @@ public final class EndReverie {
     // 新末：其他（不好归类的杂项），图标用重实木
     public static final RegistryObject<CreativeModeTab> END_REVERIE_TAB = CREATIVE_MODE_TABS.register("end_reverie_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.tab"))
-            .icon(() -> DENSE_TIMBER_ITEM.get().getDefaultInstance())
+            .icon(() -> iconOf(DENSE_TIMBER_ITEM))
             .displayItems((parameters, output) -> {
-                output.accept(MAGIC_ORB.get());
-                output.accept(OGNA_WATER_CANNON_ITEM.get());
+                acceptItem(output, MAGIC_ORB);
+                acceptItem(output, OGNA_WATER_CANNON_ITEM);
             }).build());
 
     // 新末基石：材料与药引专用栏，图标用未知合金
     public static final RegistryObject<CreativeModeTab> END_REVERIE_STONE_TAB = CREATIVE_MODE_TABS.register("end_reverie_stone_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.stone_tab"))
-            .icon(() -> UNKNOWN_ALLOY.get().getDefaultInstance())
+            .icon(() -> iconOf(UNKNOWN_ALLOY))
             .displayItems((parameters, output) -> {
                 // 药引
-                output.accept(MIGHTY_BREW_BASE.get());
-                output.accept(OCEAN_BREW_BASE.get());
-                output.accept(ROOT_BREW_BASE.get());
+                acceptItem(output, MIGHTY_BREW_BASE);
+                acceptItem(output, OCEAN_BREW_BASE);
+                acceptItem(output, ROOT_BREW_BASE);
                 // 银与金属链
-                output.accept(RAW_SILVER.get());
-                output.accept(SILVER_INGOT.get());
-                output.accept(SILVER_BLOCK_ITEM.get());
-                output.accept(SILVER_WIRE.get());
-                output.accept(SILVER_POWDER.get());
-                output.accept(SILVER_BONE.get());
-                output.accept(BLACK_IRON_INGOT.get());
-                output.accept(RAW_NETHER_IRON.get());
-                output.accept(DRAGON_BREATH_IRON_INGOT.get());
-                output.accept(RAW_DRAGON_SCALE_INGOT.get());
-                output.accept(DRAGON_SCALE_INGOT.get());
-                output.accept(COMPRESSED_IRON_BLOCK_ITEM.get());
-                output.accept(UNKNOWN_ALLOY.get());
-                output.accept(SHAN_DAI_QING.get());
-                output.accept(BAILING_ALLOY.get());
-                output.accept(TRANSCENDENCE_TEMPLATE.get());
+                acceptItem(output, RAW_SILVER);
+                acceptItem(output, SILVER_INGOT);
+                acceptItem(output, SILVER_BLOCK_ITEM);
+                acceptItem(output, SILVER_WIRE);
+                acceptItem(output, SILVER_POWDER);
+                acceptItem(output, SILVER_BONE);
+                acceptItem(output, BLACK_IRON_INGOT);
+                acceptItem(output, RAW_NETHER_IRON);
+                acceptItem(output, DRAGON_BREATH_IRON_INGOT);
+                acceptItem(output, RAW_DRAGON_SCALE_INGOT);
+                acceptItem(output, DRAGON_SCALE_INGOT);
+                acceptItem(output, COMPRESSED_IRON_BLOCK_ITEM);
+                acceptItem(output, UNKNOWN_ALLOY);
+                acceptItem(output, SHAN_DAI_QING);
+                acceptItem(output, BAILING_ALLOY);
+                acceptItem(output, TRANSCENDENCE_TEMPLATE);
                 // 宝石与晶体
-                output.accept(SAPPHIRE.get());
-                output.accept(TOPAZ.get());
-                output.accept(GARNET.get());
-                output.accept(BLACK_TOURMALINE.get());
-                output.accept(MOONSTONE.get());
-                output.accept(STONE_CRYSTAL.get());
-                output.accept(CRYSTAL_SHADOW_TEAR.get());
-                output.accept(INK_STONE_ITEM.get());
-                output.accept(WHITE_STONE.get());
-                output.accept(YIN_YANG_JADE.get());
-                output.accept(MOJUN_BLADE.get());
+                acceptItem(output, SAPPHIRE);
+                acceptItem(output, TOPAZ);
+                acceptItem(output, GARNET);
+                acceptItem(output, BLACK_TOURMALINE);
+                acceptItem(output, MOONSTONE);
+                acceptItem(output, STONE_CRYSTAL);
+                acceptItem(output, CRYSTAL_SHADOW_TEAR);
+                acceptItem(output, INK_STONE_ITEM);
+                acceptItem(output, WHITE_STONE);
+                acceptItem(output, YIN_YANG_JADE);
+                acceptItem(output, MOJUN_BLADE);
                 // 通用材料
-                output.accept(DECAYED_WOOD.get());
-                output.accept(ENDER_POWDER.get());
-                output.accept(SHADOW_POWDER.get());
-                output.accept(OBSIDIAN_TEAR.get());
-                output.accept(LIVING_MARROW_HANDLE.get());
-                output.accept(WHITE_SCABBARD.get());
-                output.accept(ARTIFACT_HANDLE.get());
-                output.accept(RED_ENDER_EYE.get());
-                output.accept(ETHEREAL_PUMPKIN.get());
+                acceptItem(output, DECAYED_WOOD);
+                acceptItem(output, ENDER_POWDER);
+                acceptItem(output, SHADOW_POWDER);
+                acceptItem(output, OBSIDIAN_TEAR);
+                acceptItem(output, LIVING_MARROW_HANDLE);
+                acceptItem(output, WHITE_SCABBARD);
+                acceptItem(output, ARTIFACT_HANDLE);
+                acceptItem(output, RED_ENDER_EYE);
+                acceptItem(output, ETHEREAL_PUMPKIN);
                 // 生物掉落材料
-                output.accept(VAMPIRE_HEART.get());
-                output.accept(CAIN_TABLET.get());
-                output.accept(BLOOD_SEALED_EYES.get());
-                output.accept(AZURE_EYES.get());
-                output.accept(WILD_CLAWS.get());
-                output.accept(WEREWOLF_FUR.get());
-                output.accept(GARGOYLE_CORE.get());
-                output.accept(GARGOYLE_HORN.get());
-                output.accept(OGNA_SCALE.get());
-                output.accept(OGNA_HORN.get());
-                output.accept(TULOMERO_EYE.get());
-                output.accept(KRAKEN_INK_SAC.get());
-                output.accept(DRAGON_SINEW.get());
-                output.accept(GUSHIFARUSHA_TOOTH.get());
-                output.accept(MIGHTY_TENTACLE.get());
+                acceptItem(output, VAMPIRE_HEART);
+                acceptItem(output, CAIN_TABLET);
+                acceptItem(output, BLOOD_SEALED_EYES);
+                acceptItem(output, AZURE_EYES);
+                acceptItem(output, WILD_CLAWS);
+                acceptItem(output, WEREWOLF_FUR);
+                acceptItem(output, GARGOYLE_CORE);
+                acceptItem(output, GARGOYLE_HORN);
+                acceptItem(output, OGNA_SCALE);
+                acceptItem(output, OGNA_HORN);
+                acceptItem(output, TULOMERO_EYE);
+                acceptItem(output, KRAKEN_INK_SAC);
+                acceptItem(output, DRAGON_SINEW);
+                acceptItem(output, GUSHIFARUSHA_TOOTH);
+                acceptItem(output, MIGHTY_TENTACLE);
                 // 末影龙掉落材料
-                output.accept(DRAGON_BONE.get());
-                output.accept(TWISTED_DRAGON_HEART.get());
-                output.accept(SHADOW_FRENZY_SCALE.get());
+                acceptItem(output, DRAGON_BONE);
+                acceptItem(output, TWISTED_DRAGON_HEART);
+                acceptItem(output, SHADOW_FRENZY_SCALE);
             }).build());
 
     // 新末模块：功能方块专用栏，图标用新末终端
     public static final RegistryObject<CreativeModeTab> END_REVERIE_MODULE_TAB = CREATIVE_MODE_TABS.register("end_reverie_module_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.module_tab"))
-            .icon(() -> REVERIE_TERMINAL_ITEM.get().getDefaultInstance())
+            .icon(() -> iconOf(REVERIE_TERMINAL_ITEM))
             .displayItems((parameters, output) -> {
-                output.accept(REVERIE_TERMINAL_ITEM.get());
-                output.accept(INFERNAL_CHEF_ITEM.get());
-                output.accept(ANCIENT_NETHER_FURNACE_ITEM.get());
-                output.accept(ENDER_BLOCK_ITEM.get());
-                output.accept(QUENCH_TABLE_ITEM.get());
-                output.accept(MORTAR_ITEM.get());
-                output.accept(SILVER_GENERATOR_ITEM.get());
-                output.accept(REDSTONE_BLOCKER_ITEM.get());
-                output.accept(END_STONE_GATE_ITEM.get());
+                acceptItem(output, REVERIE_TERMINAL_ITEM);
+                acceptItem(output, INFERNAL_CHEF_ITEM);
+                acceptItem(output, ANCIENT_NETHER_FURNACE_ITEM);
+                acceptItem(output, ENDER_BLOCK_ITEM);
+                acceptItem(output, QUENCH_TABLE_ITEM);
+                acceptItem(output, MORTAR_ITEM);
+                acceptItem(output, SILVER_GENERATOR_ITEM);
+                acceptItem(output, REDSTONE_BLOCKER_ITEM);
+                acceptItem(output, END_STONE_GATE_ITEM);
             }).build());
 
     // 新末神匠：武器、工具、护甲与药水专用栏，图标用使徒之剑
     public static final RegistryObject<CreativeModeTab> END_REVERIE_FORGE_TAB = CREATIVE_MODE_TABS.register("end_reverie_forge_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.forge_tab"))
-            .icon(() -> SWORD_OF_APOSTLES.get().getDefaultInstance())
+            .icon(() -> iconOf(SWORD_OF_APOSTLES))
             .displayItems((parameters, output) -> {
                 // 武器与特殊道具
-                output.accept(SWORD_OF_APOSTLES.get());
-                output.accept(PUNISHING_AXE.get());
-                output.accept(FRAIL_CRYSTAL_GRASP.get());
-                output.accept(TEMPERED_CRYSTAL.get());
-                output.accept(BOUNDARY_LIGHT_HILT.get());
-                output.accept(BOUNDARY_LIGHT.get());
-                output.accept(WEEPING_FROST.get());
-                output.accept(SNOWLAND_VICTORY_SWORD.get());
-                output.accept(SNOWLAND_VICTORY_SWORD_SHRINE_ITEM.get());
-                output.accept(EXECUTOR_SWORD.get());
+                acceptItem(output, SWORD_OF_APOSTLES);
+                acceptItem(output, PUNISHING_AXE);
+                acceptItem(output, FRAIL_CRYSTAL_GRASP);
+                acceptItem(output, TEMPERED_CRYSTAL);
+                acceptItem(output, BOUNDARY_LIGHT_HILT);
+                acceptItem(output, BOUNDARY_LIGHT);
+                acceptItem(output, WEEPING_FROST);
+                acceptItem(output, SNOWLAND_VICTORY_SWORD);
+                acceptItem(output, SNOWLAND_VICTORY_SWORD_SHRINE_ITEM);
+                acceptItem(output, EXECUTOR_SWORD);
                 // 这两个是本分支新增的物品：连到没有它们的服务器时客户端注册表会按服务端快照覆盖，
                 // 注册对象变为 not present，这里必须先判存在再取，否则打开创造栏会崩。
-                if (CALAMITY_CHILD_AMULET.isPresent()) output.accept(CALAMITY_CHILD_AMULET.get());
-                output.accept(VIOLET_SURGE.get());
-                output.accept(IRON_WILL.get());
-                output.accept(MOJUN.get());
-                output.accept(SILVER_SPEAR.get());
-                output.accept(SILVER_CROSS.get());
-                output.accept(ABYSSAL_HEAVY_BOW.get());
-                output.accept(PARRY_HALBERD.get());
-                output.accept(END_SHURIKEN.get());
-                if (SOUL_RETURN_ENDER_PEARL.isPresent()) output.accept(SOUL_RETURN_ENDER_PEARL.get());
-                output.accept(MOON_PALACE_BOW.get());
+                acceptItem(output, CALAMITY_CHILD_AMULET);
+                acceptItem(output, VIOLET_SURGE);
+                acceptItem(output, IRON_WILL);
+                acceptItem(output, MOJUN);
+                acceptItem(output, SILVER_SPEAR);
+                acceptItem(output, SILVER_CROSS);
+                acceptItem(output, ABYSSAL_HEAVY_BOW);
+                acceptItem(output, PARRY_HALBERD);
+                acceptItem(output, END_SHURIKEN);
+                acceptItem(output, SOUL_RETURN_ENDER_PEARL);
+                acceptItem(output, MOON_PALACE_BOW);
                 // 银工具
-                output.accept(SILVER_SWORD.get());
-                output.accept(SILVER_AXE.get());
-                output.accept(SILVER_PICKAXE.get());
-                output.accept(SILVER_SHOVEL.get());
-                output.accept(SILVER_HOE.get());
-                output.accept(VAMPIRE_HEART.get());
-                output.accept(CAIN_TABLET.get());
-                output.accept(BLOOD_SEALED_EYES.get());
-                output.accept(AZURE_EYES.get());
-                output.accept(AZURE_LIFE_POTION.get());
-                output.accept(WILD_CLAWS.get());
-                output.accept(WEREWOLF_FUR.get());
-                output.accept(GARGOYLE_CORE.get());
-                output.accept(GARGOYLE_HORN.get());
-                output.accept(ICE_HEART.get());
-                output.accept(FROST_HORN.get());
-                output.accept(OGNA_SCALE.get());
-                output.accept(OGNA_HORN.get());
-                output.accept(DRAGON_SINEW.get());
-                output.accept(GUSHIFARUSHA_TOOTH.get());
-                output.accept(TULOMERO_EYE.get());
-                output.accept(KRAKEN_INK_SAC.get());
-                output.accept(MIGHTY_BREW_BASE.get());
+                acceptItem(output, SILVER_SWORD);
+                acceptItem(output, SILVER_AXE);
+                acceptItem(output, SILVER_PICKAXE);
+                acceptItem(output, SILVER_SHOVEL);
+                acceptItem(output, SILVER_HOE);
+                acceptItem(output, VAMPIRE_HEART);
+                acceptItem(output, CAIN_TABLET);
+                acceptItem(output, BLOOD_SEALED_EYES);
+                acceptItem(output, AZURE_EYES);
+                acceptItem(output, AZURE_LIFE_POTION);
+                acceptItem(output, WILD_CLAWS);
+                acceptItem(output, WEREWOLF_FUR);
+                acceptItem(output, GARGOYLE_CORE);
+                acceptItem(output, GARGOYLE_HORN);
+                acceptItem(output, ICE_HEART);
+                acceptItem(output, FROST_HORN);
+                acceptItem(output, OGNA_SCALE);
+                acceptItem(output, OGNA_HORN);
+                acceptItem(output, DRAGON_SINEW);
+                acceptItem(output, GUSHIFARUSHA_TOOTH);
+                acceptItem(output, TULOMERO_EYE);
+                acceptItem(output, KRAKEN_INK_SAC);
+                acceptItem(output, MIGHTY_BREW_BASE);
                 // 怪力药水与药引相邻，便于查找
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, MIGHTY_POTION.getHolder().orElseThrow()));
-                output.accept(OCEAN_BREW_BASE.get());
+                acceptPotion(output, MIGHTY_POTION);
+                acceptItem(output, OCEAN_BREW_BASE);
                 // 海洋药水与药引相邻，便于查找
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, OCEAN_POTION.getHolder().orElseThrow()));
-                output.accept(ROOT_BREW_BASE.get());
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, ROOT_POTION.getHolder().orElseThrow()));
+                acceptPotion(output, OCEAN_POTION);
+                acceptItem(output, ROOT_BREW_BASE);
+                acceptPotion(output, ROOT_POTION);
                 // 护甲
-                output.accept(SILVER_HELMET.get());
-                output.accept(SILVER_CHESTPLATE.get());
-                output.accept(SILVER_LEGGINGS.get());
-                output.accept(SILVER_BOOTS.get());
-                output.accept(BAILING_HELMET.get());
-                output.accept(BAILING_CHESTPLATE.get());
-                output.accept(BAILING_LEGGINGS.get());
-                output.accept(BAILING_BOOTS.get());
+                acceptItem(output, SILVER_HELMET);
+                acceptItem(output, SILVER_CHESTPLATE);
+                acceptItem(output, SILVER_LEGGINGS);
+                acceptItem(output, SILVER_BOOTS);
+                acceptItem(output, BAILING_HELMET);
+                acceptItem(output, BAILING_CHESTPLATE);
+                acceptItem(output, BAILING_LEGGINGS);
+                acceptItem(output, BAILING_BOOTS);
                 output.accept(Items.HEAVY_CORE);
-                output.accept(HEAVY_HELMET.get());
-                output.accept(HEAVY_CHESTPLATE.get());
-                output.accept(HEAVY_LEGGINGS.get());
-                output.accept(HEAVY_BOOTS.get());
+                acceptItem(output, HEAVY_HELMET);
+                acceptItem(output, HEAVY_CHESTPLATE);
+                acceptItem(output, HEAVY_LEGGINGS);
+                acceptItem(output, HEAVY_BOOTS);
                 // 渊海重弓、弹反长钺
-                output.accept(ABYSSAL_HEAVY_BOW.get());
-                output.accept(PARRY_HALBERD.get());
+                acceptItem(output, ABYSSAL_HEAVY_BOW);
+                acceptItem(output, PARRY_HALBERD);
                 // 末影手里剑、蟾宫望月夺云（暂不可合成）
-                output.accept(END_SHURIKEN.get());
-                output.accept(MOON_PALACE_BOW.get());
+                acceptItem(output, END_SHURIKEN);
+                acceptItem(output, MOON_PALACE_BOW);
                 // 葬枯枝爪
-                output.accept(WITHERED_BRANCH_CLAW.get());
+                acceptItem(output, WITHERED_BRANCH_CLAW);
                 // 终焉龙晶 & 格式化终焉龙晶（创造栏专属，生存不可获取）
-                output.accept(END_DRAGON_CRYSTAL.get());
-                output.accept(FORMATTED_END_DRAGON_CRYSTAL.get());
+                acceptItem(output, END_DRAGON_CRYSTAL);
+                acceptItem(output, FORMATTED_END_DRAGON_CRYSTAL);
                 // 终焉末地权杖
-                output.accept(ENDMAN_STAFF.get());
+                acceptItem(output, ENDMAN_STAFF);
                 // 龙息剑与龙息鳞刃·孪生恐惧
-                output.accept(DRAGON_BREATH_SWORD.get());
-                output.accept(DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR.get());
+                acceptItem(output, DRAGON_BREATH_SWORD);
+                acceptItem(output, DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR);
                 // 龙息模板与龙息合金装
-                output.accept(DRAGON_BREATH_TEMPLATE.get());
-                output.accept(DRAGON_BREATH_HELMET.get());
-                output.accept(DRAGON_BREATH_CHESTPLATE.get());
-                output.accept(DRAGON_BREATH_LEGGINGS.get());
-                output.accept(DRAGON_BREATH_BOOTS.get());
+                acceptItem(output, DRAGON_BREATH_TEMPLATE);
+                acceptItem(output, DRAGON_BREATH_HELMET);
+                acceptItem(output, DRAGON_BREATH_CHESTPLATE);
+                acceptItem(output, DRAGON_BREATH_LEGGINGS);
+                acceptItem(output, DRAGON_BREATH_BOOTS);
                 // 龙鳞合金装
-                output.accept(DRAGON_SCALE_HELMET.get());
-                output.accept(DRAGON_SCALE_CHESTPLATE.get());
-                output.accept(DRAGON_SCALE_LEGGINGS.get());
-                output.accept(DRAGON_SCALE_BOOTS.get());
+                acceptItem(output, DRAGON_SCALE_HELMET);
+                acceptItem(output, DRAGON_SCALE_CHESTPLATE);
+                acceptItem(output, DRAGON_SCALE_LEGGINGS);
+                acceptItem(output, DRAGON_SCALE_BOOTS);
                 // 药水
-                output.accept(AZURE_LIFE_POTION.get());
-                output.accept(BOTTLED_ENDER_SPRITE.get());
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, MIGHTY_POTION.getHolder().orElseThrow()));
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, OCEAN_POTION.getHolder().orElseThrow()));
-                output.accept(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
-                    net.minecraft.world.item.Items.POTION, ROOT_POTION.getHolder().orElseThrow()));
+                acceptItem(output, AZURE_LIFE_POTION);
+                acceptItem(output, BOTTLED_ENDER_SPRITE);
+                acceptPotion(output, MIGHTY_POTION);
+                acceptPotion(output, OCEAN_POTION);
+                acceptPotion(output, ROOT_POTION);
             }).build());
 
     // 新末天然：矿石、树木、菌类、刷怪蛋等天然产物，图标用蓝宝石矿石
     public static final RegistryObject<CreativeModeTab> END_REVERIE_NATURE_TAB = CREATIVE_MODE_TABS.register("end_reverie_nature_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.end_reverie.nature_tab"))
-            .icon(() -> SAPPHIRE_ORE_ITEM.get().getDefaultInstance())
+            .icon(() -> iconOf(SAPPHIRE_ORE_ITEM))
             .displayItems((parameters, output) -> {
                 // 矿石
-                output.accept(SILVER_ORE_ITEM.get());
-                output.accept(DEEPSLATE_SILVER_ORE_ITEM.get());
-                output.accept(SAPPHIRE_ORE_ITEM.get());
-                output.accept(BLACK_TOURMALINE_ORE_ITEM.get());
-                output.accept(MOONSTONE_ORE_ITEM.get());
-                output.accept(WHITE_STONE_ORE_ITEM.get());
-                output.accept(NETHER_IRON_ORE_ITEM.get());
+                acceptItem(output, SILVER_ORE_ITEM);
+                acceptItem(output, DEEPSLATE_SILVER_ORE_ITEM);
+                acceptItem(output, SAPPHIRE_ORE_ITEM);
+                acceptItem(output, BLACK_TOURMALINE_ORE_ITEM);
+                acceptItem(output, MOONSTONE_ORE_ITEM);
+                acceptItem(output, WHITE_STONE_ORE_ITEM);
+                acceptItem(output, NETHER_IRON_ORE_ITEM);
                 // 树木与土壤
-                output.accept(DENSE_TIMBER_ITEM.get());
-                output.accept(RICH_SOIL_ITEM.get());
-                output.accept(CAIN_SOIL_ITEM.get());
-                output.accept(CAIN_LOG_ITEM.get());
-                output.accept(CAIN_PLANKS_ITEM.get());
-                output.accept(CAIN_LEAVES_ITEM.get());
-                output.accept(CAIN_SAPLING_ITEM.get());
+                acceptItem(output, DENSE_TIMBER_ITEM);
+                acceptItem(output, RICH_SOIL_ITEM);
+                acceptItem(output, CAIN_SOIL_ITEM);
+                acceptItem(output, CAIN_LOG_ITEM);
+                acceptItem(output, CAIN_PLANKS_ITEM);
+                acceptItem(output, CAIN_LEAVES_ITEM);
+                acceptItem(output, CAIN_SAPLING_ITEM);
                 // 菌类与幕
-                output.accept(CRIMSON_FUNGUS_STONE_ITEM.get());
-                output.accept(THICK_CRIMSON_FUNGUS_STONE_ITEM.get());
-                output.accept(CRIMSON_FUNGUS_ITEM.get());
-                output.accept(SLEEPING_FUNGUS_ITEM.get());
-                output.accept(ROLLING_MO.get());
+                acceptItem(output, CRIMSON_FUNGUS_STONE_ITEM);
+                acceptItem(output, THICK_CRIMSON_FUNGUS_STONE_ITEM);
+                acceptItem(output, CRIMSON_FUNGUS_ITEM);
+                acceptItem(output, SLEEPING_FUNGUS_ITEM);
+                acceptItem(output, ROLLING_MO);
                 // 黑木系列
-                output.accept(BLACKWOOD_LOG_ITEM.get());
-                output.accept(BLACKWOOD_LEAVES_ITEM.get());
-                output.accept(BLACKWOOD_BURL_ITEM.get());
-                output.accept(BLACKWOOD_PLANKS_ITEM.get());
-                output.accept(BLACKWOOD_TRAPDOOR_ITEM.get());
-                output.accept(BLACKWOOD_INGOT.get());
-                output.accept(BLACKWOOD_PILL.get());
+                acceptItem(output, BLACKWOOD_LOG_ITEM);
+                acceptItem(output, BLACKWOOD_LEAVES_ITEM);
+                acceptItem(output, BLACKWOOD_BURL_ITEM);
+                acceptItem(output, BLACKWOOD_PLANKS_ITEM);
+                acceptItem(output, BLACKWOOD_TRAPDOOR_ITEM);
+                acceptItem(output, BLACKWOOD_INGOT);
+                acceptItem(output, BLACKWOOD_PILL);
                 // 刷怪蛋
-                output.accept(LOWER_VAMPIRE_SPAWN_EGG.get());
-                output.accept(ADVANCED_VAMPIRE_SPAWN_EGG.get());
-                output.accept(GARGOYLE_SPAWN_EGG.get());
-                output.accept(WEREWOLF_SPAWN_EGG.get());
-                output.accept(TULOMERO_SPAWN_EGG.get());
-                output.accept(FRENZIED_ENDERMAN_SPAWN_EGG.get());
-                output.accept(END_PORTAL_GUARDIAN_SPAWN_EGG.get());
-                output.accept(OGNA_SPAWN_EGG.get());
-                output.accept(ENDER_SPRITE_SPAWN_EGG.get());
+                acceptItem(output, LOWER_VAMPIRE_SPAWN_EGG);
+                acceptItem(output, ADVANCED_VAMPIRE_SPAWN_EGG);
+                acceptItem(output, GARGOYLE_SPAWN_EGG);
+                acceptItem(output, WEREWOLF_SPAWN_EGG);
+                acceptItem(output, TULOMERO_SPAWN_EGG);
+                acceptItem(output, FRENZIED_ENDERMAN_SPAWN_EGG);
+                acceptItem(output, END_PORTAL_GUARDIAN_SPAWN_EGG);
+                acceptItem(output, OGNA_SPAWN_EGG);
+                acceptItem(output, ENDER_SPRITE_SPAWN_EGG);
             }).build());
+
+    // 连到未安装本模组新版（或物品较少的旧版）的服务器时，Forge 会用服务端注册表快照覆盖客户端注册表，
+    // 本模组新增的注册对象会变为 not present，此时直接 .get() 会抛 NPE。
+    // 创造栏构建/图标绘制都发生在客户端每帧可触发的路径上，统一先判存在再取，避免打开创造物品栏崩溃。
+    private static void acceptItem(CreativeModeTab.Output output, RegistryObject<? extends net.minecraft.world.level.ItemLike> item) {
+        if (item != null && item.isPresent()) {
+            output.accept(item.get());
+        }
+    }
+
+    private static void acceptPotion(CreativeModeTab.Output output, RegistryObject<net.minecraft.world.item.alchemy.Potion> potion) {
+        if (potion == null || !potion.isPresent()) return;
+        potion.getHolder().ifPresent(holder -> output.accept(
+                net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION, holder)));
+    }
+
+    private static net.minecraft.world.item.ItemStack iconOf(RegistryObject<? extends Item> item) {
+        if (item != null && item.isPresent()) {
+            return item.get().getDefaultInstance();
+        }
+        return new net.minecraft.world.item.ItemStack(Items.STONE);
+    }
 
     public EndReverie(FMLJavaModLoadingContext context) {
         var modBusGroup = context.getModBusGroup();
@@ -3001,7 +3017,7 @@ public final class EndReverie {
     // Add blocks to the building blocks tab
     private static void addCreative(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
-            event.accept(DENSE_TIMBER_ITEM);
+            if (DENSE_TIMBER_ITEM.isPresent()) event.accept(DENSE_TIMBER_ITEM.get());
         }
     }
 
