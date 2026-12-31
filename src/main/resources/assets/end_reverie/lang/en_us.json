@@ -361,5 +361,10 @@
   "death.attack.twin_dragon_breath.item": "You were consumed by the Dragon's Breath magic of %3$s wielded by %2$s",
   "death.attack.end_reverie.dragon_damage": "%1$s was consumed by dragon damage",
   "death.attack.end_reverie.dragon_damage.player": "You were consumed by %2$s's dragon damage",
-  "death.attack.end_reverie.dragon_damage.item": "You were consumed by the dragon damage of %3$s wielded by %2$s"
+  "death.attack.end_reverie.dragon_damage.item": "You were consumed by the dragon damage of %3$s wielded by %2$s",
+  "item.end_reverie.soul_return_ender_pearl": "Soul-Return Ender Pearl",
+  "tooltip.end_reverie.soul_return_ender_pearl.1": "Use after respawn: throw in any direction to teleport back to your last death point",
+  "tooltip.end_reverie.soul_return_ender_pearl.2": "Consumed on use; unusable when you have no recorded death point",
+  "message.end_reverie.soul_return_pearl.no_death": "No death point to return to",
+  "message.end_reverie.soul_return_pearl.no_dimension": "The dimension of your death point is unreachable"
 }

@@ -843,6 +843,18 @@ public final class EndReverie {
                 .clientTrackingRange(64)
                 .build(ResourceKey.create(Registries.ENTITY_TYPE, id("end_shuriken_projectile")))
         );
+    // 回魂末影珠：重生后使用，朝任意方向抛出，落地后传送回上次死亡点
+    public static final RegistryObject<Item> SOUL_RETURN_ENDER_PEARL = ITEMS.register("soul_return_ender_pearl",
+        () -> new io.github.dasylound.end_reverie.item.SoulReturnPearlItem(
+            new Item.Properties().setId(ITEMS.key("soul_return_ender_pearl")).stacksTo(16))
+    );
+    public static final RegistryObject<EntityType<SoulReturnPearlEntity>> SOUL_RETURN_PEARL_ENTITY =
+        ENTITY_TYPES.register("soul_return_ender_pearl",
+            () -> EntityType.Builder.<SoulReturnPearlEntity>of(SoulReturnPearlEntity::new, MobCategory.MISC)
+                .sized(0.35F, 0.35F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("soul_return_ender_pearl")))
+        );
     // 蟾宫望月夺云：玉白色三发弓，药水金色名字，2000 耐久自带无限，暂无法制作
     public static final RegistryObject<Item> MOON_PALACE_BOW = ITEMS.register("moon_palace_bow",
         () -> new io.github.dasylound.end_reverie.item.MoonPalaceBowItem(
@@ -2296,6 +2308,7 @@ public final class EndReverie {
                 output.accept(ABYSSAL_HEAVY_BOW.get());
                 output.accept(PARRY_HALBERD.get());
                 output.accept(END_SHURIKEN.get());
+                output.accept(SOUL_RETURN_ENDER_PEARL.get());
                 output.accept(MOON_PALACE_BOW.get());
                 // 银工具
                 output.accept(SILVER_SWORD.get());
@@ -2929,6 +2942,8 @@ public final class EndReverie {
         event.registerEntityRenderer(OGNA_WATER_CANNON.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 12.0F, true));
         event.registerEntityRenderer(END_SHURIKEN_PROJECTILE.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
+        event.registerEntityRenderer(SOUL_RETURN_PEARL_ENTITY.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         event.registerEntityRenderer(MOON_HOOK_PROJECTILE.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));

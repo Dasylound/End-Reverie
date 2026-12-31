@@ -361,5 +361,10 @@
   "death.attack.twin_dragon_breath.item": "你被 %2$s 用 %3$s 的龙息魔法吞噬",
   "death.attack.end_reverie.dragon_damage": "%1$s 被龙族伤害吞噬",
   "death.attack.end_reverie.dragon_damage.player": "你被 %2$s 的龙族伤害吞噬",
-  "death.attack.end_reverie.dragon_damage.item": "你被 %2$s 用 %3$s 的龙族伤害吞噬"
+  "death.attack.end_reverie.dragon_damage.item": "你被 %2$s 用 %3$s 的龙族伤害吞噬",
+  "item.end_reverie.soul_return_ender_pearl": "回魂末影珠",
+  "tooltip.end_reverie.soul_return_ender_pearl.1": "重生后使用：朝任意方向抛出，落地后传送回上次死亡点",
+  "tooltip.end_reverie.soul_return_ender_pearl.2": "使用后消耗；没有可回魂的死亡点时无法使用",
+  "message.end_reverie.soul_return_pearl.no_death": "没有可回魂的死亡地点",
+  "message.end_reverie.soul_return_pearl.no_dimension": "死亡地点所在的维度无法到达"
 }
