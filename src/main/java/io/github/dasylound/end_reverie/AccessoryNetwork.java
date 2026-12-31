@@ -5,8 +5,10 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -47,9 +49,19 @@ public final class AccessoryNetwork {
     public static final EventNetworkChannel CHANNEL = ChannelBuilder
         .named(EndReverie.id("accessory"))
         .networkProtocolVersion(1)
+        // 宽容握手：对端没有本通道（服务器未装含此通道的版本，或原版服务器）或通道协议版本不同时仍允许连接，
+        // 否则客户端会被 "Connection closed - mismatched mod channel list" 直接踢出。
+        // 对端确实不支持时，下面的发送方法会跳过发包：功能在那种服务器上不生效，但能正常进服游玩。
+        .acceptedVersions((status, version) -> true)
         .eventNetworkChannel();
 
     private AccessoryNetwork() {}
+
+    /** 当前客户端所连的服务器是否注册了本通道（对原版服 / 未装含此通道版本的服务器返回 false）。 */
+    public static boolean isServerSupported() {
+        var listener = Minecraft.getInstance().getConnection();
+        return listener != null && CHANNEL.isRemotePresent(listener.getConnection());
+    }
 
     public static void register() {
         CHANNEL.addListener(AccessoryNetwork::onPayload);
@@ -57,6 +69,7 @@ public final class AccessoryNetwork {
 
     /** 客户端 → 服务端：请求释放一次斩击。 */
     public static void sendAction(byte action) {
+        if (!isServerSupported()) return;
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(TYPE_ACTION);
         buf.writeByte(action);
@@ -65,6 +78,7 @@ public final class AccessoryNetwork {
 
     /** 客户端 → 服务端：创造模式下将饰品槽当前内容提交给服务端（空槽发 present=false）。 */
     public static void sendSet(ItemStack stack) {
+        if (!isServerSupported()) return;
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(TYPE_SET);
         boolean present = !stack.isEmpty() && stack.getItem() instanceof AccessoryItem;
@@ -85,29 +99,43 @@ public final class AccessoryNetwork {
      * @param right   斩击水平右方向（单位向量，y 忽略；纵斩剖切面的法线）
      */
     public static void sendSlashFx(LivingEntity target, byte action, boolean sliced, Vec3 fwd, Vec3 right) {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        buf.writeByte(TYPE_FX);
-        buf.writeVarInt(target.getId());
-        buf.writeByte(action);
-        buf.writeBoolean(sliced);
-        buf.writeFloat((float) fwd.x);
-        buf.writeFloat((float) fwd.z);
-        buf.writeFloat((float) right.x);
-        buf.writeFloat((float) right.z);
-        CHANNEL.send(buf, PacketDistributor.ALL.noArg());
+        MinecraftServer server = target.level().getServer();
+        if (server == null) return;
+        // 只发给注册了本通道的连接（没装含此通道版本的客户端不会收到，也不会因此掉线）
+        for (ServerPlayer receiver : server.getPlayerList().getPlayers()) {
+            Connection connection = receiver.connection.getConnection();
+            if (!CHANNEL.isRemotePresent(connection)) continue;
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            buf.writeByte(TYPE_FX);
+            buf.writeVarInt(target.getId());
+            buf.writeByte(action);
+            buf.writeBoolean(sliced);
+            buf.writeFloat((float) fwd.x);
+            buf.writeFloat((float) fwd.z);
+            buf.writeFloat((float) right.x);
+            buf.writeFloat((float) right.z);
+            CHANNEL.send(buf, connection);
+        }
     }
 
     /** 服务端 → 所有客户端：同步某玩家当前佩戴的饰品（空槽发 present=false）。 */
     public static void broadcastSync(ServerPlayer player, ItemStack stack) {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        buf.writeByte(TYPE_SYNC);
-        buf.writeVarInt(player.getId());
+        MinecraftServer server = player.level().getServer();
+        if (server == null) return;
         boolean present = !stack.isEmpty() && stack.getItem() instanceof AccessoryItem;
-        buf.writeBoolean(present);
-        if (present) {
-            buf.writeUtf(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        String itemId = present ? BuiltInRegistries.ITEM.getKey(stack.getItem()).toString() : null;
+        for (ServerPlayer receiver : server.getPlayerList().getPlayers()) {
+            Connection connection = receiver.connection.getConnection();
+            if (!CHANNEL.isRemotePresent(connection)) continue;
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            buf.writeByte(TYPE_SYNC);
+            buf.writeVarInt(player.getId());
+            buf.writeBoolean(present);
+            if (present) {
+                buf.writeUtf(itemId);
+            }
+            CHANNEL.send(buf, connection);
         }
-        CHANNEL.send(buf, PacketDistributor.ALL.noArg());
     }
 
     private static void onPayload(CustomPayloadEvent event) {
