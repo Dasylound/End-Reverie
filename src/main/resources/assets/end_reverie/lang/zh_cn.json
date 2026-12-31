@@ -374,5 +374,5 @@
   "gui.end_reverie.silver_energy.charging": "银质能量 · 龙息充能中",
   "tooltip.end_reverie.dragon_breath_silver_converter.1": "机器被龙息覆盖时，每 tick 积蓄 1 点银质能量（上限 24000）",
   "tooltip.end_reverie.dragon_breath_silver_converter.2": "左侧能源槽放入龙息瓶：每瓶注入 2400 点银质能量",
-  "tooltip.end_reverie.dragon_breath_silver_converter.3": "将银发电机橙红面贴着本方块放置，即可抽取银质能量输出红石信号"
+  "tooltip.end_reverie.dragon_breath_silver_converter.3": "银发电机橙红面贴着本方块放置：1 点银质能量供能 1 tick，能量充足时持续输出满强度红石信号"
 }

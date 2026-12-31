@@ -374,5 +374,5 @@
   "gui.end_reverie.silver_energy.charging": "Silver Energy · Charging from Dragon's Breath",
   "tooltip.end_reverie.dragon_breath_silver_converter.1": "While covered by dragon's breath, stores 1 silver energy per tick (max 24000)",
   "tooltip.end_reverie.dragon_breath_silver_converter.2": "Dragon's Breath bottle in the left energy slot: converts into 2400 silver energy",
-  "tooltip.end_reverie.dragon_breath_silver_converter.3": "Place a Silver Generator with its orange face against this block to draw silver energy and emit redstone signal"
+  "tooltip.end_reverie.dragon_breath_silver_converter.3": "Place a Silver Generator with its orange face against this block: 1 silver energy powers 1 tick, continuously emitting full redstone signal while supplied"
 }
