@@ -1,0 +1,59 @@
+{
+  "type": "minecraft:flat_cache",
+  "argument": {
+    "type": "minecraft:cache_2d",
+    "argument": {
+      "type": "minecraft:spline",
+      "spline": {
+        "coordinate": "end_reverie:base_offset_large_biomes",
+        "points": [
+          {
+            "derivative": 0.0,
+            "location": -1.0,
+            "value": 0.0
+          },
+          {
+            "derivative": 0.0,
+            "location": 0.3,
+            "value": 0.0
+          },
+          {
+            "derivative": 0.0,
+            "location": 0.45,
+            "value": 0.02
+          },
+          {
+            "derivative": 0.0,
+            "location": 0.6,
+            "value": 0.08
+          },
+          {
+            "derivative": 0.0,
+            "location": 0.75,
+            "value": 0.17
+          },
+          {
+            "derivative": 0.0,
+            "location": 0.9,
+            "value": 0.27
+          },
+          {
+            "derivative": 0.0,
+            "location": 1.0,
+            "value": 0.31
+          },
+          {
+            "derivative": 0.0,
+            "location": 1.2,
+            "value": 0.36
+          },
+          {
+            "derivative": 0.0,
+            "location": 1.5,
+            "value": 0.4
+          }
+        ]
+      }
+    }
+  }
+}

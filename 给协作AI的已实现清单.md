@@ -136,3 +136,5 @@
 
 
 45. **主世界地形整体回退原版**：山脉抬升导致过大、过陡和地形撕裂，按用户要求全部撤销——删除 `data/minecraft/dimension_type/overworld.json`、`data/minecraft/worldgen/noise_settings/{overworld,large_biomes}.json`、`data/minecraft/worldgen/density_function/overworld{,_large_biomes}/{depth,offset}.json`，以及 `data/end_reverie/worldgen/density_function/*` 与 `noise/mountain_*`；主世界高度、地形、雪线全部回到原版。此前 35/38/40/42/43/44 条的地形与雪线内容均已作废。
+
+46. **主世界只保留原版地形 + 温和抬高山（撤销 45 的全撤）**：不做自定义限高/雪线/地表规则（`dimension_type`、`noise_settings`、`depth.json` 均无覆盖，世界高度仍为原版 384、最高可建 y=319）。仅在 `data/minecraft/worldgen/density_function/overworld{,_large_biomes}/offset.json` 覆盖为 `clamp(原版 offset + 山高加成, -2.5, 1.5)`；原版 offset 原样复制为 `end_reverie:base_offset(_large_biomes)`；`end_reverie:mountain_boost(_large_biomes).json` 是 `flat_cache(cache_2d(spline(base_offset)))`，点 (-1→0, 0.30→0, 0.45→0.02, 0.60→0.08, 0.75→0.17, 0.90→0.27, 1.00→0.31, 1.20→0.36, 1.5→0.40)。只放大原本就高的地形（offset 0.30≈y166 以下完全原版），不引入任何新噪声，所以不会有撕裂/突兀爬升；最高峰约 y 300 左右（原版最高约 y 256），普通山地 +10~35 格。要调高矮只改 `mountain_boost*.json` 的点值。

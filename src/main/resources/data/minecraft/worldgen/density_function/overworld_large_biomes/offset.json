@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:clamp",
+  "input": {
+    "type": "minecraft:add",
+    "argument1": "end_reverie:base_offset_large_biomes",
+    "argument2": "end_reverie:mountain_boost_large_biomes"
+  },
+  "min": -2.5,
+  "max": 1.5
+}
