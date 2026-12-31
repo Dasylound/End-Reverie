@@ -22,6 +22,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.DoorBlock;
@@ -62,16 +63,22 @@ public class EndCityExpansionPiece extends StructurePiece {
     private final long seed;
     /** 大殿内额外战利品容器候选点：[0]=木桶，其余为箱子；空表示无（旧存档/未扩建成功）。 */
     private final BlockPos[] lootSpots;
+    /** 自建大殿的水平中心与基座 y（x,z,baseY）；null 表示本城走宽塔模板扩建。 */
+    private final BlockPos customPalace;
 
     public EndCityExpansionPiece(StructurePieceType type, BlockPos origin, Rotation rotation, long seed,
-                                 BlockPos[] lootSpots) {
+                                 BlockPos[] lootSpots, BlockPos customPalace) {
         super(type, 0, new BoundingBox(
             origin.getX() - RADIUS, origin.getY() - 10, origin.getZ() - RADIUS,
-            origin.getX() + RADIUS, origin.getY() + 64, origin.getZ() + RADIUS));
+            origin.getX() + RADIUS,
+            Math.max(origin.getY() + 64,
+                customPalace == null ? Integer.MIN_VALUE : customPalace.getY() + EndCityExpansion.CUSTOM_PALACE_HEIGHT + 8),
+            origin.getZ() + RADIUS));
         this.origin = origin;
         this.rotation = rotation;
         this.seed = seed;
         this.lootSpots = lootSpots == null ? new BlockPos[0] : lootSpots;
+        this.customPalace = customPalace;
     }
 
     public EndCityExpansionPiece(StructurePieceSerializationContext context, CompoundTag tag) {
@@ -85,6 +92,9 @@ public class EndCityExpansionPiece extends StructurePiece {
         for (int i = 0; i < n; i++) {
             this.lootSpots[i] = new BlockPos(flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2]);
         }
+        this.customPalace = tag.contains("PalaceY")
+            ? new BlockPos(tag.getInt("PalaceX").orElse(0), tag.getInt("PalaceY").orElse(0), tag.getInt("PalaceZ").orElse(0))
+            : null;
     }
 
     @Override
@@ -101,6 +111,11 @@ public class EndCityExpansionPiece extends StructurePiece {
             flat[i * 3 + 2] = lootSpots[i].getZ();
         }
         tag.putIntArray("Spots", flat);
+        if (customPalace != null) {
+            tag.putInt("PalaceX", customPalace.getX());
+            tag.putInt("PalaceY", customPalace.getY());
+            tag.putInt("PalaceZ", customPalace.getZ());
+        }
     }
 
     @Override
@@ -117,6 +132,8 @@ public class EndCityExpansionPiece extends StructurePiece {
         for (int i = 1; i < lootSpots.length; i++) {
             placeLootNear(level, chunkBox, lootSpots[i], Blocks.CHEST.defaultBlockState());
         }
+        // 自建大殿（小概率）
+        buildCustomPalace(level, chunkBox);
         // 地面大房屋
         buildGroundHouses(level, chunkBox, rnd);
     }
@@ -484,6 +501,210 @@ public class EndCityExpansionPiece extends StructurePiece {
         }
         // 室内随机 0~5 个容器：箱子/木桶，最多一个末影箱或潜影盒，位置随机
         placeRandomContainers(level, chunkBox, cx, floorY, cz, W, L, H, floors, rnd);
+        // 随机内饰：一层 1~3 件，两层时二层也放 1~2 件
+        decorateRoom(level, chunkBox, cx, cz, floorY, W - 1, L - 1, rnd, 1 + rnd.nextInt(3), 1);
+        if (floors == 2) {
+            decorateRoom(level, chunkBox, cx, cz, floorY + H + 1, W - 1, L - 1, rnd, 1 + rnd.nextInt(2), 1);
+        }
+    }
+
+    /**
+     * 自建大殿：24×24×14 的紫珀宫殿，立在整座末地城最高点上方 4 格，中心取最高片段的水平中心。
+     * 四角短柱支撑、末地石砖露台地板、紫珀外墙+立柱+窗洞、阶梯穹顶、内部四柱与末地烛、南侧大门；
+     * 内部随机内饰与 1~3 个战利品容器。只写当前区块内的方块，各区块结果一致。
+     */
+    private void buildCustomPalace(WorldGenLevel level, BoundingBox chunkBox) {
+        if (customPalace == null) return;
+        int cx = customPalace.getX(), cz = customPalace.getZ(), baseY = customPalace.getY();
+        RandomSource rnd = RandomSource.create(seed ^ 0x50414C4143454C4CL ^ customPalace.asLong());
+        final int w = 12, h = 14;
+        BlockState purpur = Blocks.PURPUR_BLOCK.defaultBlockState();
+        BlockState pillar = Blocks.PURPUR_PILLAR.defaultBlockState();
+        BlockState brick = Blocks.END_STONE_BRICKS.defaultBlockState();
+        BlockState slab = Blocks.PURPUR_SLAB.defaultBlockState();
+        BlockState rod = Blocks.END_ROD.defaultBlockState();
+        // 四角支撑短柱（3 格高）
+        for (int sx : new int[]{-9, 9}) {
+            for (int sz : new int[]{-9, 9}) {
+                for (int y = baseY - 3; y < baseY; y++) {
+                    set(level, chunkBox, new BlockPos(cx + sx, y, cz + sz), pillar);
+                }
+            }
+        }
+        // 地板与露台边
+        for (int dx = -w - 2; dx <= w + 2; dx++) {
+            for (int dz = -w - 2; dz <= w + 2; dz++) {
+                set(level, chunkBox, new BlockPos(cx + dx, baseY, cz + dz), brick);
+                if (Math.abs(dx) == w + 2 || Math.abs(dz) == w + 2) {
+                    set(level, chunkBox, new BlockPos(cx + dx, baseY + 1, cz + dz), slab);
+                }
+            }
+        }
+        // 外墙、立柱、窗洞；南侧（z=-w）开门
+        for (int y = baseY + 1; y <= baseY + h; y++) {
+            for (int dx = -w; dx <= w; dx++) {
+                for (int dz = -w; dz <= w; dz++) {
+                    boolean edgeX = Math.abs(dx) == w;
+                    boolean edgeZ = Math.abs(dz) == w;
+                    if (!edgeX && !edgeZ) continue;
+                    boolean corner = edgeX && edgeZ;
+                    boolean pilaster = (Math.abs(dx) % 6 == 0) || (Math.abs(dz) % 6 == 0);
+                    boolean door = dz == -w && Math.abs(dx) <= 2 && y <= baseY + 5;
+                    boolean window = !corner && !pilaster && ((y - baseY) % 5 == 2 || (y - baseY) % 5 == 3);
+                    BlockState state = door || window ? Blocks.AIR.defaultBlockState()
+                        : (corner || pilaster ? pillar : purpur);
+                    set(level, chunkBox, new BlockPos(cx + dx, y, cz + dz), state);
+                }
+            }
+        }
+        // 屋顶与阶梯式穹顶
+        for (int dx = -w - 1; dx <= w + 1; dx++) {
+            for (int dz = -w - 1; dz <= w + 1; dz++) {
+                set(level, chunkBox, new BlockPos(cx + dx, baseY + h + 1, cz + dz), purpur);
+            }
+        }
+        for (int layer = 0; layer < 4; layer++) {
+            int r = w - 2 - layer * 3;
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.abs(dx) == r || Math.abs(dz) == r || layer == 3) {
+                        set(level, chunkBox, new BlockPos(cx + dx, baseY + h + 2 + layer, cz + dz),
+                            layer == 3 ? Blocks.PURPUR_PILLAR.defaultBlockState() : purpur);
+                    }
+                }
+            }
+        }
+        // 内部四柱与柱顶末地烛
+        for (int px : new int[]{-5, 5}) {
+            for (int pz : new int[]{-5, 5}) {
+                for (int y = baseY + 1; y < baseY + h; y++) {
+                    set(level, chunkBox, new BlockPos(cx + px, y, cz + pz), pillar);
+                }
+                set(level, chunkBox, new BlockPos(cx + px, baseY + h, cz + pz), rod);
+            }
+        }
+        // 随机内饰与容器
+        decorateRoom(level, chunkBox, cx, cz, baseY, w - 1, w - 1, rnd, 2 + rnd.nextInt(3), -1);
+        placePalaceContainers(level, chunkBox, cx, cz, baseY, w - 1, rnd, 1 + rnd.nextInt(3));
+    }
+
+    /** 大殿内随机 1~3 个容器：箱子/木桶/末影箱，箱子与木桶挂末地城战利品表。 */
+    private static void placePalaceContainers(WorldGenLevel level, BoundingBox chunkBox,
+                                              int cx, int cz, int floorTop, int half, RandomSource rnd, int total) {
+        for (int i = 0; i < total; i++) {
+            int rx = rnd.nextInt(2 * half - 2) - (half - 2);
+            int rz = rnd.nextInt(2 * half - 2) - (half - 2);
+            int kind = rnd.nextInt(4);
+            int dir = rnd.nextInt(4);
+            // 避开南门内侧通道
+            if (rz <= -half + 2 && rx >= -2 && rx <= 2) continue;
+            BlockPos pos = new BlockPos(cx + rx, floorTop + 1, cz + rz);
+            if (!freeFloor(level, chunkBox, pos)) continue;
+            boolean special = kind == 3;
+            BlockState st = special ? Blocks.ENDER_CHEST.defaultBlockState()
+                : kind == 0 ? Blocks.CHEST.defaultBlockState()
+                : Blocks.BARREL.defaultBlockState();
+            if (!special && st.hasProperty(DirectionalBlock.FACING)) {
+                st = st.setValue(DirectionalBlock.FACING, Direction.from2DDataValue(dir));
+            }
+            level.setBlock(pos, st, 3);
+            if (!special) {
+                RandomizableContainer.setBlockEntityLootTable(level, level.getRandom(), pos,
+                    BuiltInLootTables.END_CITY_TREASURE);
+            }
+        }
+    }
+
+    /** 目标格为空且脚下是可站立的实心方块（且在本区块内，避免跨区块读写）。 */
+    private static boolean freeFloor(WorldGenLevel level, BoundingBox chunkBox, BlockPos pos) {
+        if (!chunkBox.isInside(pos) || !chunkBox.isInside(pos.above())) return false;
+        if (!level.isEmptyBlock(pos) || !level.isEmptyBlock(pos.above())) return false;
+        BlockState below = level.getBlockState(pos.below());
+        return !below.isAir() && below.getFluidState().isEmpty() && !below.canBeReplaced();
+    }
+
+    private static Block randomPotted(int v) {
+        return switch (Math.floorMod(v, 5)) {
+            case 0 -> Blocks.POTTED_CRIMSON_FUNGUS;
+            case 1 -> Blocks.POTTED_WARPED_FUNGUS;
+            case 2 -> Blocks.POTTED_DEAD_BUSH;
+            case 3 -> Blocks.POTTED_FERN;
+            default -> Blocks.POTTED_BLUE_ORCHID;
+        };
+    }
+
+    /**
+     * 室内随机内饰：地毯、末地烛、花盆、紫珀小桌、书架、酿造台、紫珀矮凳。
+     * floorTop 是地板方块所在的 y（装饰放在 floorTop+1）；doorZ：门在南墙为 +1、北墙为 -1，避开门口通道。
+     * 随机数在本函数内按固定顺序消费、且不随区块跳过而改变，保证各区块写入结果一致。
+     */
+    private static void decorateRoom(WorldGenLevel level, BoundingBox chunkBox,
+                                     int cx, int cz, int floorTop, int halfW, int halfL,
+                                     RandomSource rnd, int count, int doorZ) {
+        for (int i = 0; i < count; i++) {
+            int kind = rnd.nextInt(7);
+            int rx = rnd.nextInt(2 * halfW + 1) - halfW;
+            int rz = rnd.nextInt(2 * halfL + 1) - halfL;
+            int ext = rnd.nextInt(3);
+            int ext2 = rnd.nextInt(4);
+            if (doorZ < 0 && rz <= -halfL + 1 && rx >= -2 && rx <= 3) continue;
+            if (doorZ > 0 && rz >= halfL - 1 && rx >= -2 && rx <= 3) continue;
+            BlockPos pos = new BlockPos(cx + rx, floorTop + 1, cz + rz);
+            switch (kind) {
+                case 0 -> { // 地毯 1~2 格
+                    BlockState carpet = (ext % 3 == 0 ? Blocks.MAGENTA_CARPET
+                        : ext % 3 == 1 ? Blocks.PURPLE_CARPET : Blocks.WHITE_CARPET).defaultBlockState();
+                    if (freeFloor(level, chunkBox, pos)) {
+                        level.setBlock(pos, carpet, 3);
+                        int dx = (ext2 & 1) == 0 ? ((ext2 & 2) == 0 ? 1 : -1) : 0;
+                        int dz = (ext2 & 1) == 0 ? 0 : ((ext2 & 2) == 0 ? 1 : -1);
+                        BlockPos pos2 = pos.offset(dx, 0, dz);
+                        if (freeFloor(level, chunkBox, pos2)) level.setBlock(pos2, carpet, 3);
+                    }
+                }
+                case 1 -> { // 末地烛
+                    if (freeFloor(level, chunkBox, pos)) {
+                        level.setBlock(pos, Blocks.END_ROD.defaultBlockState(), 3);
+                    }
+                }
+                case 2 -> { // 花盆
+                    if (freeFloor(level, chunkBox, pos)) {
+                        level.setBlock(pos, randomPotted(ext).defaultBlockState(), 3);
+                    }
+                }
+                case 3 -> { // 紫珀小桌：两张台阶 + 桌面摆件
+                    BlockPos p2 = pos.offset(1, 0, 0);
+                    if (freeFloor(level, chunkBox, pos) && freeFloor(level, chunkBox, p2)
+                        && chunkBox.isInside(pos.above()) && level.isEmptyBlock(pos.above())
+                        && chunkBox.isInside(p2.above()) && level.isEmptyBlock(p2.above())) {
+                        level.setBlock(pos, Blocks.PURPUR_SLAB.defaultBlockState(), 3);
+                        level.setBlock(p2, Blocks.PURPUR_SLAB.defaultBlockState(), 3);
+                        level.setBlock(pos.above(), (ext & 1) == 0 ? Blocks.END_ROD.defaultBlockState()
+                            : randomPotted(ext2).defaultBlockState(), 3);
+                    }
+                }
+                case 4 -> { // 书架 1~2 格高
+                    if (freeFloor(level, chunkBox, pos)
+                        && chunkBox.isInside(pos.above()) && level.isEmptyBlock(pos.above())) {
+                        level.setBlock(pos, Blocks.BOOKSHELF.defaultBlockState(), 3);
+                        if ((ext & 1) == 0) level.setBlock(pos.above(), Blocks.BOOKSHELF.defaultBlockState(), 3);
+                    }
+                }
+                case 5 -> { // 酿造台
+                    if (freeFloor(level, chunkBox, pos)) {
+                        level.setBlock(pos, Blocks.BREWING_STAND.defaultBlockState(), 3);
+                    }
+                }
+                default -> { // 紫珀柱矮凳
+                    if (freeFloor(level, chunkBox, pos)) {
+                        level.setBlock(pos, Blocks.PURPUR_PILLAR.defaultBlockState(), 3);
+                        if ((ext & 1) == 0 && chunkBox.isInside(pos.above()) && level.isEmptyBlock(pos.above())) {
+                            level.setBlock(pos.above(), Blocks.PURPUR_SLAB.defaultBlockState(), 3);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private static void placeRandomContainers(WorldGenLevel level, BoundingBox chunkBox,
