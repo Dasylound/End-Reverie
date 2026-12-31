@@ -4,6 +4,7 @@ import io.github.dasylound.end_reverie.MoFluid;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * 幕（mo）流体中的生物物理：像泥浆一样粘稠。
  * - 水平/垂直速度都强阻尼，移动迟缓；
- * - 浮力抵消绝大部分重力并略微上托，不操作时几乎悬停并缓慢上浮；
+ * - 浮力抵消大部分重力但不完全托住，静止时缓慢下沉（末影人除外，末影人静止时仍轻微上浮）；
  * - 按跳跃缓慢上潜、按潜行缓慢下潜，进出都很快被拖慢；
  * - 贴近岸边按跳跃仍能跳出去。
  */
@@ -36,7 +37,9 @@ public abstract class LivingEntityMoFluidMixin {
         double gravity = this.getEffectiveGravity();
         double vy = v.y;
         vy -= gravity * 0.05D;      // 浮力抵消大部分重力
-        vy += 0.006D;               // 轻微上托，静止时缓慢上浮
+        if (self instanceof EnderMan) {
+            vy += 0.006D;           // 末影人例外：静止时仍轻微上浮
+        }
         if (self.isJumping()) vy += 0.030D;    // 缓慢上潜
         if (self.isShiftKeyDown()) vy -= 0.016D;  // 缓慢下潜
         vy *= 0.5D;                 // 粘稠阻尼：上下都很难加速

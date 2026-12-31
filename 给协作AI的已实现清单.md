@@ -144,3 +144,11 @@
 48. **末地城扩建限高**：`EndCityExpansion` 新增 `MAX_CITY_Y = 240`，`commit()` 中任何新片段包围盒 `maxY > 240` 即整批放弃（该候选不再接宽塔/塔群，换下一个父亲片段），避免在最高片段上继续叠塔/宽塔顶到末地 y=255 上限。`EndCityExpansionPiece` 房屋 `floorY + 21 >= level.getMaxY()-1` 时整片不建；图书馆模板 `originY + sizeY >= maxY-1` 时跳过。
 
 49. **末地城：迭代回 8、间距 10/1、自建大殿与宽塔并存、随机内饰**：`EndCityExpansion.MAX_DEPTH=8`（原 10）；`data/minecraft/worldgen/structure_set/end_cities.json` 改 `spacing 10 / separation 1`（原 4/2，原版 20/11）。`expand()` 先以 1/4 概率尝试自建大殿（`tryCustomPalace`）：取全部原版片段最高 maxY，基座 baseY=maxY+4、中心为最高片段包围盒中心，若 `baseY+20 > MAX_CITY_Y(240)` 则退回宽塔；返回 `ExpansionResult.customPalace`。`EndCityExpansionPiece` 新增 `customPalace` 字段（NBT `PalaceX/Y/Z`，包围盒顶部随之扩大到 `baseY+20+8`）与 `buildCustomPalace`（24×24×14 紫珀宫殿：四角 3 格短柱、末地石砖露台地板、紫珀外墙+立柱+窗洞、南门、阶梯穹顶、内部四柱顶末地烛，内部 2~4 件内饰 + 1~3 个箱子/木桶/末影箱挂末地城战利品表）。随机内饰 `decorateRoom`（地毯、末地烛、花盆 POTTED_CRIMSON_FUNGUS/WARPED_FUNGUS/DEAD_BUSH/FERN/BLUE_ORCHID、紫珀桌两张台阶+摆件、书架 1~2 格、酿造台、紫珀柱矮凳；避开门口，只写本区块内且随机序列与区块无关）：房屋一层 1~3 件、两层时二层 1~2 件，自建大殿 2~4 件。`EndCityStructureMixin` 把 `result.customPalace` 传入片段构造函数。
+
+50. **本轮小修（花盆 / 幕湖与黑木频率 / 幕浮力 / 托帕石来源 / 淬炼台 GUI 对齐）**：
+- 末地城室内花盆 `EndCityExpansionPiece.randomPotted` 的 `POTTED_CRIMSON_FUNGUS`、`POTTED_WARPED_FUNGUS` 改为空花盆 `Blocks.FLOWER_POT`（其余死灌木/蕨/兰花保留）；后续会加入更多新花，届时在 `randomPotted` 里扩表。
+- `EndFungusFeature` 提高频率：幕湖抽取 0.6→0.8；外岛黑木 有湖时 0.8 概率 1~2 棵 → 0.9 概率 1~3 棵、无湖时 0.55→0.72 概率 1~2 棵；主岛小片每区块长树 0.22→0.35。
+- `LivingEntityMoFluidMixin`：去掉对所有生物的 +0.006 上托，大部分生物静止时缓慢下沉（黏稠阻尼使下沉很慢）；`EnderMan` 例外，仍保留 +0.006 轻微上浮。
+- `ModEvents`：删除挖砂岩 5% 掉托帕石的 `onBreakSandstone`；`onLootTableLoad` 的托帕石池同时挂到 `minecraft:chests/village/village_desert_house`（沙漠村庄房屋箱子，20%），沙漠神殿 20% 保留。
+- 淬炼台 GUI 按 `quench_table.png` 实测底色重排：输入格 (9,49)/(27,48)/(10,67)/(28,66)、燃料格 (178,82)、两个副槽 (183,126)/(183,152)、背包三行 y=102/120/138（快捷栏仍 160）；`QuenchTableScreen` 热量条改到贴图右侧 16×4 横条槽位 (200,113) 内自左向右填充。
+- 文档把「非主导岛」的错字改为「非主岛」。

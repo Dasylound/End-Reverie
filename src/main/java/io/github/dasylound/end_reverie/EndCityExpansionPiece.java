@@ -623,10 +623,11 @@ public class EndCityExpansionPiece extends StructurePiece {
         return !below.isAir() && below.getFluidState().isEmpty() && !below.canBeReplaced();
     }
 
+    /** 室内花盆：目前只放空花盆（绯红菌/诡异菌花盆已换掉），后续会加更多新花。 */
     private static Block randomPotted(int v) {
         return switch (Math.floorMod(v, 5)) {
-            case 0 -> Blocks.POTTED_CRIMSON_FUNGUS;
-            case 1 -> Blocks.POTTED_WARPED_FUNGUS;
+            case 0 -> Blocks.FLOWER_POT;
+            case 1 -> Blocks.FLOWER_POT;
             case 2 -> Blocks.POTTED_DEAD_BUSH;
             case 3 -> Blocks.POTTED_FERN;
             default -> Blocks.POTTED_BLUE_ORCHID;

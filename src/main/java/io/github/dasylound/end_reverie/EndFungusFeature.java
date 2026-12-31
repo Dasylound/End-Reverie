@@ -566,7 +566,7 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
         }
 
         // 幕湖
-        if (rng.nextFloat() < 0.6F && !patchCells.isEmpty()) {
+        if (rng.nextFloat() < 0.8F && !patchCells.isEmpty()) {
             boolean river = rng.nextFloat() < 0.4F;
             int lrx, lrz, length;
             if (river) {
@@ -630,10 +630,10 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
         // 黑木：岸边/普通位置少量树木
         int desiredTrees = 0;
         boolean nearLakePreferred = false;
-        if (plan.lake != null && rng.nextFloat() < 0.8F) {
-            desiredTrees = 1 + rng.nextInt(2);
+        if (plan.lake != null && rng.nextFloat() < 0.9F) {
+            desiredTrees = 1 + rng.nextInt(3);
             nearLakePreferred = true;
-        } else if (rng.nextFloat() < 0.55F) {
+        } else if (rng.nextFloat() < 0.72F) {
             desiredTrees = 1 + rng.nextInt(2);
         }
         if (desiredTrees > 0) {
@@ -721,7 +721,7 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
                 localSurface.add(p);
             }
         }
-        if (!localSurface.isEmpty() && random.nextFloat() < 0.22F) {
+        if (!localSurface.isEmpty() && random.nextFloat() < 0.35F) {
             plantTrees(level, localSurface, random, 1, new ArrayList<>());
         }
         return true;

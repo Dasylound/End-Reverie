@@ -108,31 +108,14 @@ public final class ModEvents {
     }
 
     /**
-     * 挖各种砂岩：5% 概率额外掉托帕石。
-     * 砂岩没有统一 tag，按方块 ID 是否含 sandstone 判断（覆盖普通/红色/平滑/錾制/切制等变体）。
-     */
-    @SubscribeEvent
-    public static void onBreakSandstone(BlockEvent.BreakEvent event) {
-        LevelAccessor accessor = event.getLevel();
-        if (accessor.isClientSide()) return;
-
-        Identifier blockId = BuiltInRegistries.BLOCK.getKey(event.getState().getBlock());
-        if (blockId == null || !blockId.getPath().contains("sandstone")) return;
-
-        if (event.getPlayer().getRandom().nextFloat() < 0.05F) {
-            Block.popResource((ServerLevel) accessor, event.getPos(),
-                EndReverie.TOPAZ.get().getDefaultInstance());
-        }
-    }
-
-    /**
-     * 沙漠神殿箱子：20% 概率掉托帕石。
+     * 沙漠神殿箱子、沙漠村庄房屋箱子：各 20% 概率掉托帕石。
      * 往原版战利品表追加一个池：一次 roll、条目为托帕石、条件 randomChance(0.2)。
      */
     @SubscribeEvent
     public static void onLootTableLoad(LootTableLoadEvent event) {
         if (event.getTable() == null) return;
-        if (event.getName().equals(Identifier.fromNamespaceAndPath("minecraft", "chests/desert_pyramid"))) {
+        if (event.getName().equals(Identifier.fromNamespaceAndPath("minecraft", "chests/desert_pyramid"))
+            || event.getName().equals(Identifier.fromNamespaceAndPath("minecraft", "chests/village/village_desert_house"))) {
             LootPool pool = LootPool.lootPool()
                 .setRolls(ConstantValue.exactly(1.0F))
                 .add(LootItem.lootTableItem(EndReverie.TOPAZ.get()))
