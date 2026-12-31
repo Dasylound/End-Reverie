@@ -1,12 +1,14 @@
 package io.github.dasylound.end_reverie;
 
 import io.github.dasylound.end_reverie.item.AccessoryItem;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 
@@ -53,7 +55,13 @@ public final class Accessories {
     }
 
     public static boolean wearingAmulet(Player player) {
-        return isWearing(player, EndReverie.CALAMITY_CHILD_AMULET.get());
+        if (player == null) return false;
+        // 不能直接用 EndReverie.CALAMITY_CHILD_AMULET.get()：多人服务器若装的是没有护符的旧版本，
+        // 客户端连入时 Forge 会用服务端注册表快照覆盖本地注册表，该注册对象随即变成 not present，
+        // 每 tick 的 get() 会抛 NPE 把客户端崩掉。这里改为实时查询物品注册表（服务端没有该物品时
+        // 得到空气，视为未佩戴，护符在此服务器不生效但不会崩溃）。
+        Item amulet = BuiltInRegistries.ITEM.getValue(EndReverie.id("calamity_child_amulet"));
+        return amulet != Items.AIR && isWearing(player, amulet);
     }
 
     /** 空手：主手与副手都没有物品（与原版「空手右键」的语义一致）。 */

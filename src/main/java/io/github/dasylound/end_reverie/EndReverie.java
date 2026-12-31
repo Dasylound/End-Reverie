@@ -2299,7 +2299,9 @@ public final class EndReverie {
                 output.accept(SNOWLAND_VICTORY_SWORD.get());
                 output.accept(SNOWLAND_VICTORY_SWORD_SHRINE_ITEM.get());
                 output.accept(EXECUTOR_SWORD.get());
-                output.accept(CALAMITY_CHILD_AMULET.get());
+                // 这两个是本分支新增的物品：连到没有它们的服务器时客户端注册表会按服务端快照覆盖，
+                // 注册对象变为 not present，这里必须先判存在再取，否则打开创造栏会崩。
+                if (CALAMITY_CHILD_AMULET.isPresent()) output.accept(CALAMITY_CHILD_AMULET.get());
                 output.accept(VIOLET_SURGE.get());
                 output.accept(IRON_WILL.get());
                 output.accept(MOJUN.get());
@@ -2308,7 +2310,7 @@ public final class EndReverie {
                 output.accept(ABYSSAL_HEAVY_BOW.get());
                 output.accept(PARRY_HALBERD.get());
                 output.accept(END_SHURIKEN.get());
-                output.accept(SOUL_RETURN_ENDER_PEARL.get());
+                if (SOUL_RETURN_ENDER_PEARL.isPresent()) output.accept(SOUL_RETURN_ENDER_PEARL.get());
                 output.accept(MOON_PALACE_BOW.get());
                 // 银工具
                 output.accept(SILVER_SWORD.get());

@@ -16,6 +16,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -49,7 +50,9 @@ public class SoulReturnPearlEntity extends ThrowableItemProjectile {
 
     @Override
     protected Item getDefaultItem() {
-        return EndReverie.SOUL_RETURN_ENDER_PEARL.get();
+        // 注册对象在连入不含该物品的服务器后会变成 not present，这里安全取值，避免崩客户端
+        return EndReverie.SOUL_RETURN_ENDER_PEARL.isPresent()
+            ? EndReverie.SOUL_RETURN_ENDER_PEARL.get() : Items.AIR;
     }
 
     @Override
