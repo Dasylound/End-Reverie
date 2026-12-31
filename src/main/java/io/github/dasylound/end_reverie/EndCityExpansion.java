@@ -29,6 +29,8 @@ import java.util.Set;
  */
 public final class EndCityExpansion {
     private static final int MAX_DEPTH = 10;
+    /** 末地最高可建 y=255，扩建片段顶面超过该高度就不再生成，避免塔楼/大殿顶到限高被截断。 */
+    private static final int MAX_CITY_Y = 240;
     /** 跨批最小间距：不同批次的实心方块之间至少留 1 格空气，不贴着建。 */
     private static final int CLEARANCE = 1;
     /** 原版 TOWER_BRIDGES：普通塔的四个桥接口。 */
@@ -148,6 +150,9 @@ public final class EndCityExpansion {
             if (collide) break;
         }
         if (collide) return false;
+        for (StructurePiece p : out) {
+            if (p.getBoundingBox().maxY() > MAX_CITY_Y) return false;
+        }
         int depth = random.nextInt();
         for (StructurePiece p : out) p.setGenDepth(depth);
         pieces.addAll(out);

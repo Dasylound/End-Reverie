@@ -171,6 +171,8 @@ public class EndCityExpansionPiece extends StructurePiece {
         int[][] spots = {{32, 28}, {-34, 30}, {30, -32}, {-30, -30}, {40, 4}};
         int count = 2 + rnd.nextInt(2); // 2~3 栋候选
         int floorY = origin.getY();
+        // 房屋最高到 floorY+21，顶到限高就整片不建，避免被世界高度截断
+        if (floorY + 21 >= level.getMaxY() - 1) return;
         List<int[]> houses = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             int hx = spots[i][0] + rnd.nextInt(5) - 2;
@@ -257,6 +259,7 @@ public class EndCityExpansionPiece extends StructurePiece {
         StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(Rotation.NONE);
         List<StructureTemplate.Palette> palettes = ((StructureTemplateAccessor) template).endReverie$getPalettes();
         if (palettes == null || palettes.isEmpty()) return;
+        if (origin.getY() + size.getY() >= level.getMaxY() - 1) return;
         List<StructureTemplate.StructureBlockInfo> blocks = settings.getRandomPalette(palettes, origin).blocks();
 
         // 清掉基座列内的原地末地石：世界 origin.y+1~+3 是地下室室内（模板里是空气，
