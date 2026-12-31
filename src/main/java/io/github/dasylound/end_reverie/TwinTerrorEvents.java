@@ -1,6 +1,7 @@
 package io.github.dasylound.end_reverie;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.PowerParticleOption;
 import net.minecraft.server.level.ServerLevel;
@@ -36,9 +37,14 @@ import java.util.UUID;
  * 龙息剑 / 龙息鳞刃·孪生恐惧 全部战斗机制：
  *
  * <p>龙息剑：15 点近战 + 5 点龙息魔法伤害，耐久 1200。
- * <p>孪生恐惧：基础 10 点 × 每次攻击双击、3 秒龙息阴燃（4 点魔法/秒，水牛奶不可清除，
- * 携带者对我方使用者伤害 -30%）、右键 5 秒 CD 直线龙息弹 + 10 秒 4×4 龙息（伤害同
- * 末影龙龙息 6 点/秒、移速 -50%、护甲与免伤 -20%、我方免疫、直击额外 10 点）、
+ * <p>孪生恐惧：基础 10 点 × 每次攻击双击 + 14 点不进面板的龙息魔法伤害
+ * （走 {@code end_reverie:twin_dragon_breath}，无视护甲与保护附魔，确保实吃）、
+ * 3 秒龙息阴燃（4 点魔法/秒，水牛奶不可清除，
+ * 携带者对我方使用者伤害 -30%）、右键 5 秒 CD 直线龙息弹 + 10 秒原版末影龙龙息云
+ * （外观/扩散照搬 DragonFireball，云载瞬间效果由原版 AreaEffectCloud 每 20 tick 原生结算
+ * 专属 {@code end_reverie:dragon_damage}「龙族伤害」6 点，无视护甲与保护、亡灵照常扣血，
+ * 非龙族生物 1.5 倍；半径 3→7 扩张、我方免疫，另附移速 -50%、护甲与免伤 -20%、
+ * 直击额外 10 点）、
  * 下蹲格挡成功消耗 5 点耐久并 5 秒无法再格挡，同时开启 5 秒左/右互斥强化：
  * 先左键则每击回 2 血；先右键则龙息弹命中后在 10×10 范围炸出一片杂乱岩浆块，
  * 伴随保留的末影龙龙吟，2 秒内快速成形又快速消散，区域内敌人先吃 60 点爆发伤害，
@@ -49,8 +55,13 @@ public final class TwinTerrorEvents {
     public static final float DRAGON_SWORD_DAMAGE = 15.0F;
     public static final float DRAGON_SWORD_MAGIC_DAMAGE = 5.0F;
     public static final float TWIN_BASE_DAMAGE = 10.0F;
+    /** 不写进武器面板的 14 点龙息魔法伤害：绕过护甲与保护附魔，必定实吃。 */
+    public static final float TWIN_MAGIC_DAMAGE = 14.0F;
     public static final float BOLT_DIRECT_DAMAGE = 10.0F;
-    public static final float ZONE_DAMAGE_PER_SECOND = 6.0F; // 原版末影龙龙息：瞬伤 0 级 = 6
+    /** 原版末影龙龙息伤害：每 20 tick 6 点，走专属「龙族伤害」，亡灵同样扣血。 */
+    public static final float ZONE_DAMAGE_PER_SECOND = 6.0F;
+    /** 龙族伤害对非龙族生物（不在 #end_reverie:dragon 内）的倍率。 */
+    public static final float DRAGON_NON_DRAGON_MULTIPLIER = 1.5F;
     public static final float BURST_INITIAL_DAMAGE = 60.0F;
     public static final float BURST_PULSE_DAMAGE = 10.0F;
     public static final float SMOLDER_DAMAGE_REDUCTION = 0.30F;
@@ -62,7 +73,6 @@ public final class TwinTerrorEvents {
     public static final int EMPOWER_TICKS = 100;        // 5 秒
     public static final int GUARD_DURABILITY_COST = 5;
     public static final int ZONE_DURATION_TICKS = 200;  // 10 秒
-    public static final int ZONE_HALF_WIDTH = 2;        // 4×4
     public static final int BURST_HALF_WIDTH = 5;       // 10×10
     public static final int BURST_BLOCKS = 56;          // 杂乱散布的岩浆块数量
     public static final int BURST_TICKS = 40;           // 2 秒存续（快速成形 + 快速消散）
@@ -73,7 +83,7 @@ public final class TwinTerrorEvents {
 
     /** 玩家格挡冷却 / 强化窗口 / 左右选择（互斥）。 */
     private record GuardState(long cooldownUntil, long empowerUntil, int choice) {}
-    private record ZoneState(UUID cloudId, UUID ownerId, Vec3 center, long expireTick) {}
+    private record ZoneState(UUID cloudId, @Nullable UUID ownerId, long expireTick) {}
 
     /** 一次 10×10 岩浆块爆发：分三波骤起、两波余波伤害、三波速退并完整还原地形。 */
     private static final class MagmaBurst {
@@ -178,7 +188,17 @@ public final class TwinTerrorEvents {
         Entity direct = source.getDirectEntity();
         Entity attackerEntity = source.getEntity();
 
-        // 0) 我方单位免疫岩浆爆发铺出的岩浆块（hot_floor 烫脚与点燃）
+        // 0) 我方单位免疫自己铺出的龙息云（龙族伤害由云原生效力结算，这里是事件层双保险）
+        if (direct instanceof AreaEffectCloud cloud) {
+            ZoneState zone = ZONES.get(cloud.getUUID());
+            if (zone != null && zone.ownerId() != null && isFriendlyTo(zone.ownerId(), victim)) {
+                return true;
+            }
+        }
+        // 龙族伤害不是近战或弹射物，不参与下蹲格挡与阴燃减伤判定
+        if (source.is(EndReverie.DRAGON_DAMAGE_TYPE)) return false;
+
+        // 0b) 我方单位免疫岩浆爆发铺出的岩浆块（hot_floor 烫脚与点燃）
         if ((source.is(DamageTypeTags.BURN_FROM_STEPPING) || source.is(DamageTypeTags.IS_FIRE))
             && isInFriendlyBurst(victim)) {
             return true;
@@ -222,7 +242,8 @@ public final class TwinTerrorEvents {
         ItemStack held = player.getMainHandItem();
         if (held.is(EndReverie.DRAGON_BREATH_SWORD.get())) {
             event.setAmount(DRAGON_SWORD_DAMAGE);
-            bonusHit(level, victim, player, DRAGON_SWORD_MAGIC_DAMAGE, level.damageSources().dragonBreath());
+            bonusHit(level, victim, player, dragonDamageFor(victim, DRAGON_SWORD_MAGIC_DAMAGE),
+                dragonDamageSource(level, player, player));
             level.sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F),
                 victim.getX(), victim.getY() + victim.getBbHeight() * 0.5D, victim.getZ(),
                 10, 0.35D, 0.45D, 0.35D, 0.01D);
@@ -234,6 +255,8 @@ public final class TwinTerrorEvents {
             applySmolder(victim);
             // 每次攻击触发两次攻击效果：第二击 10 点
             bonusHit(level, victim, player, TWIN_BASE_DAMAGE, source);
+            // 面板外 14 点龙息魔法伤害：无视护甲与保护附魔，不受两段近战减伤影响
+            bonusHit(level, victim, player, TWIN_MAGIC_DAMAGE, twinMagicSource(level, player));
             level.sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F),
                 victim.getX(), victim.getY() + victim.getBbHeight() * 0.5D, victim.getZ(),
                 10, 0.4D, 0.5D, 0.4D, 0.015D);
@@ -259,6 +282,45 @@ public final class TwinTerrorEvents {
                 player.getX(), player.getY() + 1.6D, player.getZ(),
                 4, 0.35D, 0.2D, 0.35D, 0.01D);
         }
+    }
+
+    /** 面板外 14 点龙息魔法伤害源：bypasses_armor + bypasses_enchantments，保护附魔挡不住。 */
+    private static DamageSource twinMagicSource(ServerLevel level, Player player) {
+        return new DamageSource(
+            level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
+                .getOrThrow(EndReverie.TWIN_MAGIC_DAMAGE_TYPE),
+            player, player);
+    }
+
+    /**
+     * 专属「龙族伤害」源（{@code end_reverie:dragon_damage}）：
+     * 独立伤害属性、scaling=always、经非替换标签绕过护甲与保护附魔；
+     * 显式携带直击实体与攻击者，不走原版 dragonBreath 通用源，也不经过 HARM 药水的亡灵反转。
+     */
+    public static DamageSource dragonDamageSource(ServerLevel level,
+                                                  @Nullable Entity direct,
+                                                  @Nullable Entity attacker) {
+        return new DamageSource(
+            level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
+                .getOrThrow(EndReverie.DRAGON_DAMAGE_TYPE),
+            direct, attacker);
+    }
+
+    /** 是否属于龙族（#end_reverie:dragon：末影龙、海龙欧格娜）。 */
+    public static boolean isDragon(LivingEntity entity) {
+        return entity.getType().is(EndReverie.DRAGON_TYPE_TAG);
+    }
+
+    /** 龙族伤害对龙族原值、对非龙族生物（羊、僵尸、玩家等）直接 1.5 倍。 */
+    public static float dragonDamageFor(LivingEntity target, float base) {
+        return isDragon(target) ? base : base * DRAGON_NON_DRAGON_MULTIPLIER;
+    }
+
+    /** 云载伤害的友军免疫：由云 UUID 反查所属龙息区，我方单位完全不扣血。 */
+    public static boolean isFriendlyCloud(@Nullable Entity cloud, LivingEntity victim) {
+        if (!(cloud instanceof AreaEffectCloud aec)) return false;
+        ZoneState zone = ZONES.get(aec.getUUID());
+        return zone != null && zone.ownerId() != null && isFriendlyTo(zone.ownerId(), victim);
     }
 
     /** 施加一次不触发本武器主逻辑的附加伤害，并临时清零无敌时间。 */
@@ -323,7 +385,8 @@ public final class TwinTerrorEvents {
         target.invulnerableTime = 0;
         try {
             IN_BONUS_HIT.set(true);
-            target.hurtServer(level, level.damageSources().dragonBreath(), BOLT_DIRECT_DAMAGE);
+            target.hurtServer(level, dragonDamageSource(level, null, player),
+                dragonDamageFor(target, BOLT_DIRECT_DAMAGE));
         } finally {
             target.invulnerableTime = prev;
             IN_BONUS_HIT.set(false);
@@ -339,21 +402,34 @@ public final class TwinTerrorEvents {
         }
     }
 
-    // ==================== 4×4 龙息领域 ====================
+    // ==================== 原版末影龙龙息云 ====================
 
-    /** 在落点升腾 10 秒的 4×4 龙息，外观与原版末影龙龙息一致，我方单位免疫。 */
+    /**
+     * 在落点生成原版末影龙龙息云（外观与扩散照搬 DragonFireball.onHit）：
+     * DRAGON_BREATH 粒子、半径 3→7 原版速率扩张、potionDurationScale 0.25、持续 10 秒。
+     * <p>刻意不挂原版 HARM II 效果：HARM 对亡灵（isInvertedHealAndHarm）会反转为治疗；
+     * 改挂 {@code end_reverie:dragon_breath_damage} 云载瞬间效果，
+     * 由原版 AreaEffectCloud 每 20 tick 原生以专属「龙族伤害」结算，
+     * 无视护甲与保护附魔，亡灵照常扣血，非龙族再吃 1.5 倍。
+     */
     public static void spawnDragonBreathZone(ServerLevel level, Vec3 pos,
                                              @Nullable Entity owner, @Nullable LivingEntity directTarget) {
         AreaEffectCloud cloud = new AreaEffectCloud(level, pos.x, pos.y, pos.z);
         if (owner instanceof LivingEntity living) cloud.setOwner(living);
-        cloud.setRadius((float) ZONE_HALF_WIDTH);
-        cloud.setDuration(ZONE_DURATION_TICKS);
         cloud.setCustomParticle(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F));
+        cloud.setRadius(3.0F);
+        cloud.setDuration(ZONE_DURATION_TICKS);
+        cloud.setWaitTime(0); // 与 ZONES 的 10 秒结算窗口严格对齐
+        // 照搬原版 600 tick 涨至 7 格的扩散速率，10 秒内半径 3 → 4.33
+        cloud.setRadiusPerTick((7.0F - cloud.getRadius()) / 600.0F);
         cloud.setPotionDurationScale(0.25F);
+        // 与 0.4.6 已验证有效的原版 HARM II 云完全同构，只是换成专属「龙族伤害」瞬间效果
+        cloud.addEffect(new MobEffectInstance(
+            EndReverie.DRAGON_BREATH_DAMAGE.getHolder().orElseThrow(), 1, 0));
         level.addFreshEntity(cloud);
         ZONES.put(cloud.getUUID(), new ZoneState(
             cloud.getUUID(), owner == null ? null : owner.getUUID(),
-            pos, level.getGameTime() + ZONE_DURATION_TICKS));
+            level.getGameTime() + ZONE_DURATION_TICKS));
     }
 
     // ==================== 10×10 杂乱岩浆块爆发（2 秒） ====================
@@ -468,32 +544,13 @@ public final class TwinTerrorEvents {
 
         BOLT_COOLDOWN.entrySet().removeIf(e -> e.getValue() <= now);
 
-        // 龙息领域：每秒（20 tick 对齐）结算一次同末影龙龙息的 6 点伤害与debuff
-        if (now % 20 == 0 && !ZONES.isEmpty()) {
+        // 龙息领域：伤害与减速/破甲 debuff 全交原版 AreaEffectCloud 的云载瞬间效果原生结算，
+        // 这里只维护我方友军免疫所需的 ZONES 过期清理，绝不再手动补刀造成双份或空转
+        if (!ZONES.isEmpty()) {
             List<UUID> expired = new ArrayList<>();
             for (ZoneState zone : ZONES.values()) {
                 if (now >= zone.expireTick() || level.getEntity(zone.cloudId()) == null) {
                     expired.add(zone.cloudId());
-                    continue;
-                }
-                AABB box = new AABB(
-                    zone.center().x - ZONE_HALF_WIDTH, zone.center().y - 1.0D, zone.center().z - ZONE_HALF_WIDTH,
-                    zone.center().x + ZONE_HALF_WIDTH, zone.center().y + 3.0D, zone.center().z + ZONE_HALF_WIDTH);
-                for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, box)) {
-                    if (zone.ownerId() != null && isFriendlyTo(zone.ownerId(), victim)) continue;
-                    if (!victim.isAlive() || victim.isInvulnerable()) continue;
-                    int prev = victim.invulnerableTime;
-                    victim.invulnerableTime = 0;
-                    IN_BONUS_HIT.set(true);
-                    try {
-                        victim.hurtServer(level, level.damageSources().dragonBreath(), ZONE_DAMAGE_PER_SECOND);
-                    } finally {
-                        victim.invulnerableTime = prev;
-                        IN_BONUS_HIT.set(false);
-                    }
-                    victim.addEffect(new MobEffectInstance(
-                        EndReverie.DRAGON_BREATH_FIELD.getHolder().orElseThrow(),
-                        25, 0, false, true));
                 }
             }
             for (UUID id : expired) ZONES.remove(id);
