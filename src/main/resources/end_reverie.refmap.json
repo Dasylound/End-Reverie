@@ -48,7 +48,8 @@
       "method:aiStep": "aiStep"
     },
     "ModelPartChildrenMixin": {
-      "field:children": "children"
+      "field:children": "children",
+      "field:cubes": "cubes"
     },
     "ChorusGroundMixin": {
       "method:canSurvive": "canSurvive"
@@ -140,6 +141,26 @@
     },
     "PlayerHeldSwordHideMixin": {
       "method:submitArmWithItem": "submitArmWithItem"
+    },
+    "ExecutorSwordDurabilityMixin": {
+      "method:isDamageableItem": "isDamageableItem",
+      "method:isStackable": "isStackable"
+    },
+    "InventoryMenuMixin": {
+      "method:<init>": "<init>",
+      "method:quickMoveStack": "quickMoveStack"
+    },
+    "InventoryScreenMixin": {
+      "method:renderBg": "renderBg"
+    },
+    "CreativeModeInventoryScreenMixin": {
+      "method:renderBg": "renderBg",
+      "method:selectTab": "selectTab",
+      "method:slotClicked": "slotClicked"
+    },
+    "AbstractContainerMenuMixin": {},
+    "LivingEntityRendererMixin": {
+      "method:submit": "submit"
     }
   }
 }

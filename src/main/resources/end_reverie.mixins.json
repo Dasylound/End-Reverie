@@ -34,7 +34,10 @@
     "EndDragonFightCrystalTrackerMixin",
     "TheEndBiomeSourceMixin",
     "StructureTemplateMixin",
-    "EnderDragonKillDropMixin"
+    "EnderDragonKillDropMixin",
+    "ExecutorSwordDurabilityMixin",
+    "InventoryMenuMixin",
+    "AbstractContainerMenuMixin"
   ],
   "client": [
     "SilverFoilMixin",
@@ -48,7 +51,10 @@
     "ItemInHandLayerCrystalMixin",
     "EnderDragonModelRebuildMixin",
     "EnderDragonAppearanceMixin",
-    "PlayerHeldSwordHideMixin"
+    "PlayerHeldSwordHideMixin",
+    "InventoryScreenMixin",
+    "CreativeModeInventoryScreenMixin",
+    "LivingEntityRendererMixin"
   ],
   "server": [],
   "injectors": {

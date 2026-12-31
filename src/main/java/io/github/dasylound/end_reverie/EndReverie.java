@@ -1836,6 +1836,45 @@ public final class EndReverie {
             .durability(1600)
             .fireResistant())
     );
+    /** 插在冰原最高方块上的雪国胜利之剑（世界生成；满足条件右键拔取） */
+    public static final RegistryObject<Block> SNOWLAND_VICTORY_SWORD_SHRINE = BLOCKS.register("snowland_victory_sword_shrine",
+        () -> new SnowlandVictoryShrineBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("snowland_victory_sword_shrine"))
+            .mapColor(MapColor.ICE)
+            .strength(-1.0F, 3600000.0F)
+            .noCollision()
+            .noOcclusion()
+            .lightLevel(state -> 7)
+            .sound(SoundType.GLASS))
+    );
+    public static final RegistryObject<BlockEntityType<SnowlandVictoryShrineBlockEntity>> SNOWLAND_VICTORY_SWORD_SHRINE_BE =
+        BLOCK_ENTITY_TYPES.register("snowland_victory_sword_shrine",
+            () -> new BlockEntityType<>(SnowlandVictoryShrineBlockEntity::new,
+                Set.of(SNOWLAND_VICTORY_SWORD_SHRINE.get()))
+        );
+    /** 神龛方块的物品形式（仅用于创造栏/指令放置测试，正常玩法靠世界生成与右键拔剑获得剑） */
+    public static final RegistryObject<Item> SNOWLAND_VICTORY_SWORD_SHRINE_ITEM = ITEMS.register("snowland_victory_sword_shrine",
+        () -> new BlockItem(SNOWLAND_VICTORY_SWORD_SHRINE.get(), new Item.Properties()
+            .setId(ITEMS.key("snowland_victory_sword_shrine")))
+    );
+    /** 代行者之剑：可叠加 3 把，右键仿三叉戟投掷一把可拾回的飞剑 */
+    public static final RegistryObject<Item> EXECUTOR_SWORD = ITEMS.register("executor_sword",
+        () -> new io.github.dasylound.end_reverie.item.ExecutorSwordItem(new Item.Properties()
+            .setId(ITEMS.key("executor_sword")))
+    );
+    /** 灾厄之子护符：项链类饰品，放入背包界面的饰品槽；佩戴且空手时左/右键释放横向/纵向斩击 */
+    public static final RegistryObject<Item> CALAMITY_CHILD_AMULET = ITEMS.register("calamity_child_amulet",
+        () -> new io.github.dasylound.end_reverie.item.CalamityChildAmuletItem(new Item.Properties()
+            .setId(ITEMS.key("calamity_child_amulet")))
+    );
+    public static final RegistryObject<EntityType<ExecutorSwordProjectile>> EXECUTOR_SWORD_PROJECTILE =
+        ENTITY_TYPES.register("executor_sword_projectile",
+            () -> EntityType.Builder.<ExecutorSwordProjectile>of(ExecutorSwordProjectile::new, MobCategory.MISC)
+                .sized(0.5F, 0.5F)
+                .clientTrackingRange(64)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("executor_sword_projectile")))
+        );
+
     /** 雪国胜利之剑的剑灵实体（浮空、无敌、自动锁定与格挡） */
     public static final RegistryObject<EntityType<SnowlandVictorySwordEntity>> SNOWLAND_VICTORY_SWORD_ENTITY =
         ENTITY_TYPES.register("snowland_victory_sword", () -> EntityType.Builder
@@ -2006,6 +2045,9 @@ public final class EndReverie {
                 output.accept(BOUNDARY_LIGHT.get());
                 output.accept(WEEPING_FROST.get());
                 output.accept(SNOWLAND_VICTORY_SWORD.get());
+                output.accept(SNOWLAND_VICTORY_SWORD_SHRINE_ITEM.get());
+                output.accept(EXECUTOR_SWORD.get());
+                output.accept(CALAMITY_CHILD_AMULET.get());
                 output.accept(VIOLET_SURGE.get());
                 output.accept(IRON_WILL.get());
                 output.accept(MOJUN.get());
@@ -2150,6 +2192,10 @@ public final class EndReverie {
                 id("ice_castle"), () -> IceCastleStructure.TYPE);
             event.register(net.minecraft.core.registries.Registries.STRUCTURE_PIECE,
                 id("ice_castle_piece"), () -> IceCastlePiece.TYPE);
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_TYPE,
+                id("snowland_victory_shrine"), () -> SnowlandVictoryShrineStructure.TYPE);
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_PIECE,
+                id("snowland_victory_shrine_piece"), () -> SnowlandVictoryShrinePiece.TYPE);
         });
 
         // 空手右键巨浪的客户端→服务端网络通道
@@ -2283,6 +2329,9 @@ public final class EndReverie {
         // 沉重套装：移速 -25%、伤害减半、反磨对手武器耐久、整套 10 点黄血每 2 秒回 1 点
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(HeavyArmorEvents::onPlayerTick);
         LivingHurtEvent.BUS.addListener(HeavyArmorEvents::onLivingHurt);
+        // 代行者之剑：按主手叠放数量维护攻速临时修饰器（0.6/0.7/0.8），物品组件保持恒定以便拾回后合并堆叠
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(
+            io.github.dasylound.end_reverie.item.ExecutorSwordItem::onPlayerTick);
         // 渊海重弓：拉弓定身、重型箭水流、减速/流血/锁定必中、3×3 破坏
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(AbyssalBowEvents::onPlayerTick);
         net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(AbyssalBowEvents::onLevelTick);
@@ -2342,9 +2391,35 @@ public final class EndReverie {
                 return EndStoneGateBlock.rotateGate(event.getLevel(), event.getPos(),
                     event.getLevel().getBlockState(event.getPos()));
             });
+        // 饰品系统：物品存于玩家 BODY 装备位，服务端每 tick 比对并广播同步；客户端只发动作请求
+        AccessoryNetwork.register();
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(Accessories::onPlayerTick);
+        PlayerEvent.PlayerLoggedInEvent.BUS.addListener(Accessories::onLogin);
+        PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(Accessories::onLogout);
+        PlayerEvent.Clone.BUS.addListener(Accessories::onClone);
+        // 灾厄之子护符：空手佩戴时取消原版近战/交互，统一由网络动作包结算横向/纵向斩击
+        net.minecraftforge.event.entity.player.AttackEntityEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.player.AttackEntityEvent>)
+                CalamityAmuletCombat::onAttackEntity);
+        PlayerInteractEvent.LeftClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.LeftClickBlock>)
+                CalamityAmuletCombat::onLeftClickBlock);
+        PlayerInteractEvent.RightClickBlock.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>)
+                CalamityAmuletCombat::onRightClickBlock);
+        PlayerInteractEvent.RightClickItem.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.RightClickItem>)
+                CalamityAmuletCombat::onRightClickItem);
+        PlayerInteractEvent.EntityInteract.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.EntityInteract>)
+                CalamityAmuletCombat::onEntityInteract);
+        PlayerInteractEvent.EntityInteractSpecific.BUS.addListener(
+            (java.util.function.Predicate<PlayerInteractEvent.EntityInteractSpecific>)
+                CalamityAmuletCombat::onEntityInteractSpecific);
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
+        EntityRenderersEvent.AddLayers.BUS.addListener(EndReverie::onAddLayers);
 
         // 炼狱厨子专用配方类型与序列化器
         INFERNAL_CHEF_RECIPE_TYPES.register(modBusGroup);
@@ -2423,6 +2498,8 @@ public final class EndReverie {
         net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(OgnaPopulation::onFinalizeSpawn);
         // 绝望冰雕：自然生成逐只把关，每片冰原（96 格内）最多 2 只
         net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn.BUS.addListener(DespairIceSculptureEntity::onFinalizeSpawn);
+        // 雪国胜利之剑神龛：记录玩家击杀绝望冰雕的位置（拔剑条件之一）
+        LivingDeathEvent.BUS.addListener(SnowlandVictoryShrine::onLivingDeath);
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(OgnaPopulation::onServerTick);
         // 图洛美罗墨汁云：持续堆积墨鱼墨汁粒子并遮蔽视线
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(TulomeroInkClouds::onServerTick);
@@ -2444,6 +2521,11 @@ public final class EndReverie {
         // 三种新末药水专属贴图：必须在 AddPackFindersEvent 触发前（mod 构造期）注册虚拟覆盖包
         if (net.minecraftforge.fml.loading.FMLLoader.getDist() == net.minecraftforge.api.distmarker.Dist.CLIENT) {
             PotionModelPack.init();
+            // 代行者之剑：快捷栏上方的三段式蓄力条（参考马匹跳跃条）。
+            // 必须在 mod 构造期登记：ForgeLayeredDraw.init 在 Gui 构造时就会触发 AddGuiOverlayLayersEvent 解析图层顺序，
+            // 这早于 FMLClientSetupEvent，登记晚了会收不到事件（蓄力条不显示）。
+            net.minecraftforge.client.event.AddGuiOverlayLayersEvent.BUS.addListener(
+                ExecutorSwordClient::onAddGuiLayers);
         }
     }
 
@@ -2531,6 +2613,18 @@ public final class EndReverie {
         event.registerLayerDefinition(DomkaliWormModel.LAYER_LOCATION, DomkaliWormModel::createBodyLayer);
         event.registerLayerDefinition(IceQueenModel.LAYER_LOCATION, IceQueenModel::createBodyLayer);
         event.registerLayerDefinition(DespairIceSculptureModel.LAYER_LOCATION, DespairIceSculptureModel::createBodyLayer);
+        event.registerLayerDefinition(NecklaceAccessoryModel.LAYER_LOCATION, NecklaceAccessoryModel::createBodyLayer);
+    }
+
+    /** 玩家渲染器挂载饰品图层（宽/细两种手臂模型都挂） */
+    private static void onAddLayers(EntityRenderersEvent.AddLayers event) {
+        for (net.minecraft.world.entity.player.PlayerModelType type : event.getModelTypes()) {
+            net.minecraft.client.renderer.entity.player.AvatarRenderer<net.minecraft.client.player.AbstractClientPlayer> renderer =
+                event.getPlayerRenderer(type);
+            if (renderer != null) {
+                renderer.addLayer(new AccessoryRenderLayer(renderer, event.getEntityModels()));
+            }
+        }
     }
 
     /** 注册实体渲染器（客户端） */
@@ -2587,6 +2681,12 @@ public final class EndReverie {
         // 雪国胜利之剑的剑灵实体
         event.registerEntityRenderer(SNOWLAND_VICTORY_SWORD_ENTITY.get(),
             SnowlandVictorySwordRenderer::new);
+        // 雪国胜利之剑神龛（插在冰原最高方块上的剑）
+        event.registerBlockEntityRenderer(SNOWLAND_VICTORY_SWORD_SHRINE_BE.get(),
+            SnowlandVictoryShrineRenderer::new);
+        // 代行者之剑：蓄力发射的飞剑
+        event.registerEntityRenderer(EXECUTOR_SWORD_PROJECTILE.get(),
+            ExecutorSwordProjectileRenderer::new);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
@@ -2699,6 +2799,15 @@ public final class EndReverie {
             // 恸哭吧，霜天中的小世界。：主手持有时的左键短按检测（发网络包给服务端锁定敌人）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 WeepingFrostClient::onClientTick);
+            // 灾厄之子护符：空手佩戴时左/右键短按检测（发网络包给服务端结算横向/纵向斩击）
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                CalamityAmuletClient::onClientTick);
+            // 灾厄之子护符：斩击命中生物的横扫/竖直气浪特效与「一分为二」死亡动画（客户端表现）
+            net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
+                CalamitySlashFx::onClientTick);
+            net.minecraftforge.client.event.RenderLivingEvent.Post.BUS.addListener(
+                (java.util.function.Consumer<net.minecraftforge.client.event.RenderLivingEvent.Post>)
+                    CalamitySlashFx::onRenderLivingPost);
             // 雪国胜利之剑：左键切换剑灵、剑灵粒子与离手后隐藏手持模型
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 SnowlandVictoryClient::onClientTick);

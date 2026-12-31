@@ -84,7 +84,7 @@ def mixin_targets(text, mapping):
 def injected_methods(text):
     """提取所有 @Inject / @Redirect / @Modify* 的 method 名称。"""
     names = []
-    for m in re.finditer(r'@(?:Inject|Redirect|ModifyConstant|ModifyArg|ModifyVariable|ModifyExpressionValue|WrapOperation)\s*\((.*?)\)\s*(?:private|public|protected|static|void)', text, re.S):
+    for m in re.finditer(r'@(?:Inject|Redirect|ModifyConstant|ModifyArgs|ModifyArg|ModifyVariable|ModifyExpressionValue|WrapOperation)\s*\((.*?)\)\s*(?:private|public|protected|static|void)', text, re.S):
         for val in re.findall(r'method\s*=\s*"([^"]+)"', m.group(1)):
             names.append(val.split("(")[0])
     return names

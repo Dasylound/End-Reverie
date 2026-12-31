@@ -1,0 +1,10 @@
+{
+  "type": "end_reverie:snowland_victory_shrine",
+  "biomes": [
+    "minecraft:ice_spikes",
+    "minecraft:snowy_plains"
+  ],
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}
