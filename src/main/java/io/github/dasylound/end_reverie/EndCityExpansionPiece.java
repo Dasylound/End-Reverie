@@ -414,7 +414,7 @@ public class EndCityExpansionPiece extends StructurePiece {
                     }
                     boolean corner = edgeX && edgeZ;
                     boolean door = floorIdx == 0 && edgeZ && z == L && rel <= 2
-                        && (x == 0 || x == 1 || (doorCount == 2 && (x == 3 || x == 4)));
+                        && (x == 0 || x == 1 || (doorCount == 2 && (x == -1 || x == 2)));
                     if (door) continue;
                     boolean window = !corner && (rel == 3 || rel == 4)
                         && Math.floorMod(edgeZ ? x : z, 4) == 0;
@@ -425,9 +425,9 @@ public class EndCityExpansionPiece extends StructurePiece {
                 }
             }
         }
-        // 末地石大门：每扇 3 高 × 2 宽。单扇为 RIGHT 铰链；两扇时左门 LEFT、右门 RIGHT，自动配对对称开合
+        // 末地石大门：每扇 3 高 × 2 宽。单扇为 RIGHT 铰链；两扇时紧挨着（左门占 -1,0、右门占 1,2，中间无墙柱），左 LEFT、右 RIGHT，自动配对对称开合
         BlockState gate = EndReverie.END_STONE_GATE_BLOCK.get().defaultBlockState();
-        int[] gateAnchors = doorCount == 2 ? new int[]{0, 4} : new int[]{1};
+        int[] gateAnchors = doorCount == 2 ? new int[]{-1, 2} : new int[]{1};
         DoorHingeSide[] gateHinges = doorCount == 2
             ? new DoorHingeSide[]{DoorHingeSide.LEFT, DoorHingeSide.RIGHT}
             : new DoorHingeSide[]{DoorHingeSide.RIGHT};
@@ -474,7 +474,7 @@ public class EndCityExpansionPiece extends StructurePiece {
         }
         set(level, chunkBox, new BlockPos(cx, roofY - 1, cz), lamp);
         // 门口台阶
-        int[] stepOffsets = doorCount == 2 ? new int[]{0, 3} : new int[]{0};
+        int[] stepOffsets = doorCount == 2 ? new int[]{-1, 2} : new int[]{0};
         for (int sx : stepOffsets) {
             set(level, chunkBox, new BlockPos(cx + sx, floorY, cz + L + 1), stone);
             set(level, chunkBox, new BlockPos(cx + sx, floorY - 1, cz + L + 1), stone);

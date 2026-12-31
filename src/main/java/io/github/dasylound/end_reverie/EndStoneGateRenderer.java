@@ -42,6 +42,10 @@ public class EndStoneGateRenderer implements BlockEntityRenderer<EndStoneGateBlo
         pose.pushPose();
         pose.translate(hingeX, 0.0F, hingeZ);
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
+        // LEFT 铰链的门板厚度在局部 -Z 一侧，模型默认占 0..0.5，需往 -Z 平移半格对齐
+        if (hinge == net.minecraft.world.level.block.state.properties.DoorHingeSide.LEFT) {
+            pose.translate(0.0F, 0.0F, -0.5F);
+        }
         // 模型为 1×1×0.5 格：X 放大到 2 格宽、Y 放大到 3 格高；厚度从门轴向后侧展开（不居中，避免贴墙时卡住）
         pose.scale(2.0F, 3.0F, 1.0F);
         Minecraft mc = Minecraft.getInstance();
