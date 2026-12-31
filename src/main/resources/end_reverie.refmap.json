@@ -161,6 +161,17 @@
     "AbstractContainerMenuMixin": {},
     "LivingEntityRendererMixin": {
       "method:submit": "submit"
+    },
+    "LivingEntityMoFluidMixin": {
+      "method:travelInFluid": "travelInFluid"
+    },
+    "BiomeSnowLineMixin": {
+      "method:getHeightAdjustedTemperature": "getHeightAdjustedTemperature"
+    },
+    "DragonBreathStackMixin": {
+      "field:components": "components",
+      "method:components": "components",
+      "method:getDefaultMaxStackSize": "getDefaultMaxStackSize"
     }
   }
 }

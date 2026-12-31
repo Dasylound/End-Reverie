@@ -32,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * - 主岛保持原有分散小片；
  * - 每个外岛独立判定 1/3 概率拥有绯菌地块：有则是一整块贴合岛形、占全岛面积 1/2~2/3 的连续区域；
  * - 地块内围为厚绯菌岩、外圈为普通绯菌岩；地块有概率隆起成小山丘（加高末地石），山丘内可能有带洞口的山洞；
- * - 外岛绯菌地块边缘较高概率刷幕湖，深度随机；
+ * - 外岛绯菌地块边缘较高概率刷幕湖：湖是固定水位、偏河的椭圆（岸线略不规则）、盆底混入逐列随机起伏；河顺着地表、中心深两岸浅；
  * - 每个区块只修改自己范围内的列，避免特性写入半径把大块裁成方形小片。
  */
 public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
@@ -87,28 +87,73 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
         final int rx, rz;
         final double angle;
         final int length;
+        /** 湖面固定水位（仅湖使用，取湖岸圈内最低地表再低 2 格，避免溢流）；河跟随当地地表。 */
+        final int waterY;
+        /** 最深处格数（湖心/河心），边缘过渡到 1 格。 */
+        final int maxDepth;
+        /** 岸线低频起伏的两个相位，让椭圆不那么规整。 */
+        final double wobA, wobB;
 
-        LakeSpec(long salt, boolean river, double cx, double cz, int rx, int rz, double angle, int length) {
+        LakeSpec(long salt, boolean river, double cx, double cz, int rx, int rz, double angle, int length,
+                 int waterY, int maxDepth) {
             this.salt = salt; this.river = river; this.cx = cx; this.cz = cz;
             this.rx = rx; this.rz = rz; this.angle = angle; this.length = length;
+            this.waterY = waterY; this.maxDepth = maxDepth;
+            this.wobA = ((salt >>> 8) & 1023L) / 1024.0D * TAU;
+            this.wobB = ((salt >>> 20) & 1023L) / 1024.0D * TAU;
         }
 
-        boolean contains(int x, int z) {
+        /** 归一化距离：0 在中心，1 在标准岸线（湖：带低频起伏的椭圆；河：沿轴向的带状）。 */
+        double eAt(int x, int z) {
             double px = x + 0.5D - cx;
             double pz = z + 0.5D - cz;
-            double edge = (hash01(x, z, salt) - 0.5D) * 0.18D;
             if (!river) {
-                double e = (px * px) / (double) (rx * rx) + (pz * pz) / (double) (rz * rz);
-                return e <= 1.0D + edge;
+                double ca = Math.cos(angle), sa = Math.sin(angle);
+                double u = px * ca + pz * sa;
+                double v = -px * sa + pz * ca;
+                double e = (u * u) / (double) (rx * rx) + (v * v) / (double) (rz * rz);
+                // 两段低频角向波动：长轴方向也略有鼓出/收窄，避免标准椭圆
+                double ang = Math.atan2(v, u);
+                double w = 1.0D + 0.12D * Math.sin(ang * 2.0D + wobA) + 0.07D * Math.sin(ang * 3.0D + wobB);
+                return e / (w * w);
             }
             double dx = Math.cos(angle), dz = Math.sin(angle);
             double along = px * dx + pz * dz;
-            if (Math.abs(along) > length * 0.5D + 1.0D) return false;
             double perp = -px * dz + pz * dx;
             double curve = Math.sin(along * 0.35D) * 1.5D;
             double v = perp - curve;
-            double e = (v * v) / (double) (rx * rx);
+            return (v * v) / (double) (rx * rx);
+        }
+
+        boolean contains(int x, int z) {
+            if (river) {
+                double px = x + 0.5D - cx;
+                double pz = z + 0.5D - cz;
+                double dx = Math.cos(angle), dz = Math.sin(angle);
+                double along = px * dx + pz * dz;
+                if (Math.abs(along) > length * 0.5D + 1.0D) return false;
+            }
+            double e = eAt(x, z);
+            double edge = (hash01(x, z, salt) - 0.5D) * 0.16D;
             return e <= 1.0D + edge;
+        }
+
+        /**
+         * 盆形 + 旧版随机：以 maxDepth·sqrt(1-e) 为底，逐列随机起伏让盆底凹凸不光滑，
+         * 内部再随机加一些 1~2 格的深坑；最后按岛体厚度封顶。
+         */
+        int depthAt(int x, int z, int thickness) {
+            double e = Math.max(0.0D, Math.min(1.0D, eAt(x, z)));
+            double t = Math.sqrt(1.0D - e);
+            double base = 1.0D + (maxDepth - 1) * t;
+            double jitter = (hash01(x, z, salt ^ 0x2F6A1C3D9B4E7081L) - 0.5D)
+                * 2.6D * (0.30D + 0.70D * t);
+            double rough = base + jitter;
+            if (t > 0.25D && hash01(x, z, salt ^ 0x6B8D4A19E3C75F27L) < 0.12D) {
+                rough += 1.0D + hash01(x, z, salt ^ 0x19C3E75A4B8D6F2DL) * 2.0D;
+            }
+            int depth = (int) Math.round(rough);
+            return Math.max(1, Math.min(depth, Math.max(1, thickness)));
         }
 
         boolean near(int x, int z, int margin) {
@@ -531,8 +576,11 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
                 lrz = rad;
             } else {
                 length = 0;
-                lrx = 4 + rng.nextInt(15);
-                lrz = 4 + rng.nextInt(15);
+                // 湖做成偏河的椭圆：长轴 6~17，长宽比 1.5~2.8（随机朝向，岸线再做低频起伏）
+                int major = 6 + rng.nextInt(12);
+                double aspect = 1.5D + rng.nextDouble() * 1.3D;
+                lrx = major;
+                lrz = Math.max(3, (int) Math.round(major / aspect));
             }
             double angle = rng.nextDouble() * TAU;
             // 选一个离山丘足够远的岸/内圈位置
@@ -551,7 +599,31 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
                 int lgz = (int) lc;
                 double lx = lgx * GRID + GRID * 0.5D;
                 double lz = lgz * GRID + GRID * 0.5D;
-                plan.lake = new LakeSpec(salt ^ 0x51ED270B4A7F3D21L, river, lx, lz, lrx, lrz, angle, length);
+                int maxDepth = river ? 2 + rng.nextInt(2) : 3 + rng.nextInt(3);
+                int waterY = 0;
+                if (!river) {
+                    // 取湖岸圈内（椭圆外扩 3 格）最低地表再低 2 格作为固定水位，保证四周有岸、不溢流
+                    int minH = Integer.MAX_VALUE;
+                    int pad = 3;
+                    double ca = Math.cos(angle), sa = Math.sin(angle);
+                    int rad = lrx + pad;
+                    for (int dx = -rad; dx <= rad; dx += 2) {
+                        for (int dz = -rad; dz <= rad; dz += 2) {
+                            double u = dx * ca + dz * sa;
+                            double v = -dx * sa + dz * ca;
+                            double ee = (u * u) / (double) (lrx * lrx)
+                                + (v * v) / (double) (lrz * lrz);
+                            if (ee > 1.15D) continue;
+                            int h = gen.getBaseHeight((int) lx + dx, (int) lz + dz,
+                                Heightmap.Types.WORLD_SURFACE_WG, ha, rs);
+                            if (h > 0 && h < minH) minH = h;
+                        }
+                    }
+                    if (minH == Integer.MAX_VALUE) minH = 64;
+                    waterY = minH - 2;
+                }
+                plan.lake = new LakeSpec(salt ^ 0x51ED270B4A7F3D21L, river, lx, lz, lrx, lrz, angle, length,
+                    waterY, maxDepth);
             }
         }
 
@@ -752,14 +824,33 @@ public class EndFungusFeature extends Feature<NoneFeatureConfiguration> {
 
         if (plan.lake != null && plan.lake.contains(x, z)) {
             int thickness = Math.max(1, columnThickness(level, x, topY, z));
-            int depth = 1 + (int) (hash01(x, z, plan.salt ^ 0x1C9E5A3B7D2F4681L) * thickness);
-            if (depth > thickness) depth = thickness;
             BlockState mo = EndReverie.MO_FLUID_BLOCK.get().defaultBlockState();
-            for (int y = topY; y >= Math.max(level.getMinY(), topY - depth + 1); y--) {
-                pos.set(x, y, z);
-                BlockState bs = level.getBlockState(pos);
-                if (y != topY && bs.isAir()) break;
-                level.setBlock(pos, mo, 3);
+            if (plan.lake.river) {
+                // 河：贴着当地地表下切，河道中心深、两岸浅（盆形），水量深度不超过岛体厚度
+                int depth = plan.lake.depthAt(x, z, thickness);
+                for (int y = topY; y >= Math.max(level.getMinY(), topY - depth + 1); y--) {
+                    pos.set(x, y, z);
+                    BlockState bs = level.getBlockState(pos);
+                    if (y != topY && bs.isAir()) break;
+                    level.setBlock(pos, mo, 3);
+                }
+            } else {
+                // 湖：固定水平面 waterY，水面以上挖空、水面以下平滑盆形填充
+                int waterY = plan.lake.waterY;
+                int above = topY - waterY;
+                int available = thickness - Math.max(0, above);
+                if (available >= 1) {
+                    int depth = plan.lake.depthAt(x, z, available);
+                    for (int y = topY; y > waterY; y--) {
+                        pos.set(x, y, z);
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                    int floorY = Math.max(level.getMinY(), waterY - depth + 1);
+                    for (int y = waterY; y >= floorY; y--) {
+                        pos.set(x, y, z);
+                        level.setBlock(pos, mo, 3);
+                    }
+                }
             }
             return;
         }

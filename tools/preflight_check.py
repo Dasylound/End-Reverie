@@ -150,6 +150,29 @@ class Checker:
         self.javap_cache[fqn] = out
         return out
 
+    def javap_callsites(self, fqn):
+        """javap -c -v：用于核验 @At(INVOKE) 在调用类常量池里的真实 Methodref。"""
+        key = "callsites:" + fqn
+        if key in self.javap_cache:
+            return self.javap_cache[key]
+        import subprocess
+        candidates = [self.javap_bin] if self.javap_bin else []
+        candidates += [
+            os.environ.get("JAVA_HOME", "") + "/bin/javap.exe",
+            "C:/Users/33746/jdk/jdk-21/bin/javap.exe",
+            "javap.exe",
+        ]
+        tools = next((c for c in candidates if c and (os.path.isfile(c) or c == "javap.exe")), "javap.exe")
+        cmd = [tools, "-c", "-v", "-cp", self.userdev, fqn]
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=40)
+            out = r.stdout if r.returncode == 0 else ""
+        except Exception as e:
+            self.warn("无法调用 javap -c -v 检查 %s: %s" % (fqn, e))
+            out = ""
+        self.javap_cache[key] = out
+        return out
+
     def check_mixin_registry(self):
         cfg_path = os.path.join(self.res, "end_reverie.mixins.json")
         ref_path = os.path.join(self.res, "end_reverie.refmap.json")
@@ -231,7 +254,19 @@ class Checker:
                         self.fail("注入方法不存在: %s -> %s.%s" % (name, fqn, method))
             for owner, method in invokes:
                 out = self.javap(owner)
-                if out and not re.search(r"\b" + re.escape(method) + r"\(", out):
+                declared = bool(out and re.search(r"\b" + re.escape(method) + r"\(", out))
+                if not declared:
+                    # 继承方法（如 Feature.setBlock）或 Forge 补丁接口的调用点：
+                    # Mixin 实际匹配的是调用类常量池中的 Methodref/InterfaceMethodref
+                    sig = owner.replace(".", "/") + "." + method + ":"
+                    for fqn in targets:
+                        if fqn.startswith("UNKNOWN:"):
+                            continue
+                        cs = self.javap_callsites(fqn)
+                        if sig in cs:
+                            declared = True
+                            break
+                if not declared:
                     self.fail("@At(INVOKE) 目标不存在: %s -> %s.%s" % (name, owner, method))
 
         self.note("Mixin 注册/映射闭环: %d 个" % len(registered))

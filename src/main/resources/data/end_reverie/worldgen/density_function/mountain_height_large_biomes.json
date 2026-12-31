@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:flat_cache",
+  "argument": {
+    "type": "minecraft:cache_2d",
+    "argument": {
+      "type": "minecraft:mul",
+      "argument1": {
+        "type": "minecraft:mul",
+        "argument1": "end_reverie:mountain_land_large_biomes",
+        "argument2": "end_reverie:mountain_belt_mask"
+      },
+      "argument2": {
+        "type": "minecraft:mul",
+        "argument1": {
+          "type": "minecraft:add",
+          "argument1": 0.25,
+          "argument2": {
+            "type": "minecraft:mul",
+            "argument1": 2.75,
+            "argument2": {
+              "type": "minecraft:square",
+              "argument": "end_reverie:mountain_ridge_shape"
+            }
+          }
+        },
+        "argument2": {
+          "type": "minecraft:add",
+          "argument1": 0.55,
+          "argument2": {
+            "type": "minecraft:mul",
+            "argument1": 0.45,
+            "argument2": "end_reverie:mountain_belt_mask"
+          }
+        }
+      }
+    }
+  }
+}

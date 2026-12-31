@@ -7,6 +7,9 @@
     "end_reverie:sapphire_ore",
     "end_reverie:black_tourmaline_ore",
     "end_reverie:moonstone_ore",
+    "end_reverie:nether_iron_ore",
+    "end_reverie:ender_block",
+    "end_reverie:ancient_nether_furnace",
     "end_reverie:heart_ice"
   ]
 }

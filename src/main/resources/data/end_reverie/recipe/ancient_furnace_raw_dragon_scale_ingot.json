@@ -1,0 +1,10 @@
+{
+  "type": "end_reverie:ancient_furnace_smelting",
+  "category": "misc",
+  "ingredient": "end_reverie:raw_dragon_scale_ingot",
+  "result": {
+    "id": "end_reverie:dragon_scale_ingot"
+  },
+  "experience": 0.35,
+  "cookingtime": 200
+}

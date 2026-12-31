@@ -126,6 +126,8 @@ public final class EndReverie {
         FEATURES.register("crimson_fungus_patch", EndFungusFeature::new);
     public static final RegistryObject<BlackwoodTreeFeature> BLACKWOOD_TREE =
         FEATURES.register("blackwood_tree", BlackwoodTreeFeature::new);
+    public static final RegistryObject<NetherIronOreFeature> NETHER_IRON_ORE_FEATURE =
+        FEATURES.register("nether_iron_ore", NetherIronOreFeature::new);
     // 音效注册器
     public static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUND_EVENTS =
         DeferredRegister.create(Registries.SOUND_EVENT, MODID);
@@ -179,6 +181,15 @@ public final class EndReverie {
     // 末影手里剑：重力（1 秒 1 级，持续向下拽）
     public static final RegistryObject<net.minecraft.world.effect.MobEffect> GRAVITY =
         EFFECTS.register("gravity", GravityEffect::new);
+    // 孪生恐惧：龙息阴燃（3 秒 4 点魔法/秒，水牛奶不可清除，减伤 30%）
+    // 与龙息侵蚀（范围内移速 -50%、护甲/免伤 -20%）
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> DRAGON_BREATH_SMOLDER =
+        EFFECTS.register("dragon_breath_smolder", DragonBreathSmolderEffect::new);
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> DRAGON_BREATH_FIELD =
+        EFFECTS.register("dragon_breath_field", DragonBreathFieldEffect::new);
+    // 龙族伤害（云载瞬间效果）：由原版龙息云每 20 tick 原生结算专属龙族伤害
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> DRAGON_BREATH_DAMAGE =
+        EFFECTS.register("dragon_breath_damage", DragonBreathDamageEffect::new);
     public static final RegistryObject<net.minecraft.world.item.alchemy.Potion> ROOT_POTION =
         POTIONS.register("root_potion", () -> new net.minecraft.world.item.alchemy.Potion(
             "end_reverie.root_potion",
@@ -222,6 +233,16 @@ public final class EndReverie {
         INFERNAL_CHEF_RECIPE_SERIALIZERS.register("infernal_chef_smelting", () ->
             new net.minecraft.world.item.crafting.AbstractCookingRecipe.Serializer<>(
                 InfernalChefSmeltingRecipe::new, 200));
+    // 末狱亘古之炉专用烧炼配方：只在亘古之炉生效，原版熔炉读不到
+    @SuppressWarnings("unchecked")
+    public static final net.minecraftforge.registries.RegistryObject<net.minecraft.world.item.crafting.RecipeType<net.minecraft.world.item.crafting.SmeltingRecipe>> ANCIENT_FURNACE_SMELTING =
+        INFERNAL_CHEF_RECIPE_TYPES.register("ancient_furnace_smelting", () ->
+            (net.minecraft.world.item.crafting.RecipeType<net.minecraft.world.item.crafting.SmeltingRecipe>)
+                (net.minecraft.world.item.crafting.RecipeType<?>) net.minecraft.world.item.crafting.RecipeType.simple(id("ancient_furnace_smelting")));
+    public static final net.minecraftforge.registries.RegistryObject<net.minecraft.world.item.crafting.RecipeSerializer<net.minecraft.world.item.crafting.SmeltingRecipe>> ANCIENT_FURNACE_SMELTING_SERIALIZER =
+        INFERNAL_CHEF_RECIPE_SERIALIZERS.register("ancient_furnace_smelting", () ->
+            new net.minecraft.world.item.crafting.AbstractCookingRecipe.Serializer<>(
+                AncientNetherFurnaceSmeltingRecipe::new, 200));
 
     // 重实木：9 压 1 的致密木头，比原木更硬、更难挖、难燃耐烧、可作燃料
     public static final RegistryObject<Block> DENSE_TIMBER = BLOCKS.register("dense_timber",
@@ -618,6 +639,18 @@ public final class EndReverie {
     /** 电系伤害类型（参数照抄原版 lightning_bolt，死亡播报走电系通用文案）。 */
     public static final ResourceKey<DamageType> ELECTRIC_DAMAGE =
         ResourceKey.create(Registries.DAMAGE_TYPE, id("electric"));
+
+    /** 孪生恐惧面板外 14 点龙息魔法伤害：经非替换标签绕过护甲与保护附魔，确保实吃。 */
+    public static final ResourceKey<DamageType> TWIN_MAGIC_DAMAGE_TYPE =
+        ResourceKey.create(Registries.DAMAGE_TYPE, id("twin_dragon_breath"));
+
+    /** 龙族伤害：龙息云、龙息弹、阴燃与龙息附伤的专属独立伤害属性，无视护甲与保护，亡灵照常扣血。 */
+    public static final ResourceKey<DamageType> DRAGON_DAMAGE_TYPE =
+        ResourceKey.create(Registries.DAMAGE_TYPE, id("dragon_damage"));
+
+    /** 龙族标签：末影龙与海龙欧格娜，享受龙族伤害原值，其他生物吃 1.5 倍。 */
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> DRAGON_TYPE_TAG =
+        net.minecraft.tags.TagKey.create(Registries.ENTITY_TYPE, id("dragon"));
 
     // 紫电绀澜：银矛的下界合金升级，攻速 2.23、耐久 1162、电系伤害
     public static final ToolMaterial VIOLET_SURGE_MATERIAL = new ToolMaterial(
@@ -1106,6 +1139,206 @@ public final class EndReverie {
     public static final RegistryObject<Item> WHITE_STONE_ORE_ITEM = ITEMS.register("white_stone_ore",
         () -> new BlockItem(WHITE_STONE_ORE.get(), new Item.Properties().setId(ITEMS.key("white_stone_ore"))));
 
+    // 地狱铁矿：只生长在地狱岩浆湖中（NetherIronOreFeature），硬度 4.0/抗爆 6.0，
+    // 需铁级工具开采，0 经验；自带 7 级微光方便在岩浆里辨认。
+    public static final RegistryObject<Block> NETHER_IRON_ORE = BLOCKS.register("nether_iron_ore",
+        () -> new DropExperienceBlock(ConstantInt.of(0), BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("nether_iron_ore"))
+            .mapColor(MapColor.STONE)
+            .requiresCorrectToolForDrops()
+            .strength(4.0F, 6.0F)
+            .sound(SoundType.NETHER_ORE)
+            .lightLevel(state -> 7)
+        ));
+    public static final RegistryObject<Item> NETHER_IRON_ORE_ITEM = ITEMS.register("nether_iron_ore",
+        () -> new BlockItem(NETHER_IRON_ORE.get(), new Item.Properties().setId(ITEMS.key("nether_iron_ore"))));
+    // 粗地狱铁：挖矿掉落物；只能靠末狱亘古之炉 + 龙息烧成龙息铁锭，普通熔炉无效。
+    public static final RegistryObject<Item> RAW_NETHER_IRON = ITEMS.register("raw_nether_iron",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("raw_nether_iron"))));
+    public static final RegistryObject<Item> DRAGON_BREATH_IRON_INGOT = ITEMS.register("dragon_breath_iron_ingot",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_breath_iron_ingot"))));
+
+    // 龙息剑链：龙骨柄 + 2 龙息铁锭 + 一圈龙息 → 龙息剑（15 伤 + 5 龙息魔伤，耐久 1200）
+    public static final RegistryObject<Item> DRAGON_BREATH_SWORD = ITEMS.register("dragon_breath_sword",
+        () -> new io.github.dasylound.end_reverie.item.DragonBreathSwordItem(
+            new Item.Properties().setId(ITEMS.key("dragon_breath_sword"))
+                .sword(ToolMaterial.NETHERITE, 14.0F, -2.4F) // 玩家基础 1 + 14 = 15
+                .durability(1200)
+                .fireResistant()
+        ));
+    // 生龙鳞锭：影化狂鳞 + 龙息铁锭；需送末狱亘古之炉以龙息烧成龙鳞锭
+    public static final RegistryObject<Item> RAW_DRAGON_SCALE_INGOT = ITEMS.register("raw_dragon_scale_ingot",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("raw_dragon_scale_ingot"))));
+    public static final RegistryObject<Item> DRAGON_SCALE_INGOT = ITEMS.register("dragon_scale_ingot",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_scale_ingot"))));
+    // 龙息鳞刃·孪生恐惧：终端中心龙息剑、左右山黛青、上方两龙鳞锭、下方龙骨
+    public static final RegistryObject<Item> DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR =
+        ITEMS.register("dragon_breath_scale_blade_twin_terror",
+        () -> new io.github.dasylound.end_reverie.item.TwinTerrorBladeItem(
+            new Item.Properties().setId(ITEMS.key("dragon_breath_scale_blade_twin_terror"))
+                .sword(ToolMaterial.NETHERITE, 9.0F, -2.0F) // 玩家基础 1 + 9 = 10，双击
+                .durability(10000)
+                .fireResistant()
+        ));
+    public static final RegistryObject<EntityType<DragonBreathBoltEntity>> DRAGON_BREATH_BOLT =
+        ENTITY_TYPES.register("dragon_breath_bolt",
+            () -> EntityType.Builder.<DragonBreathBoltEntity>of(DragonBreathBoltEntity::new, MobCategory.MISC)
+                .sized(0.4F, 0.4F)
+                .clientTrackingRange(96)
+                .build(ResourceKey.create(Registries.ENTITY_TYPE, id("dragon_breath_bolt")))
+        );
+
+    // ==================== 龙息模板 + 龙息合金装 ====================
+    // 龙息模板：龙息铁锭围一圈超越模板；用于锻造台把百灵合金装升级为龙息合金装
+    public static final RegistryObject<Item> DRAGON_BREATH_TEMPLATE = ITEMS.register("dragon_breath_template",
+        () -> new SmithingTemplateItem(
+            Component.translatable("item.end_reverie.dragon_breath_template.applies_to"),
+            Component.translatable("item.end_reverie.dragon_breath_template.ingredients"),
+            Component.translatable("item.end_reverie.dragon_breath_template.base_slot_description"),
+            Component.translatable("item.end_reverie.dragon_breath_template.additions_slot_description"),
+            List.of(
+                Identifier.withDefaultNamespace("container/slot/helmet"),
+                Identifier.withDefaultNamespace("container/slot/chestplate"),
+                Identifier.withDefaultNamespace("container/slot/leggings"),
+                Identifier.withDefaultNamespace("container/slot/boots")
+            ),
+            List.of(Identifier.withDefaultNamespace("container/slot/ingot")),
+            new Item.Properties().setId(ITEMS.key("dragon_breath_template"))
+        )
+    );
+    // 龙息合金装修复材料：龙息铁锭
+    public static final TagKey<Item> DRAGON_BREATH_ARMOR_REPAIR =
+        TagKey.create(Registries.ITEM, id("dragon_breath_armor_repair"));
+    public static final ResourceKey<EquipmentAsset> DRAGON_BREATH_EQUIPMENT_ASSET =
+        ResourceKey.create(EquipmentAssets.ROOT_ID, id("dragon_breath"));
+
+    // 百灵合金装基数 74：龙息合金装每部位护甲 +1（6/11/9/6），逐件耐久 +100（914/1284/1210/1062）
+    public static final ArmorMaterial DRAGON_BREATH_ARMOR_MATERIAL = new ArmorMaterial(
+        74,
+        Map.of(
+            ArmorType.BOOTS, 6,
+            ArmorType.LEGGINGS, 9,
+            ArmorType.CHESTPLATE, 11,
+            ArmorType.HELMET, 6,
+            ArmorType.BODY, 23
+        ),
+        30,
+        SoundEvents.ARMOR_EQUIP_NETHERITE,
+        6.0F,
+        0.2F,
+        DRAGON_BREATH_ARMOR_REPAIR,
+        DRAGON_BREATH_EQUIPMENT_ASSET
+    );
+
+    public static final RegistryObject<Item> DRAGON_BREATH_HELMET = ITEMS.register("dragon_breath_helmet",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_breath_helmet"))
+            .humanoidArmor(DRAGON_BREATH_ARMOR_MATERIAL, ArmorType.HELMET)
+            .attributes(DragonBreathArmorEvents.armorAttributes(ArmorType.HELMET, 6))
+            .durability(914).fireResistant())
+    );
+    public static final RegistryObject<Item> DRAGON_BREATH_CHESTPLATE = ITEMS.register("dragon_breath_chestplate",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_breath_chestplate"))
+            .humanoidArmor(DRAGON_BREATH_ARMOR_MATERIAL, ArmorType.CHESTPLATE)
+            .attributes(DragonBreathArmorEvents.armorAttributes(ArmorType.CHESTPLATE, 11))
+            .durability(1284).fireResistant())
+    );
+    public static final RegistryObject<Item> DRAGON_BREATH_LEGGINGS = ITEMS.register("dragon_breath_leggings",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_breath_leggings"))
+            .humanoidArmor(DRAGON_BREATH_ARMOR_MATERIAL, ArmorType.LEGGINGS)
+            .attributes(DragonBreathArmorEvents.armorAttributes(ArmorType.LEGGINGS, 9))
+            .durability(1210).fireResistant())
+    );
+    public static final RegistryObject<Item> DRAGON_BREATH_BOOTS = ITEMS.register("dragon_breath_boots",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_breath_boots"))
+            .humanoidArmor(DRAGON_BREATH_ARMOR_MATERIAL, ArmorType.BOOTS)
+            .attributes(DragonBreathArmorEvents.armorAttributes(ArmorType.BOOTS, 6))
+            .durability(1062).fireResistant())
+    );
+
+    // ==================== 龙鳞合金装 ====================
+    // 8 个龙鳞锭围一圈 + 龙息合金任意部位 -> 龙鳞合金装
+    // 龙息套基数 +1 护甲（7/12/10/7）、+50 耐久（964/1334/1260/1112）
+    public static final TagKey<Item> DRAGON_SCALE_ARMOR_REPAIR =
+        TagKey.create(Registries.ITEM, id("dragon_scale_armor_repair"));
+    public static final ResourceKey<EquipmentAsset> DRAGON_SCALE_EQUIPMENT_ASSET =
+        ResourceKey.create(EquipmentAssets.ROOT_ID, id("dragon_scale"));
+
+    public static final ArmorMaterial DRAGON_SCALE_ARMOR_MATERIAL = new ArmorMaterial(
+        79,
+        Map.of(
+            ArmorType.BOOTS, 7,
+            ArmorType.LEGGINGS, 10,
+            ArmorType.CHESTPLATE, 12,
+            ArmorType.HELMET, 7,
+            ArmorType.BODY, 25
+        ),
+        30,
+        SoundEvents.ARMOR_EQUIP_NETHERITE,
+        6.0F,
+        0.2F,
+        DRAGON_SCALE_ARMOR_REPAIR,
+        DRAGON_SCALE_EQUIPMENT_ASSET
+    );
+
+    public static final RegistryObject<Item> DRAGON_SCALE_HELMET = ITEMS.register("dragon_scale_helmet",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_scale_helmet"))
+            .humanoidArmor(DRAGON_SCALE_ARMOR_MATERIAL, ArmorType.HELMET)
+            .attributes(DragonScaleArmorEvents.armorAttributes(ArmorType.HELMET, 7))
+            .durability(964).fireResistant())
+    );
+    public static final RegistryObject<Item> DRAGON_SCALE_CHESTPLATE = ITEMS.register("dragon_scale_chestplate",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_scale_chestplate"))
+            .humanoidArmor(DRAGON_SCALE_ARMOR_MATERIAL, ArmorType.CHESTPLATE)
+            .attributes(DragonScaleArmorEvents.armorAttributes(ArmorType.CHESTPLATE, 12))
+            .durability(1334).fireResistant())
+    );
+    public static final RegistryObject<Item> DRAGON_SCALE_LEGGINGS = ITEMS.register("dragon_scale_leggings",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_scale_leggings"))
+            .humanoidArmor(DRAGON_SCALE_ARMOR_MATERIAL, ArmorType.LEGGINGS)
+            .attributes(DragonScaleArmorEvents.armorAttributes(ArmorType.LEGGINGS, 10))
+            .durability(1260).fireResistant())
+    );
+    public static final RegistryObject<Item> DRAGON_SCALE_BOOTS = ITEMS.register("dragon_scale_boots",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("dragon_scale_boots"))
+            .humanoidArmor(DRAGON_SCALE_ARMOR_MATERIAL, ArmorType.BOOTS)
+            .attributes(DragonScaleArmorEvents.armorAttributes(ArmorType.BOOTS, 7))
+            .durability(1112).fireResistant())
+    );
+
+    // 末影块：影化粉围一圈末地石合成，末狱亘古之炉的主要材料
+    public static final RegistryObject<Block> ENDER_BLOCK = BLOCKS.register("ender_block",
+        () -> new Block(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("ender_block"))
+            .mapColor(MapColor.COLOR_BLACK)
+            .requiresCorrectToolForDrops()
+            .strength(3.0F, 6.0F)
+            .sound(SoundType.STONE)
+        ));
+    public static final RegistryObject<Item> ENDER_BLOCK_ITEM = ITEMS.register("ender_block",
+        () -> new BlockItem(ENDER_BLOCK.get(), new Item.Properties().setId(ITEMS.key("ender_block"))));
+
+    // 末狱亘古之炉：5 末影块 + 3 远古残骸围成；只认粗地狱铁 + 龙息瓶烧制龙息铁锭
+    public static final RegistryObject<Block> ANCIENT_NETHER_FURNACE_BLOCK = BLOCKS.register("ancient_nether_furnace",
+        () -> new AncientNetherFurnaceBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("ancient_nether_furnace"))
+            .mapColor(MapColor.COLOR_BLACK)
+            .requiresCorrectToolForDrops()
+            .strength(6.0F, 12.0F)
+            .sound(SoundType.METAL)
+            .lightLevel(state -> state.getValue(AncientNetherFurnaceBlock.LIT) ? 13 : 4)
+        ));
+    public static final RegistryObject<Item> ANCIENT_NETHER_FURNACE_ITEM = ITEMS.register("ancient_nether_furnace",
+        () -> new BlockItem(ANCIENT_NETHER_FURNACE_BLOCK.get(),
+            new Item.Properties().setId(ITEMS.key("ancient_nether_furnace"))));
+    public static final RegistryObject<BlockEntityType<AncientNetherFurnaceBlockEntity>> ANCIENT_NETHER_FURNACE_BE =
+        BLOCK_ENTITY_TYPES.register("ancient_nether_furnace",
+            () -> new BlockEntityType<>(AncientNetherFurnaceBlockEntity::new,
+                Set.of(ANCIENT_NETHER_FURNACE_BLOCK.get())));
+    public static final RegistryObject<net.minecraft.world.inventory.MenuType<AncientNetherFurnaceMenu>> ANCIENT_NETHER_FURNACE_MENU =
+        MENU_TYPES.register("ancient_nether_furnace",
+            () -> new net.minecraft.world.inventory.MenuType<>(
+                AncientNetherFurnaceMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+
     // 压缩铁块：64 个铁块在新末终端压成 1 块，熔炉煅烧 600 tick 得 1 黑铁锭
     public static final RegistryObject<Block> COMPRESSED_IRON_BLOCK = BLOCKS.register("compressed_iron_block",
         () -> new Block(BlockBehaviour.Properties.of()
@@ -1374,6 +1607,7 @@ public final class EndReverie {
             .mapColor(MapColor.STONE)
             .strength(1.5F)
             .sound(net.minecraft.world.level.block.SoundType.STONE)
+            .noOcclusion()
             .requiresCorrectToolForDrops())
     );
     public static final RegistryObject<Item> END_STONE_GATE_ITEM = ITEMS.register("end_stone_gate",
@@ -1968,6 +2202,10 @@ public final class EndReverie {
                 output.accept(SILVER_POWDER.get());
                 output.accept(SILVER_BONE.get());
                 output.accept(BLACK_IRON_INGOT.get());
+                output.accept(RAW_NETHER_IRON.get());
+                output.accept(DRAGON_BREATH_IRON_INGOT.get());
+                output.accept(RAW_DRAGON_SCALE_INGOT.get());
+                output.accept(DRAGON_SCALE_INGOT.get());
                 output.accept(COMPRESSED_IRON_BLOCK_ITEM.get());
                 output.accept(UNKNOWN_ALLOY.get());
                 output.accept(SHAN_DAI_QING.get());
@@ -2024,6 +2262,8 @@ public final class EndReverie {
             .displayItems((parameters, output) -> {
                 output.accept(REVERIE_TERMINAL_ITEM.get());
                 output.accept(INFERNAL_CHEF_ITEM.get());
+                output.accept(ANCIENT_NETHER_FURNACE_ITEM.get());
+                output.accept(ENDER_BLOCK_ITEM.get());
                 output.accept(QUENCH_TABLE_ITEM.get());
                 output.accept(MORTAR_ITEM.get());
                 output.accept(SILVER_GENERATOR_ITEM.get());
@@ -2118,6 +2358,20 @@ public final class EndReverie {
                 output.accept(FORMATTED_END_DRAGON_CRYSTAL.get());
                 // 终焉末地权杖
                 output.accept(ENDMAN_STAFF.get());
+                // 龙息剑与龙息鳞刃·孪生恐惧
+                output.accept(DRAGON_BREATH_SWORD.get());
+                output.accept(DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR.get());
+                // 龙息模板与龙息合金装
+                output.accept(DRAGON_BREATH_TEMPLATE.get());
+                output.accept(DRAGON_BREATH_HELMET.get());
+                output.accept(DRAGON_BREATH_CHESTPLATE.get());
+                output.accept(DRAGON_BREATH_LEGGINGS.get());
+                output.accept(DRAGON_BREATH_BOOTS.get());
+                // 龙鳞合金装
+                output.accept(DRAGON_SCALE_HELMET.get());
+                output.accept(DRAGON_SCALE_CHESTPLATE.get());
+                output.accept(DRAGON_SCALE_LEGGINGS.get());
+                output.accept(DRAGON_SCALE_BOOTS.get());
                 // 药水
                 output.accept(AZURE_LIFE_POTION.get());
                 output.accept(BOTTLED_ENDER_SPRITE.get());
@@ -2141,6 +2395,7 @@ public final class EndReverie {
                 output.accept(BLACK_TOURMALINE_ORE_ITEM.get());
                 output.accept(MOONSTONE_ORE_ITEM.get());
                 output.accept(WHITE_STONE_ORE_ITEM.get());
+                output.accept(NETHER_IRON_ORE_ITEM.get());
                 // 树木与土壤
                 output.accept(DENSE_TIMBER_ITEM.get());
                 output.accept(RICH_SOIL_ITEM.get());
@@ -2332,6 +2587,18 @@ public final class EndReverie {
         // 代行者之剑：按主手叠放数量维护攻速临时修饰器（0.6/0.7/0.8），物品组件保持恒定以便拾回后合并堆叠
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(
             io.github.dasylound.end_reverie.item.ExecutorSwordItem::onPlayerTick);
+        // 龙息合金装：任意部位抗火、每件 2.5% 固定免伤，整套 4 点黄血每 2 秒回 1 点
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(
+            DragonBreathArmorEvents::onPlayerTick);
+        LivingHurtEvent.BUS.addListener(
+            (java.util.function.Predicate<LivingHurtEvent>) DragonBreathArmorEvents::onLivingHurt);
+        // 龙鳞合金装：每件 5% 固定免伤、抗火、整套 6 点黄血每 2 秒回 1，
+        // 靴子摔落保护 IV、护腿迅捷 I、胸甲荆棘 II、头盔夜视
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(
+            DragonScaleArmorEvents::onPlayerTick);
+        LivingHurtEvent.BUS.addListener(
+            (java.util.function.Predicate<LivingHurtEvent>) DragonScaleArmorEvents::onLivingHurt);
+        LivingHurtEvent.BUS.addListener(DragonScaleArmorEvents::onThornsAttack);
         // 渊海重弓：拉弓定身、重型箭水流、减速/流血/锁定必中、3×3 破坏
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(AbyssalBowEvents::onPlayerTick);
         net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(AbyssalBowEvents::onLevelTick);
@@ -2357,6 +2624,15 @@ public final class EndReverie {
         // 终焉末地权杖：右键按住/松开、左键空挥等按键边沿交由服务端裁决
         EndermanStaffNetwork.register();
         LivingHurtEvent.BUS.addListener(WitheredClawEvents::onLivingHurt);
+        // 龙息剑 / 龙息鳞刃·孪生恐惧：双击、龙息阴燃、格挡互斥、直线龙息弹与原版末影龙龙息云
+        LivingHurtEvent.BUS.addListener(
+            (java.util.function.Predicate<LivingHurtEvent>) TwinTerrorEvents::onLivingHurt);
+        LivingHurtEvent.BUS.addListener(TwinTerrorEvents::onZoneMitigationHurt);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(
+            TwinTerrorEvents::onLevelTick);
+        net.minecraftforge.event.entity.living.MobEffectEvent.Remove.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.MobEffectEvent.Remove>)
+                TwinTerrorEvents::onEffectRemove);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(WitheredClawEvents::onPlayerTick);
         net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(WitheredClawEvents::onLivingTick);
         PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(WitheredClawEvents::onLogout);
@@ -2389,7 +2665,7 @@ public final class EndReverie {
             (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>) event -> {
                 if (event.getLevel().isClientSide() || event.getEntity().isCrouching()) return false;
                 return EndStoneGateBlock.rotateGate(event.getLevel(), event.getPos(),
-                    event.getLevel().getBlockState(event.getPos()));
+                    event.getLevel().getBlockState(event.getPos()), event.getEntity());
             });
         // 饰品系统：物品存于玩家 BODY 装备位，服务端每 tick 比对并广播同步；客户端只发动作请求
         AccessoryNetwork.register();
@@ -2664,6 +2940,11 @@ public final class EndReverie {
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
         event.registerEntityRenderer(FORMATTED_END_DRAGON_CRYSTAL_PROJECTILE.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
+        // 狐猫优化版补丁：补齐终焉龙晶/格式化终焉龙晶根须实体渲染器，避免生成根须时崩溃
+        event.registerEntityRenderer(END_DRAGON_CRYSTAL_ROOTS.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
+        event.registerEntityRenderer(FORMATTED_END_DRAGON_CRYSTAL_ROOTS.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.5F, true));
         event.registerEntityRenderer(ENDMAN_SERVANT.get(), EndermanServantRenderer::new);
         event.registerEntityRenderer(FRENZIED_ENDMAN_SERVANT.get(), EndermanServantRenderer::new);
         event.registerEntityRenderer(ENDERMAN_STAFF_PEARL.get(),
@@ -2671,6 +2952,8 @@ public final class EndReverie {
         event.registerEntityRenderer(SERVANT_ENDER_PEARL.get(),
             ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.0F, true));
         event.registerEntityRenderer(ENDERMAN_STAFF_BEAM.get(), EndermanStaffBeamRenderer::new);
+        event.registerEntityRenderer(DRAGON_BREATH_BOLT.get(),
+            ctx -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(ctx, 1.4F, true));
         // 石化石像方块 RenderShape.INVISIBLE，外观由常驻的 GargoyleEntity 渲染器绘制（灰石贴图）
         // 冰弹：冰雪女皇周身发射的冰弹（外观为 ICE_BOLT 物品，缩小版抛射物）
         event.registerEntityRenderer(ICE_BOLT_ENTITY.get(),
@@ -2726,6 +3009,10 @@ public final class EndReverie {
                 // 炼狱厨子：自定义熔炉 GUI 贴图
                 net.minecraft.client.gui.screens.MenuScreens.register(
                     INFERNAL_CHEF_MENU.get(), InfernalChefScreen::new);
+
+                // 末狱亘古之炉：复用原版熔炉界面，燃料锁定龙息瓶
+                net.minecraft.client.gui.screens.MenuScreens.register(
+                    ANCIENT_NETHER_FURNACE_MENU.get(), AncientNetherFurnaceScreen::new);
 
                 // 淬炼台 GUI
                 net.minecraft.client.gui.screens.MenuScreens.register(

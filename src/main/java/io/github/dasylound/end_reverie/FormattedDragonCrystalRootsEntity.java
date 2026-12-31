@@ -9,6 +9,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.ItemSupplier;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,7 +23,7 @@ import net.minecraft.world.level.storage.ValueOutput;
  * 每秒每方向填充 2 个方块（黑曜石 / 哭泣的黑曜石 / 末地石），持续 5 秒。
  * 8 个方向的前端坐标写入 NBT，重启后仍可继续生长。
  */
-public class FormattedDragonCrystalRootsEntity extends Entity {
+public class FormattedDragonCrystalRootsEntity extends Entity implements ItemSupplier {
     private static final int DIRECTIONS = 8;
     private static final String CENTER_KEY = "end_reverie_roots_center";
     private static final String TIPS_KEY = "end_reverie_roots_tips";
@@ -47,6 +49,11 @@ public class FormattedDragonCrystalRootsEntity extends Entity {
         for (int i = 0; i < DIRECTIONS; i++) {
             this.tips[i] = this.center;
         }
+    }
+
+    @Override
+    public ItemStack getItem() {
+        return EndReverie.FORMATTED_END_DRAGON_CRYSTAL.get().getDefaultInstance();
     }
 
     @Override

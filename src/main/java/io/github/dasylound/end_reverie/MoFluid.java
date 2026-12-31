@@ -75,7 +75,7 @@ public abstract class MoFluid extends ForgeFlowingFluid {
                 @Override public Identifier getFlowingTexture() {
                     return Identifier.fromNamespaceAndPath("end_reverie", "block/mo_flow");
                 }
-                @Override public int getTintColor() { return 0xC0101420; }
+                @Override public int getTintColor() { return 0xFFFFFFFF; }
             });
         }
     }

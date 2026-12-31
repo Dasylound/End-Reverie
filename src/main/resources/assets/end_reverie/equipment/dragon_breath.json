@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "end_reverie:dragon_breath"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "end_reverie:dragon_breath"
+      }
+    ]
+  }
+}

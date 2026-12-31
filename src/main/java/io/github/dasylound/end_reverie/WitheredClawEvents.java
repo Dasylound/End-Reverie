@@ -58,6 +58,7 @@ public final class WitheredClawEvents {
         if (event.getSource().getDirectEntity() != player
             || event.getSource().is(DamageTypeTags.IS_PROJECTILE)) return;
         if (!player.getMainHandItem().is(EndReverie.WITHERED_BRANCH_CLAW.get())) return;
+        if (EndermanServantEntity.isOwnedServantOf(event.getEntity(), player.getUUID())) return;
 
         event.setAmount(BASIC_DAMAGE);
         if (event.getEntity() instanceof LivingEntity target && target != player
@@ -75,10 +76,13 @@ public final class WitheredClawEvents {
 
         AABB box = new AABB(pos.x - 2.5D, pos.y - 2.0D, pos.z - 2.5D,
             pos.x + 2.5D, pos.y + 3.0D, pos.z + 2.5D);
-        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, box)) {
-            if (victim == player || !victim.isAlive() || victim.isInvulnerable()) continue;
-            victim.hurtServer(level, level.damageSources().magic(), TREE_AOE_DAMAGE);
-        }
+        EndermanServantEntity.withOwnerDamage(player.getUUID(), () -> {
+            for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, box)) {
+                if (victim == player || !victim.isAlive() || victim.isInvulnerable()) continue;
+                if (EndermanServantEntity.isOwnedServantOf(victim, player.getUUID())) continue;
+                victim.hurtServer(level, level.damageSources().magic(), TREE_AOE_DAMAGE);
+            }
+        });
         level.playSound(null, pos.x, pos.y, pos.z,
             SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.9F, 0.75F);
         EndReverie.logInfo("[WitheredClaw] tree summoned at=" + pos + " aoe=20 5x5");
@@ -92,7 +96,7 @@ public final class WitheredClawEvents {
         if (COOLDOWN_UNTIL.containsKey(player.getUUID())) return true;
 
         LivingEntity target = findAimedTarget(serverLevel, player);
-        if (target == null) return true;
+        if (target == null || EndermanServantEntity.isOwnedServantOf(target, player.getUUID())) return true;
 
         COOLDOWN_UNTIL.put(player.getUUID(), now + SKILL_COOLDOWN_TICKS);
         player.getCooldowns().addCooldown(EndReverie.id("withered_branch_claw"),
@@ -175,6 +179,7 @@ public final class WitheredClawEvents {
             LivingEntity.class, new AABB(dragon.position().add(-5.0D, -3.0D, -5.0D),
                 dragon.position().add(5.0D, 7.0D, 5.0D)))) {
             if (e == owner || !e.isAlive() || e.isInvulnerable()) continue;
+            if (owner != null && EndermanServantEntity.isOwnedServantOf(e, owner.getUUID())) continue;
             ROOTED.put(e.getUUID(), new RootState(e.position(), rootUntil,
                 owner == null ? e.getUUID() : owner.getUUID()));
             if (target == null || e.position().distanceToSqr(dragon.position())
@@ -182,8 +187,11 @@ public final class WitheredClawEvents {
                 target = e;
             }
         }
-        if (target != null) {
-            target.hurtServer(level, level.damageSources().magic(), DRAGON_DAMAGE);
+        final LivingEntity impactTarget = target;
+        if (impactTarget != null) {
+            EndermanServantEntity.withOwnerDamage(
+                owner == null ? null : owner.getUUID(),
+                () -> impactTarget.hurtServer(level, level.damageSources().magic(), DRAGON_DAMAGE));
             EndReverie.logInfo("[WitheredClaw] dragon impact 50 dmg -> " + target.getName()
                 + " rooted=" + WitheredEffectEntity.DRAGON_BURROW_TICKS + " ticks");
         }
@@ -194,13 +202,17 @@ public final class WitheredClawEvents {
         if (!(dragon.level() instanceof ServerLevel level)) return;
         Vec3 center = dragon.getImpactPos();
         if (center == null) center = dragon.position();
+        final Vec3 damageCenter = center;
         LivingEntity owner = dragon.getOwner();
-        for (LivingEntity e : level.getEntitiesOfClass(
-            LivingEntity.class, new AABB(center.add(-5.0D, -3.0D, -5.0D),
-                center.add(5.0D, 7.0D, 5.0D)))) {
-            if (e == owner || !e.isAlive() || e.isInvulnerable()) continue;
-            e.hurtServer(level, level.damageSources().magic(), DRAGON_SUSTAINED_DAMAGE);
-        }
+        EndermanServantEntity.withOwnerDamage(owner == null ? null : owner.getUUID(), () -> {
+            for (LivingEntity e : level.getEntitiesOfClass(
+                LivingEntity.class, new AABB(damageCenter.add(-5.0D, -3.0D, -5.0D),
+                    damageCenter.add(5.0D, 7.0D, 5.0D)))) {
+                if (e == owner || !e.isAlive() || e.isInvulnerable()) continue;
+                if (owner != null && EndermanServantEntity.isOwnedServantOf(e, owner.getUUID())) continue;
+                e.hurtServer(level, level.damageSources().magic(), DRAGON_SUSTAINED_DAMAGE);
+            }
+        });
     }
 
     /** 准星射线 + 宽容判定寻找瞄准的生物（32 格内，排除自身）。 */
@@ -212,6 +224,7 @@ public final class WitheredClawEvents {
         for (LivingEntity e : level.getEntitiesOfClass(
             LivingEntity.class, player.getBoundingBox().inflate(AIM_RANGE))) {
             if (e == player || !e.isAlive() || e.isInvulnerable() || e.isAlliedTo(player)) continue;
+            if (EndermanServantEntity.isOwnedServantOf(e, player.getUUID())) continue;
             java.util.Optional<Vec3> hit = e.getBoundingBox().clip(eye, end);
             if (hit.isEmpty()) continue;
             double d = eye.distanceTo(hit.get());

@@ -1,0 +1,49 @@
+{
+  "type": "minecraft:flat_cache",
+  "argument": {
+    "type": "minecraft:cache_2d",
+    "argument": {
+      "type": "minecraft:spline",
+      "spline": {
+        "coordinate": {
+          "type": "minecraft:noise",
+          "noise": "end_reverie:mountain_belt",
+          "xz_scale": 0.4,
+          "y_scale": 0.0
+        },
+        "points": [
+          {
+            "derivative": 0.0,
+            "location": -1.0,
+            "value": 0.0
+          },
+          {
+            "derivative": 0.0,
+            "location": -0.05,
+            "value": 0.0
+          },
+          {
+            "derivative": 0.0,
+            "location": 0.2,
+            "value": 0.3
+          },
+          {
+            "derivative": 0.0,
+            "location": 0.45,
+            "value": 0.7
+          },
+          {
+            "derivative": 0.0,
+            "location": 0.8,
+            "value": 1.0
+          },
+          {
+            "derivative": 0.0,
+            "location": 1.0,
+            "value": 1.0
+          }
+        ]
+      }
+    }
+  }
+}

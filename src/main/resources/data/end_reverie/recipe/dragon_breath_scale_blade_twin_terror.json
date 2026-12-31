@@ -1,0 +1,21 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "combat",
+  "pattern": [
+    "L.L..",
+    "QWQ..",
+    ".B...",
+    ".....",
+    "....."
+  ],
+  "key": {
+    "L": "end_reverie:dragon_scale_ingot",
+    "Q": "end_reverie:shan_dai_qing",
+    "W": "end_reverie:dragon_breath_sword",
+    "B": "end_reverie:dragon_bone"
+  },
+  "result": {
+    "id": "end_reverie:dragon_breath_scale_blade_twin_terror",
+    "count": 1
+  }
+}

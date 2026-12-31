@@ -64,6 +64,7 @@ public class MojunItem extends Item {
     public static void onLivingHurt(LivingHurtEvent event) {
         if (event.getEntity().level().isClientSide()) return;
         if (!(event.getSource().getEntity() instanceof Player player)) return;
+        if (EndermanServantEntity.isOwnedServantOf(event.getEntity(), player.getUUID())) return;
         if (!(player.getMainHandItem().getItem() instanceof MojunItem)) return;
 
         long now = player.level().getGameTime();

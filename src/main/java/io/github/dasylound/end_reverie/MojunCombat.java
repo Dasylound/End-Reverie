@@ -123,7 +123,8 @@ public final class MojunCombat {
 
         List<LivingEntity> targets = new ArrayList<>();
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, area,
-                e -> e != player && e.isAlive())) {
+                e -> e != player && e.isAlive()
+                    && !EndermanServantEntity.isOwnedServantOf(e, player.getUUID()))) {
             Vec3 to = e.getEyePosition().subtract(eye);
             double dist = to.length();
             if (dist > RANGE || dist < 0.1) continue;

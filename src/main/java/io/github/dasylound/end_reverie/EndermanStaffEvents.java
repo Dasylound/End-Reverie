@@ -17,6 +17,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -34,13 +35,14 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * 终焉末地权杖中枢：
- * 1. 携带免疫：三类末影人（末影人、狂暴末影人、末影守门人）永不攻击携带者；
+ * 1. 手持免疫：仅主手或副手握着权杖时，三类末影人（末影人、狂暴末影人、末影守门人）永不攻击持有者；
  * 2. 权杖攻击目标时，周围末影人把该目标视为敌人；
- * 3. 左键：消耗末影珍珠免伤瞬移（3 秒可见冷却），原地留末影仆从；
+ * 3. 左键：背包有末影珍珠即可免伤瞬移（不消耗珍珠，3 秒可见冷却），原地留末影仆从；
  *    下蹲左键：瞄准方块则标记指引，瞄准空气则召回仆从并切换为跟随模式；
  * 4. 右键长按：末影能量波常驻不中断，从杖首沿准星方向连贯射出，把前方 20 格内生物持续往外推；
  *    准星精确命中的敌人会被「锁定」并吸附到光束前端，跟随准星所指方向移动（可抬升到空中，
  *    松手后自由落体吃摔落伤害），吸附/外推都禁止把目标推进方块里；
+ *    光柱同时把沿线散落的掉落物吸向杖首并自动收进背包；
  *    每秒 5 伤，同时每秒为持有者回复 1 点生命，准星命中己方仆从时改为每秒为仆从回复 10 点；松手即止；
  * 5. 下蹲右键：消耗末影之眼，原地召唤末影狂暴仆从；
  * 6. 场上最多 2 末影仆从 + 2 末影狂暴仆从（两类分开计数，共 4 名）。
@@ -83,6 +85,12 @@ public final class EndermanStaffEvents {
     private static final long BEAM_TICK_INTERVAL = 20L;
     /** 命中锥的余弦阈值；准星精确命中的目标无视锥角强制入列。 */
     private static final double AIM_CONE_DOT = 0.90D;
+    /** 光柱吸取掉落物：射程与横截面半径（贴着光柱才吸，远处收窄、近处略放宽）。 */
+    private static final double ITEM_VACUUM_RANGE = EndermanStaffAim.RANGE;
+    private static final double ITEM_VACUUM_RADIUS = 1.8D;
+    /** 吸取速度：越靠近杖首越快（格/刻）。 */
+    private static final double ITEM_VACUUM_MIN_SPEED = 0.45D;
+    private static final double ITEM_VACUUM_MAX_SPEED = 1.35D;
     /** 左键瞬移冷却：3 秒 = 60 tick，走物品冷却组，客户端可见灰色遮罩。 */
     public static final int PEARL_COOLDOWN_TICKS = 60;
     private static final int CAST_COOLDOWN_TICKS = 10;
@@ -95,14 +103,11 @@ public final class EndermanStaffEvents {
         return new ItemStack(EndReverie.ENDMAN_STAFF.get());
     }
 
-    /** 身上（背包任意格或副手）携带终焉末地权杖即为真。 */
+    /** 手持判定：仅当终焉末地权杖握在主手或副手时为真；单纯放在背包/物品栏里不触发任何权杖能力。 */
     public static boolean isCarrier(Player player) {
         if (player == null) return false;
-        var inv = player.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            if (inv.getItem(i).is(EndReverie.ENDMAN_STAFF.get())) return true;
-        }
-        return player.getOffhandItem().is(EndReverie.ENDMAN_STAFF.get());
+        return player.getMainHandItem().is(EndReverie.ENDMAN_STAFF.get())
+            || player.getOffhandItem().is(EndReverie.ENDMAN_STAFF.get());
     }
 
     /** 三类免疫目标：原版末影人（含狂暴末影人）与末影守门人；不含己方仆从。 */
@@ -119,17 +124,18 @@ public final class EndermanStaffEvents {
         return isCarrier(player);
     }
 
-    /** 攻击兜底：任何情况下三类末影人都不能伤到携带者；并记录谁攻击了携带者。 */
+    /** 攻击兜底：召唤者的任何伤害都打不到自己的仆从；手持权杖时三类末影人也不能伤到持有者。 */
     public static boolean onLivingAttack(LivingAttackEvent event) {
         if (event.getEntity().level().isClientSide()) return false;
+        if (event.getEntity() instanceof EndermanServantEntity servant
+            && servant.isDamageFromOwner(event.getSource())) return true;
+        if (!(event.getEntity() instanceof Player player)) return false;
+        if (!isCarrier(player)) return false;
         Entity source = event.getSource().getEntity();
-        if (event.getEntity() instanceof Player player) {
-            if (source instanceof LivingEntity living) {
-                remember(OWNER_AGGRESSORS, player.getUUID(), living.getUUID());
-            }
-            if (isCarrier(player) && isImmuneSource(source)) return true;
+        if (source instanceof LivingEntity living) {
+            remember(OWNER_AGGRESSORS, player.getUUID(), living.getUUID());
         }
-        return false;
+        return isImmuneSource(source);
     }
 
     /** 每 10 tick 强制清除三类末影人对携带者的已锁定目标，确保「不论什么情况」。 */
@@ -267,7 +273,7 @@ public final class EndermanStaffEvents {
         CAST_READY.put(player.getUUID(), player.level().getGameTime() + CAST_COOLDOWN_TICKS);
     }
 
-    // ==================== 左键：末影珍珠免伤瞬移 + 原地留仆从 ====================
+    // ==================== 左键：背包有珍珠即可免伤瞬移 + 原地留仆从（不消耗） ====================
 
     private static void tryPearlTeleport(Player player, ServerLevel level) {
         if (player.getCooldowns().isOnCooldown(staffStack())) return;
@@ -276,7 +282,7 @@ public final class EndermanStaffEvents {
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("§b终焉末地权杖：需要末影珍珠"), true);
             return;
         }
-        if (!player.isCreative()) consumeOne(player, Items.ENDER_PEARL);
+        // 末影珍珠仅作「背包持有」条件，释放时不扣除；仅保留 3 秒冷却防止连点
         // 3 秒物品冷却：ServerItemCooldowns.onCooldownStarted 会自动下发客户端显示遮罩
         player.getCooldowns().addCooldown(staffStack(), PEARL_COOLDOWN_TICKS);
 
@@ -592,6 +598,30 @@ public final class EndermanStaffEvents {
         living.hurtMarked = true;
     }
 
+    /** 右键光束吸取掉落物：只吸光柱沿线、无方块遮挡的物品，沿光柱拉向杖首并解除拾取延迟。 */
+    private static void updateItemVacuum(ServerLevel level, Player player, Vec3 muzzle, Vec3 look) {
+        List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class,
+            player.getBoundingBox().inflate(ITEM_VACUUM_RANGE));
+        if (items.isEmpty()) return;
+        for (ItemEntity item : items) {
+            if (!item.isAlive()) continue;
+            Vec3 pos = item.position().add(0.0D, 0.15D, 0.0D);
+            double along = pos.subtract(muzzle).dot(look);
+            if (along < 0.35D || along > ITEM_VACUUM_RANGE) continue;
+            double lateral = pos.distanceTo(muzzle.add(look.scale(along)));
+            double radius = ITEM_VACUUM_RADIUS + 0.4D * (1.0D - along / ITEM_VACUUM_RANGE);
+            if (lateral > radius || !player.hasLineOfSight(item)) continue;
+            double speed = ITEM_VACUUM_MAX_SPEED
+                - (ITEM_VACUUM_MAX_SPEED - ITEM_VACUUM_MIN_SPEED) * (along / ITEM_VACUUM_RANGE);
+            Vec3 toMuzzle = muzzle.subtract(pos);
+            if (toMuzzle.lengthSqr() < 0.04D) continue;
+            // 轻微抬升避免贴地摩擦；越靠近杖首越快，直接送进原版拾取范围
+            item.setDeltaMovement(toMuzzle.normalize().scale(speed).add(0.0D, 0.08D, 0.0D));
+            item.hurtMarked = true;
+            if (item.hasPickUpDelay()) item.setPickUpDelay(0);
+        }
+    }
+
     private static void updatePulls(ServerLevel level) {
         long now = level.getGameTime();
 
@@ -616,6 +646,7 @@ public final class EndermanStaffEvents {
 
             Vec3 muzzle = weaponMuzzle(player);
             Vec3 look = player.getViewVector(1.0F);
+            updateItemVacuum(level, player, muzzle, look);
             LivingEntity aimed = EndermanStaffAim.resolve(player, 1.0F).aimed();
             Vec3 anchor = beamAnchor(level, player);
             Set<UUID> previous = PULLED.getOrDefault(owner, java.util.Collections.emptySet());

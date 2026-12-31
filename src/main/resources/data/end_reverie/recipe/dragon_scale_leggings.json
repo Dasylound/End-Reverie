@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "IAI",
+    "III"
+  ],
+  "key": {
+    "I": "end_reverie:dragon_scale_ingot",
+    "A": "end_reverie:dragon_breath_leggings"
+  },
+  "result": {
+    "id": "end_reverie:dragon_scale_leggings",
+    "count": 1
+  }
+}

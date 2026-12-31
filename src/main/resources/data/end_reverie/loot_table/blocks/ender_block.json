@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "name": "ender_block",
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "end_reverie:ender_block"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "end_reverie:blocks/ender_block"
+}

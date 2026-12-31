@@ -37,7 +37,10 @@
     "EnderDragonKillDropMixin",
     "ExecutorSwordDurabilityMixin",
     "InventoryMenuMixin",
-    "AbstractContainerMenuMixin"
+    "AbstractContainerMenuMixin",
+    "LivingEntityMoFluidMixin",
+    "BiomeSnowLineMixin",
+    "DragonBreathStackMixin"
   ],
   "client": [
     "SilverFoilMixin",
