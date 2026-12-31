@@ -19,21 +19,28 @@ import net.minecraft.world.level.block.entity.FuelValues;
 import java.util.Optional;
 
 /**
- * 银发电机的方块实体：读取贴着的高炉燃料槽，按燃料燃烧时长输出递减的红石模拟信号。
+ * 银发电机的方块实体：读取贴着的燃料来源，按时长输出递减的红石模拟信号。
  *
- * 规则（用户确认）：
- * - 橙红面（FACING）正对高炉才工作，读高炉燃料槽（槽位 1）。
- * - 燃料放入即开始倒计时：总时长 = 该燃料原版燃烧 tick × 1.5（煤 1600×1.5=2400 tick=2 分钟）。
- * - 信号强度 = 剩余 tick / 总 tick × 15（线性递减，向下取整）。
- * - 倒计时到 0 后保持 0；中途把燃料取出，本次倒计时照常走完（不因燃料消失清零）。
- * - 燃料种类变化，或倒计时归零后燃料槽仍有燃料（补煤 / 高炉持续燃烧）时重新计时；
- *   仅同种燃料被消耗导致的数量变化不重触发。
+ * 两种燃料来源：
+ * 1) 橙红面（FACING）正对高炉：读高炉燃料槽（槽位 1），总时长 = 该燃料原版燃烧 tick × 1.5
+ *    （煤 1600×1.5=2400 tick=2 分钟）；
+ * 2) 橙红面正对「龙息银质信号源转换器」：倒计时走完后从转换器抽取银质能量（一次最多 2400 tick），
+ *    抽到多少就以多少作为本次总时长，信号强度同样线性递减。
+ *
+ * 信号强度 = 剩余 tick / 总 tick × 15（线性递减，向下取整）。
+ * 倒计时到 0 后保持 0；中途把燃料取出，本次倒计时照常走完（不因燃料消失清零）。
+ * 燃料种类变化，或倒计时归零后燃料槽仍有燃料（补煤 / 高炉持续燃烧）时重新计时；
+ * 仅同种燃料被消耗导致的数量变化不重触发。
  */
 public class SilverGeneratorBlockEntity extends BlockEntity {
     private static final int FUEL_SLOT = 1;                 // AbstractFurnaceBlockEntity.SLOT_FUEL
     private static final String NBT_REMAINING = "remaining";
     private static final String NBT_TOTAL = "total";
     private static final String NBT_LAST_FUEL = "lastFuel";
+    /** 每次从龙息银质信号源转换器抽取的最大银质能量（tick），与煤在发电机里的时长一致。 */
+    private static final int SILVER_ENERGY_DRAW = 2400;
+    /** 银质能量燃料的内部标识，用于与高炉燃料区分开、切回高炉时能重新计时。 */
+    private static final String SILVER_ENERGY_FUEL_ID = "end_reverie:silver_energy";
 
     private int remainingTicks = 0;   // 剩余 tick
     private int totalTicks = 0;       // 本次总时长 tick
@@ -54,32 +61,41 @@ public class SilverGeneratorBlockEntity extends BlockEntity {
     public static void tick(Level level, BlockPos pos, BlockState state, SilverGeneratorBlockEntity be) {
         if (level.isClientSide()) return;
 
-        // 1. 找到 FACING 正对的高炉方块实体
+        // 1. 找到 FACING 正对的方块
         Direction facing = state.getValue(SilverGeneratorBlock.FACING);
-        BlockPos furnacePos = pos.relative(facing);
-        BlockEntity target = level.getBlockEntity(furnacePos);
-        boolean isBlastFurnace = level.getBlockState(furnacePos).getBlock() == Blocks.BLAST_FURNACE;
+        BlockPos targetPos = pos.relative(facing);
+        BlockEntity target = level.getBlockEntity(targetPos);
+        boolean isBlastFurnace = level.getBlockState(targetPos).getBlock() == Blocks.BLAST_FURNACE;
 
-        // 2. 读燃料槽里的燃料物品（若不是高炉则视为无燃料）
-        ItemStack fuel = ItemStack.EMPTY;
         if (isBlastFurnace && target instanceof AbstractFurnaceBlockEntity furnace) {
-            fuel = furnace.getItem(FUEL_SLOT);
-        }
+            // 模式一：高炉燃料——读燃料槽里的燃料物品，按原版燃烧时长 ×1.5 计时
+            ItemStack fuel = furnace.getItem(FUEL_SLOT);
+            FuelValues fuelValues = level.fuelValues();
+            String currentFuelId = getFuelId(fuel, fuelValues);
+            boolean hasFuel = !currentFuelId.isEmpty();
+            boolean fuelChanged = hasFuel && !currentFuelId.equals(be.lastFuelId);
+            // 倒计时已归零（含从未计时）但燃料槽仍有燃料 → 重新计时。
+            // 覆盖「取出燃料后倒计时走完又补上同种燃料」「首次放入燃料」等场景。
+            boolean restartAfterSpent = hasFuel && be.remainingTicks <= 0;
 
-        FuelValues fuelValues = level.fuelValues();
-        String currentFuelId = getFuelId(fuel, fuelValues);
-        boolean hasFuel = !currentFuelId.isEmpty();
-        boolean fuelChanged = hasFuel && !currentFuelId.equals(be.lastFuelId);
-        // 倒计时已归零（含从未计时）但燃料槽仍有燃料 → 重新计时。
-        // 覆盖「取出燃料后倒计时走完又补上同种燃料」「首次放入燃料」等场景。
-        boolean restartAfterSpent = hasFuel && be.remainingTicks <= 0;
-
-        // 3. 换上新燃料 / 倒计时结束后仍有燃料 → 重新计时
-        if (fuelChanged || restartAfterSpent) {
-            int burnTicks = fuelValues.burnDuration(fuel);
-            be.totalTicks = (int) Math.round(burnTicks * 1.5);
-            be.remainingTicks = be.totalTicks;
-            be.lastFuelId = currentFuelId;
+            // 3. 换上新燃料 / 倒计时结束后仍有燃料 → 重新计时
+            if (fuelChanged || restartAfterSpent) {
+                int burnTicks = fuelValues.burnDuration(fuel);
+                be.totalTicks = (int) Math.round(burnTicks * 1.5);
+                be.remainingTicks = be.totalTicks;
+                be.lastFuelId = currentFuelId;
+            }
+        } else if (target instanceof DragonBreathSilverConverterBlockEntity converter) {
+            // 模式二：龙息银质信号源转换器——倒计时走完后从转换器抽取银质能量续接
+            if (be.remainingTicks <= 0) {
+                int drawn = converter.extractSilverEnergy(SILVER_ENERGY_DRAW);
+                if (drawn > 0) {
+                    be.totalTicks = drawn;
+                    be.remainingTicks = drawn;
+                    be.lastFuelId = SILVER_ENERGY_FUEL_ID;
+                    be.setChanged();
+                }
+            }
         }
 
         // 4. 倒计时递减（取出燃料也照常走完本次）

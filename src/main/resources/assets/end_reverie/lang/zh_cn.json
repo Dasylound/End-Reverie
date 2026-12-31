@@ -366,5 +366,13 @@
   "tooltip.end_reverie.soul_return_ender_pearl.1": "重生后使用：朝任意方向抛出，落地后传送回上次死亡点",
   "tooltip.end_reverie.soul_return_ender_pearl.2": "使用后消耗；没有可回魂的死亡点时无法使用",
   "message.end_reverie.soul_return_pearl.no_death": "没有可回魂的死亡地点",
-  "message.end_reverie.soul_return_pearl.no_dimension": "死亡地点所在的维度无法到达"
+  "message.end_reverie.soul_return_pearl.no_dimension": "死亡地点所在的维度无法到达",
+  "block.end_reverie.dragon_breath_silver_converter": "龙息银质信号源转换器",
+  "item.end_reverie.dragon_breath_silver_converter": "龙息银质信号源转换器",
+  "container.end_reverie.dragon_breath_silver_converter": "龙息银质信号源转换器",
+  "gui.end_reverie.silver_energy": "银质能量",
+  "gui.end_reverie.silver_energy.charging": "银质能量 · 龙息充能中",
+  "tooltip.end_reverie.dragon_breath_silver_converter.1": "机器被龙息覆盖时，每 tick 积蓄 1 点银质能量（上限 24000）",
+  "tooltip.end_reverie.dragon_breath_silver_converter.2": "左侧能源槽放入龙息瓶：每瓶注入 2400 点银质能量",
+  "tooltip.end_reverie.dragon_breath_silver_converter.3": "将银发电机橙红面贴着本方块放置，即可抽取银质能量输出红石信号"
 }

@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "end_reverie:block/dragon_breath_silver_converter",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "end_reverie:block/dragon_breath_silver_converter",
+      "y": 0
+    },
+    "facing=south": {
+      "model": "end_reverie:block/dragon_breath_silver_converter",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "end_reverie:block/dragon_breath_silver_converter",
+      "y": 180
+    }
+  }
+}

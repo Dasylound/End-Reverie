@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "W": "end_reverie:silver_wire",
+    "D": "minecraft:dragon_breath",
+    "I": "end_reverie:silver_ingot",
+    "B": "end_reverie:silver_block",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "WDW",
+    "IBI",
+    "RWR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "end_reverie:dragon_breath_silver_converter"
+  }
+}

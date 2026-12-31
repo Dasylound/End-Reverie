@@ -1392,6 +1392,33 @@ public final class EndReverie {
             () -> new BlockEntityType<>(SilverGeneratorBlockEntity::new, Set.of(SILVER_GENERATOR.get()))
         );
 
+    // ==================== 龙息银质信号源转换器（红石器）====================
+    // 把龙息（机器被龙息云覆盖，或左侧能源槽放入龙息瓶）转化为银质能量，
+    // 贴着放置的银发电机从其抽取银质能量作为燃料，续接递减的红石信号。
+    public static final RegistryObject<Block> DRAGON_BREATH_SILVER_CONVERTER = BLOCKS.register("dragon_breath_silver_converter",
+        () -> new DragonBreathSilverConverterBlock(BlockBehaviour.Properties.of()
+            .setId(BLOCKS.key("dragon_breath_silver_converter"))
+            .mapColor(MapColor.METAL)
+            .strength(3.0F, 6.0F)
+            .sound(SoundType.METAL)
+            .requiresCorrectToolForDrops()
+        )
+    );
+    public static final RegistryObject<Item> DRAGON_BREATH_SILVER_CONVERTER_ITEM = ITEMS.register("dragon_breath_silver_converter",
+        () -> new DragonBreathSilverConverterItem(DRAGON_BREATH_SILVER_CONVERTER.get(),
+            new Item.Properties().setId(ITEMS.key("dragon_breath_silver_converter")))
+    );
+    public static final RegistryObject<BlockEntityType<DragonBreathSilverConverterBlockEntity>> DRAGON_BREATH_SILVER_CONVERTER_BE =
+        BLOCK_ENTITY_TYPES.register("dragon_breath_silver_converter",
+            () -> new BlockEntityType<>(DragonBreathSilverConverterBlockEntity::new,
+                Set.of(DRAGON_BREATH_SILVER_CONVERTER.get()))
+        );
+    public static final RegistryObject<net.minecraft.world.inventory.MenuType<DragonBreathSilverConverterMenu>> DRAGON_BREATH_SILVER_CONVERTER_MENU =
+        MENU_TYPES.register("dragon_breath_silver_converter",
+            () -> new net.minecraft.world.inventory.MenuType<>(
+                DragonBreathSilverConverterMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS)
+        );
+
     // ==================== 红石阻断器（红石器）====================
     // 放下即生效：以自身为中心各轴 ±2 格（5×5×5）内所有红石信号归零，回路无法闭合。
     // 拦截逻辑在 RedstoneBlockerMixin 中，本方块仅作为范围查询的标记。
@@ -2279,6 +2306,7 @@ public final class EndReverie {
                 acceptItem(output, QUENCH_TABLE_ITEM);
                 acceptItem(output, MORTAR_ITEM);
                 acceptItem(output, SILVER_GENERATOR_ITEM);
+                acceptItem(output, DRAGON_BREATH_SILVER_CONVERTER_ITEM);
                 acceptItem(output, REDSTONE_BLOCKER_ITEM);
                 acceptItem(output, END_STONE_GATE_ITEM);
             }).build());
@@ -3047,6 +3075,10 @@ public final class EndReverie {
                 // 淬炼台 GUI
                 net.minecraft.client.gui.screens.MenuScreens.register(
                     QUENCH_TABLE_MENU.get(), QuenchTableScreen::new);
+
+                // 龙息银质信号源转换器 GUI
+                net.minecraft.client.gui.screens.MenuScreens.register(
+                    DRAGON_BREATH_SILVER_CONVERTER_MENU.get(), DragonBreathSilverConverterScreen::new);
 
                 // 冰雪女皇交易 GUI
                 net.minecraft.client.gui.screens.MenuScreens.register(
