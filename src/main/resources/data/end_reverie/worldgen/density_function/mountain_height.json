@@ -16,7 +16,7 @@
           "argument1": 0.2,
           "argument2": {
             "type": "minecraft:mul",
-            "argument1": 1.8,
+            "argument1": 2.1,
             "argument2": {
               "type": "minecraft:square",
               "argument": "end_reverie:mountain_ridge_shape"

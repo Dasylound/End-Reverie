@@ -143,9 +143,6 @@
     },
     "LivingEntityMoFluidMixin": {
       "method:travelInFluid": "travelInFluid"
-    },
-    "BiomeSnowLineMixin": {
-      "method:getHeightAdjustedTemperature": "getHeightAdjustedTemperature"
     }
   }
 }

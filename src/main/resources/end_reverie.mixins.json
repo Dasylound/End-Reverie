@@ -35,8 +35,7 @@
     "TheEndBiomeSourceMixin",
     "StructureTemplateMixin",
     "EnderDragonKillDropMixin",
-    "LivingEntityMoFluidMixin",
-    "BiomeSnowLineMixin"
+    "LivingEntityMoFluidMixin"
   ],
   "client": [
     "SilverFoilMixin",
