@@ -133,3 +133,6 @@
 
 
 44. **雪线整体回退原版，只保留略高的山**：按用户要求简化——删除 `SnowLine` 与 `BiomeSnowLineMixin`（含 mixins.json / refmap 注册），`noise_settings/overworld.json`、`large_biomes.json` 还原为 0.4.3 版（原版 surface_rule，不再有 `NOT(minecraft:temperature)` 回退）；雪线、雪坡、冻峰等全部按原版温度逻辑。山脉仍只在原版高地上按「山脉带+山脊」叠加（`mountain_belt_mask` 与 `mountain_land` 沿用第 43 条放宽后的值），高度因子 `mountain_height(_large_biomes).json` 由 1.8 提到 `0.2+2.1·ridge²`，比上一版再高一点点。上面 38/40/42/43 中关于 SnowLine 的数值均已废弃，地表温度回退也已移除。
+
+
+45. **主世界地形整体回退原版**：山脉抬升导致过大、过陡和地形撕裂，按用户要求全部撤销——删除 `data/minecraft/dimension_type/overworld.json`、`data/minecraft/worldgen/noise_settings/{overworld,large_biomes}.json`、`data/minecraft/worldgen/density_function/overworld{,_large_biomes}/{depth,offset}.json`，以及 `data/end_reverie/worldgen/density_function/*` 与 `noise/mountain_*`；主世界高度、地形、雪线全部回到原版。此前 35/38/40/42/43/44 条的地形与雪线内容均已作废。
