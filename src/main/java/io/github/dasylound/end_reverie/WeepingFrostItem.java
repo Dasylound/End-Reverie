@@ -75,8 +75,9 @@ public class WeepingFrostItem extends Item {
         tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.1").withStyle(ChatFormatting.AQUA));
         tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.2").withStyle(ChatFormatting.AQUA));
         tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.3").withStyle(ChatFormatting.AQUA));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.4").withStyle(ChatFormatting.DARK_AQUA));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.5").withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.6").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.4").withStyle(ChatFormatting.AQUA));
+        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.5").withStyle(ChatFormatting.AQUA));
+        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.6").withStyle(ChatFormatting.DARK_AQUA));
+        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.7").withStyle(ChatFormatting.GRAY));
     }
 }

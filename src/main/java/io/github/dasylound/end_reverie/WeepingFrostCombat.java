@@ -393,7 +393,6 @@ public final class WeepingFrostCombat {
         st.restorations.add(restoration);
         st.fills.add(new FreezeFill(positions, restoration));
         consumeDurability(player, 4);
-        player.displayClientMessage(Component.translatable("message.end_reverie.weeping_frost.frozen"), true);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
             SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0F, 0.6F);
         level.sendParticles(ParticleTypes.SNOWFLAKE, player.getX(), player.getY() + 1.0D, player.getZ(),
