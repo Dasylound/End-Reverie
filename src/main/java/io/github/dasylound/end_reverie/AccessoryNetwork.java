@@ -4,6 +4,7 @@ import io.github.dasylound.end_reverie.item.AccessoryItem;
 import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
@@ -41,6 +42,10 @@ public final class AccessoryNetwork {
     private static final byte TYPE_SET = 2;
     /** 服务端 → 所有客户端：斩击命中 / 击杀生物的视觉特效（命中特效 + 一分为二死亡）。 */
     private static final byte TYPE_FX = 3;
+    /** C2S：银质电池充电/开界面意图（客户端取消原版右键后显式声明，见 SilverBatteryCharging）。 */
+    private static final byte TYPE_CHARGE = 4;
+    /** S2C：告知客户端服务端支持 TYPE_CHARGE（登入时发送）。 */
+    private static final byte TYPE_SUPPORT = 5;
     /** 右键：纵向斩击 */
     public static final byte ACTION_VERTICAL = 0;
     /** 左键：横向斩击 */
@@ -87,6 +92,45 @@ public final class AccessoryNetwork {
             buf.writeUtf(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
         }
         CHANNEL.send(buf, PacketDistributor.SERVER.noArg());
+    }
+
+    // ==================== 银质电池充电意图 ====================
+
+    /** 客户端本地：当前服务器是否支持 TYPE_CHARGE（登入时由 TYPE_SUPPORT 同步）。 */
+    private static volatile boolean chargeSupported;
+
+    /** 客户端用：当前服务器是否支持电池充电意图消息。 */
+    public static boolean isChargeSupported() {
+        return chargeSupported;
+    }
+
+    /** 客户端离开世界时复位（下次登入会重新收到 TYPE_SUPPORT）。 */
+    public static void resetChargeSupport() {
+        chargeSupported = false;
+    }
+
+    /** 客户端 → 服务端：银质电池意图（mode=0 充电带方块坐标；mode=1 打开界面）。 */
+    public static void sendBatteryIntent(byte mode, BlockPos pos) {
+        if (!isServerSupported() || !chargeSupported) return;
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        buf.writeByte(TYPE_CHARGE);
+        buf.writeByte(mode);
+        if (mode == SilverBatteryCharging.MODE_CHARGE) {
+            buf.writeBlockPos(pos);
+        }
+        CHANNEL.send(buf, PacketDistributor.SERVER.noArg());
+    }
+
+    /** 服务端 → 客户端：告知本服务器支持电池充电意图（玩家登入时发送）。 */
+    public static void sendChargeSupport(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
+        if (server == null) return;
+        Connection connection = player.connection.getConnection();
+        if (!CHANNEL.isRemotePresent(connection)) return;
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        buf.writeByte(TYPE_SUPPORT);
+        buf.writeBoolean(true);
+        CHANNEL.send(buf, connection);
     }
 
     /**
@@ -172,6 +216,15 @@ public final class AccessoryNetwork {
                         applyServerSet(player, itemId);
                     }
                 });
+            } else if (type == TYPE_CHARGE) {
+                byte mode = buf.readByte();
+                BlockPos pos = mode == SilverBatteryCharging.MODE_CHARGE ? buf.readBlockPos() : null;
+                event.getSource().enqueueWork(() -> {
+                    ServerPlayer player = event.getSource().getSender();
+                    if (player != null) {
+                        SilverBatteryCharging.onIntent(player, mode, pos);
+                    }
+                });
             }
             event.getSource().setPacketHandled(true);
             return;
@@ -193,6 +246,9 @@ public final class AccessoryNetwork {
                 float rightZ = buf.readFloat();
                 event.getSource().enqueueWork(() ->
                     CalamitySlashFx.onSlashFx(entityId, action, sliced, fwdX, fwdZ, rightX, rightZ));
+            } else if (type == TYPE_SUPPORT) {
+                boolean supported = buf.readBoolean();
+                event.getSource().enqueueWork(() -> chargeSupported = supported);
             }
             event.getSource().setPacketHandled(true);
         }

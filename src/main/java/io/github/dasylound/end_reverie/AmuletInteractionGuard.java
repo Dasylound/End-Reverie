@@ -42,6 +42,31 @@ public final class AmuletInteractionGuard {
             && player.getEyePosition().distanceToSqr(hit.getLocation()) <= reach(player) * reach(player) + 1.0D;
     }
 
+    /**
+     * 客户端用：准星是否指向交互距离内「右键会打开界面 / 触发交互」的方块。
+     *
+     * <p>判定完全在客户端确定性完成（不依赖服务端包顺序）：带 {@link net.minecraft.world.MenuProvider}
+     * 的方块（箱子、机器、终端等）右键会打开 GUI；拉杆、按钮、门等常用交互方块按标签识别。
+     * 命中这些方块时客户端不发斩击包，右键交给原版交互。
+     */
+    public static boolean isInteractiveBlockHit(Level level, Player player, HitResult hit) {
+        if (!(hit instanceof BlockHitResult blockHit)
+            || hit.getType() != HitResult.Type.BLOCK) return false;
+        double reachDist = Math.max(3.0D, player.blockInteractionRange());
+        if (player.getEyePosition().distanceToSqr(hit.getLocation()) > reachDist * reachDist + 1.0D) return false;
+        net.minecraft.core.BlockPos pos = blockHit.getBlockPos();
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+        if (state.getMenuProvider(level, pos) != null) return true;
+        return state.is(net.minecraft.tags.BlockTags.BUTTONS)
+            || state.is(net.minecraft.tags.BlockTags.DOORS)
+            || state.is(net.minecraft.tags.BlockTags.WOODEN_TRAPDOORS)
+            || state.is(net.minecraft.tags.BlockTags.FENCE_GATES)
+            || state.is(net.minecraft.tags.BlockTags.BEDS)
+            || state.is(net.minecraft.world.level.block.Blocks.LEVER)
+            || state.is(net.minecraft.world.level.block.Blocks.NOTE_BLOCK)
+            || state.is(net.minecraft.world.level.block.Blocks.JUKEBOX);
+    }
+
     /** 服务端用：沿视线射线在实体交互距离内找最近命中，若命中可交互实体（且没被方块挡住）则返回 true。 */
     public static boolean hitsInteractiveEntity(Level level, Player player) {
         Vec3 start = player.getEyePosition();

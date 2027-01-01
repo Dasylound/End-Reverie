@@ -2791,6 +2791,8 @@ public final class EndReverie {
         AccessoryNetwork.register();
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(Accessories::onPlayerTick);
         PlayerEvent.PlayerLoggedInEvent.BUS.addListener(Accessories::onLogin);
+        // 银质电池：登入时告知客户端服务端支持充电意图消息
+        PlayerEvent.PlayerLoggedInEvent.BUS.addListener(SilverBatteryCharging::onLogin);
         PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(Accessories::onLogout);
         PlayerEvent.Clone.BUS.addListener(Accessories::onClone);
         // 灾厄之子护符：空手佩戴时取消原版左键近战，由网络动作包结算横向/纵向斩击。
@@ -3216,6 +3218,10 @@ public final class EndReverie {
             // 灾厄之子护符：斩击命中生物的横扫/竖直气浪特效与「一分为二」死亡动画（客户端表现）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 CalamitySlashFx::onClientTick);
+            // 银质电池：充电/开界面意图在原版右键处理前显式声明（解决潜行状态同步时序差）
+            net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered.BUS.addListener(
+                (java.util.function.Predicate<net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered>)
+                    SilverBatteryClient::onInteractionKey);
             net.minecraftforge.client.event.RenderLivingEvent.Post.BUS.addListener(
                 (java.util.function.Consumer<net.minecraftforge.client.event.RenderLivingEvent.Post>)
                     CalamitySlashFx::onRenderLivingPost);

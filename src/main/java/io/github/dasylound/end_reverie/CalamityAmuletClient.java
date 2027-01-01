@@ -43,7 +43,12 @@ public final class CalamityAmuletClient {
     public static void onClientTick(TickEvent.ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || mc.screen != null) {
+        if (player == null) {
+            resetStates();
+            AccessoryNetwork.resetChargeSupport();
+            return;
+        }
+        if (mc.screen != null) {
             resetStates();
             return;
         }
@@ -88,9 +93,11 @@ public final class CalamityAmuletClient {
             AccessoryNetwork.sendAction(AccessoryNetwork.ACTION_VERTICAL);
             player.swing(InteractionHand.MAIN_HAND);
         } else if (rightClickSlash && useDown && !useWasDown) {
-            // 右键与可交互实体（村民、展示框、船/矿车、坐骑等）交互时放行原版。
-            // 方块交互由服务端 useItemOn 结果权威判定。
-            if (!AmuletInteractionGuard.isInteractiveEntityHit(player.level(), player, mc.hitResult)) {
+            // 右键与可交互实体（村民、展示框、船/矿车、坐骑等）或可交互方块
+            //（箱子、机器、终端、拉杆、门等，客户端确定性判定）交互时放行原版，
+            // 不发斩击包——不再依赖服务端 useItemOn 结果的包顺序竞争。
+            if (!AmuletInteractionGuard.isInteractiveEntityHit(player.level(), player, mc.hitResult)
+                && !AmuletInteractionGuard.isInteractiveBlockHit(player.level(), player, mc.hitResult)) {
                 AccessoryNetwork.sendAction(AccessoryNetwork.ACTION_VERTICAL);
                 player.swing(InteractionHand.MAIN_HAND);
             }
