@@ -85,8 +85,12 @@ public final class TwinTerrorEvents {
 
     /** 龙息波最大射程（格）：与终焉末地权杖的能量波一致。 */
     public static final double WAVE_RANGE = 20.0D;
-    /** 波身命中半宽（格）：波柱沿线两侧这个范围内的敌人都会被击中并外推。 */
-    public static final double WAVE_HALF_WIDTH = 1.35D;
+    /** 波身半径（格）：波柱沿线两侧这个范围内的敌人都会被击中并外推；粒子也收束在这个半径内。 */
+    public static final double WAVE_HALF_WIDTH = 0.5D;
+    /** 视觉起点（孪生恐惧剑锋）相对眼睛的偏移：向前 / 向右 / 向下（格）。 */
+    private static final double BLADE_TIP_FORWARD = 1.0D;
+    private static final double BLADE_TIP_RIGHT = 0.34D;
+    private static final double BLADE_TIP_DOWN = 0.42D;
     /** 外推速度（格/刻）：参考权杖能量波的外推力度，但不吸附锁定。 */
     public static final double WAVE_PUSH_SPEED = 0.95D;
     /** 持续引导时，已命中目标每秒再吃的龙息伤害（龙族伤害基础值，非龙族 1.5 倍）。 */
@@ -146,6 +150,9 @@ public final class TwinTerrorEvents {
         Vec3 origin = Vec3.ZERO;
         Vec3 dir = new Vec3(0.0D, 0.0D, 1.0D);
         double maxDistance = WAVE_RANGE;
+        /** 粒子显示用的剑锋起点与末端（末端与准星命中点 / 射程尽头一致）。 */
+        Vec3 visualOrigin = Vec3.ZERO;
+        Vec3 visualEnd = Vec3.ZERO;
 
         BreathChannel(UUID ownerId, long startTick) {
             this.ownerId = ownerId;
@@ -154,6 +161,12 @@ public final class TwinTerrorEvents {
 
         Vec3 pointAt(double distance) {
             return origin.add(dir.scale(distance));
+        }
+
+        /** 粒子显示位置：从剑锋起点沿直线过渡到落点末端（distance 为沿波的距离）。 */
+        Vec3 visualPointAt(double distance) {
+            double t = maxDistance <= 1.0E-4D ? 0.0D : Math.max(0.0D, Math.min(1.0D, distance / maxDistance));
+            return visualOrigin.add(visualEnd.subtract(visualOrigin).scale(t));
         }
     }
 
@@ -387,7 +400,7 @@ public final class TwinTerrorEvents {
     // ==================== 右键长按：持续龙息波 ====================
 
     /**
-     * 开始引导龙息波（右键按下时由武器调用）。引导期间每 tick 持续从眼前沿准星喷出 20 格龙息光束：
+     * 开始引导龙息波（右键按下时由武器调用）。引导期间每 tick 持续从孪生恐惧剑锋处沿准星喷出 20 格龙息光束：
      * 参考终焉末地权杖能量波的释放方式，密集 DRAGON_BREATH 粒子铺满整条波；
      * 扫中的生物吃龙息直击（及强化态岩浆爆发）并沿波向外推，但不吸附、不锁定、不吸掉落物；
      * 松开右键（或切换物品/死亡）时收束并在终点炸成 10 秒原版末影龙龙息云，
@@ -410,8 +423,8 @@ public final class TwinTerrorEvents {
         server.playSound(null, player.getX(), player.getY(), player.getZ(),
             SoundEvents.ENDER_DRAGON_SHOOT, SoundSource.PLAYERS, 0.85F, 0.9F);
         PowerParticleOption option = PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F);
-        server.sendParticles(option, channel.origin.x, channel.origin.y, channel.origin.z,
-            30, 0.3D, 0.3D, 0.3D, 0.03D);
+        server.sendParticles(option, channel.visualOrigin.x, channel.visualOrigin.y, channel.visualOrigin.z,
+            20, 0.12D, 0.12D, 0.12D, 0.02D);
         return true;
     }
 
@@ -439,7 +452,10 @@ public final class TwinTerrorEvents {
         }
     }
 
-    /** 刷新光束几何：起点在眼前 0.85 格，沿当前视线延伸到准星命中的实体/方块或 20 格尽头。 */
+    /**
+     * 刷新光束几何：判定/目标射线从眼前 0.85 格沿当前视线延伸到准星命中的实体/方块或 20 格尽头；
+     * 粒子显示则从右手孪生恐惧的剑锋处起手（视线右下方，不挡第一人称准星），一路收敛到准星落点。
+     */
     private static void updateChannelGeometry(BreathChannel channel, Player player) {
         Vec3 eye = player.getEyePosition();
         Vec3 dir = player.getViewVector(1.0F).normalize();
@@ -451,30 +467,34 @@ public final class TwinTerrorEvents {
         channel.dir = dir;
         channel.origin = eye.add(dir.scale(0.85D));
         channel.maxDistance = maxDistance;
+        channel.visualEnd = channel.origin.add(dir.scale(maxDistance));
+        // 右手持剑：以视线水平右向量 + 世界向下定出剑锋位置
+        Vec3 right = new Vec3(-1.0D, 0.0D, 0.0D);
+        double flatLen = Math.sqrt(dir.x * dir.x + dir.z * dir.z);
+        if (flatLen > 1.0E-4D) {
+            right = new Vec3(-dir.z / flatLen, 0.0D, dir.x / flatLen);
+        }
+        channel.visualOrigin = eye
+            .add(dir.scale(BLADE_TIP_FORWARD))
+            .add(right.scale(BLADE_TIP_RIGHT))
+            .add(0.0D, -BLADE_TIP_DOWN, 0.0D);
     }
 
-    /** 沿整条波身每 tick 持续铺满浓密 DRAGON_BREATH 粒子：波身厚实、波头/剑尖更浓，另有波环向外流动。 */
+    /** 沿整条波身每 tick 持续铺 DRAGON_BREATH 粒子：自剑锋起手、收束在 0.5 格半径内，不描宽轮廓。 */
     private static void emitChannelParticles(ServerLevel level, BreathChannel channel, long now) {
         PowerParticleOption option = PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F);
         double len = channel.maxDistance;
-        // 整条波身：每 1 格 6 粒，抖动成一道厚实的龙息柱
+        // 整条波身：每 1 格 5 粒，抖动收在 0.5 格半径内，形成一道细而实的龙息束
         for (double d = 0.0D; d < len; d += 1.0D) {
-            double mid = Math.min(len, d + 0.5D);
-            Vec3 p = channel.pointAt(mid);
-            level.sendParticles(option, p.x, p.y, p.z, 6, 0.45D, 0.45D, 0.45D, 0.02D);
+            Vec3 p = channel.visualPointAt(d + 0.5D);
+            level.sendParticles(option, p.x, p.y, p.z, 5, 0.16D, 0.16D, 0.16D, 0.01D);
         }
-        // 波头（准星落点）：浓密爆点
-        Vec3 tip = channel.pointAt(len);
-        level.sendParticles(option, tip.x, tip.y, tip.z, 24, 0.4D, 0.4D, 0.4D, 0.03D);
-        // 剑尖喷口：补一簇，强化持续喷涌感
-        Vec3 origin = channel.origin;
-        level.sendParticles(option, origin.x, origin.y, origin.z, 10, 0.22D, 0.22D, 0.22D, 0.03D);
-        // 流动脉冲环：每 5 格一圈，随时间向波头推进，形成持续喷发的浪涌感
-        double phase = (now % 20L) * 0.5D;
-        for (double d = phase; d <= len; d += 5.0D) {
-            Vec3 p = channel.pointAt(d);
-            level.sendParticles(option, p.x, p.y, p.z, 8, 0.55D, 0.55D, 0.55D, 0.04D);
-        }
+        // 波头（准星落点）：略浓一簇
+        Vec3 tip = channel.visualPointAt(len);
+        level.sendParticles(option, tip.x, tip.y, tip.z, 16, 0.2D, 0.2D, 0.2D, 0.02D);
+        // 剑锋喷口：从剑锋处涌出的一小簇
+        Vec3 start = channel.visualOrigin;
+        level.sendParticles(option, start.x, start.y, start.z, 8, 0.1D, 0.1D, 0.1D, 0.02D);
     }
 
     /** 波柱内所有敌方生物：首次触及立即直击，其后每秒续伤；全程沿波向外推（不吸附）。 */
