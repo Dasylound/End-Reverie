@@ -100,10 +100,13 @@ public final class CalamityAmuletCombat {
         if (!Accessories.canUseAmulet(player)) return;
         ServerLevel level = player.level();
         long now = level.getGameTime();
-        // 右键交互优先：原版方块交互成功或准星指向可交互实体时，不触发纵向斩击。
+        // 右键交互优先：本 tick 或相邻 tick 内原版方块交互成功（useItemOn 返回 SUCCESS/CONSUME），
+        // 说明这次右键应归原版交互而非斩击。与可交互实体（村民、展示框、船/矿车、坐骑等）的
+        // 交互优先由客户端在发包前确定性判定（见 CalamityAmuletClient / AmuletInteractionGuard），
+        // 服务端不再用自身射线重复判定——服务端视角与客户端准星存在偏差，且玩家附近的
+        // 矿车/船/坐骑会误拦纵斩，导致准星对准生物时斩击被吞掉、生物不受伤害。
         if (action == AccessoryNetwork.ACTION_VERTICAL) {
             if (hadRecentBlockInteraction(player, now)) return;
-            if (AmuletInteractionGuard.hitsInteractiveEntity(level, player)) return;
         }
         UUID id = player.getUUID();
         Long ready = COOLDOWN.get(id);

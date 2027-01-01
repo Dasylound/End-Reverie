@@ -109,15 +109,13 @@ public final class AccessoryNetwork {
         chargeSupported = false;
     }
 
-    /** 客户端 → 服务端：银质电池意图（mode=0 充电带方块坐标；mode=1 打开界面）。 */
+    /** 客户端 → 服务端：银质电池意图（mode=0 充电；mode=1 打开界面；两种模式都携带目标方块坐标）。 */
     public static void sendBatteryIntent(byte mode, BlockPos pos) {
         if (!isServerSupported() || !chargeSupported) return;
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(TYPE_CHARGE);
         buf.writeByte(mode);
-        if (mode == SilverBatteryCharging.MODE_CHARGE) {
-            buf.writeBlockPos(pos);
-        }
+        buf.writeBlockPos(pos);
         CHANNEL.send(buf, PacketDistributor.SERVER.noArg());
     }
 
@@ -218,7 +216,7 @@ public final class AccessoryNetwork {
                 });
             } else if (type == TYPE_CHARGE) {
                 byte mode = buf.readByte();
-                BlockPos pos = mode == SilverBatteryCharging.MODE_CHARGE ? buf.readBlockPos() : null;
+                BlockPos pos = buf.readBlockPos();
                 event.getSource().enqueueWork(() -> {
                     ServerPlayer player = event.getSource().getSender();
                     if (player != null) {
