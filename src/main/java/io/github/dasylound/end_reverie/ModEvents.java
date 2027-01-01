@@ -154,6 +154,8 @@ public final class ModEvents {
 
         Entity entity = event.getEntity();
         if (!(entity instanceof LightningBolt)) return;
+        // 龙炎·终末赭霆裁世的落雷绕过黑碧玺弱避雷针重定向
+        if (entity.getPersistentData().getBooleanOr(FinalBladeEvents.LIGHTNING_TAG, false)) return;
 
         BlockPos strike = entity.blockPosition();
         BlockPos target = null;

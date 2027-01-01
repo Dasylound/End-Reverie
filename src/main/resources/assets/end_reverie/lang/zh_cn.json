@@ -377,5 +377,10 @@
   "tooltip.end_reverie.dragon_breath_silver_converter.3": "银发电机橙红面贴着本方块放置：1 点银质能量供能 1 tick，能量充足时持续输出满强度红石信号",
   "key.category.end_reverie.end_reverie": "末梦 · 技能",
   "key.end_reverie.ocean_wave": "释放巨浪（海洋庇护）",
-  "key.end_reverie.amulet_vertical": "纵向斩击（灾厄之子护符）"
+  "key.end_reverie.amulet_vertical": "纵向斩击（灾厄之子护符）",
+  "item.end_reverie.final_ochre_thunder_blade": "龙炎·终末赭霆裁世",
+  "item.end_reverie.broken_final_ochre_thunder_blade": "破损的裁世之刃",
+  "effect.end_reverie.final_blade_resonance": "龙刃和鸣",
+  "effect.end_reverie.final_blade_burn": "终末龙息灼烧",
+  "message.end_reverie.final_blade_repair": "将破损的裁世之刃放在终极合成台中心，并在周围一圈任意两格摆放终焉龙晶即可修复"
 }

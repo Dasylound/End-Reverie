@@ -377,5 +377,10 @@
   "tooltip.end_reverie.dragon_breath_silver_converter.3": "Place a Silver Generator with its orange face against this block: 1 silver energy powers 1 tick, continuously emitting full redstone signal while supplied",
   "key.category.end_reverie.end_reverie": "End Reverie · Abilities",
   "key.end_reverie.ocean_wave": "Cast Ocean Wave (Ocean Attunement)",
-  "key.end_reverie.amulet_vertical": "Vertical Slash (Calamity Child Amulet)"
+  "key.end_reverie.amulet_vertical": "Vertical Slash (Calamity Child Amulet)",
+  "item.end_reverie.final_ochre_thunder_blade": "Dragonflame · Final Ochre Thunder Worldcleaver",
+  "item.end_reverie.broken_final_ochre_thunder_blade": "Broken Worldcleaver Blade",
+  "effect.end_reverie.final_blade_resonance": "Dragonblade Resonance",
+  "effect.end_reverie.final_blade_burn": "Final Dragonbreath Burn",
+  "message.end_reverie.final_blade_repair": "Place the Broken Worldcleaver Blade at the center of the Reverie Terminal with two End Dragon Crystals in any two surrounding slots"
 }
