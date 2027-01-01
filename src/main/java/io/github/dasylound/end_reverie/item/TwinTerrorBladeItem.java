@@ -13,7 +13,8 @@ import net.minecraft.world.level.Level;
 
 /**
  * 龙息鳞刃·孪生恐惧：红色粗体名称，耐久 10000，基础 10 点伤害 × 双击，
- * 命中挂 3 秒龙息阴燃；右键发射直线龙息弹并升起原版末影龙龙息云，下蹲格挡后进入
+ * 命中挂 3 秒龙息阴燃；右键沿准星喷出 20 格龙息波（参考权杖能量波但只外推不吸附），
+ * 抵达终点炸成原版末影龙龙息云，下蹲格挡后进入
  * 5 秒左 / 右互斥强化，背后虚影仅在非手持展示上下文中可见。
  */
 public class TwinTerrorBladeItem extends Item {
@@ -39,7 +40,7 @@ public class TwinTerrorBladeItem extends Item {
             && player.getMainHandItem().is(EndReverie.DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR.get())) {
             return InteractionResult.PASS;
         }
-        return TwinTerrorEvents.fireBolt(level, player, stack)
+        return TwinTerrorEvents.fireBreathWave(level, player, stack)
             ? InteractionResult.CONSUME : InteractionResult.PASS;
     }
 }
