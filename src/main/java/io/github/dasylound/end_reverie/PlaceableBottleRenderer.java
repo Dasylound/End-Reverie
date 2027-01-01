@@ -49,6 +49,8 @@ public class PlaceableBottleRenderer implements BlockEntityRenderer<PlaceableBot
     private static final int PATTERN_LEAF = 1;  // 暗红叶/爪纹（怪力）
     private static final int PATTERN_WAVE = 2;  // 白色浪花（海洋）
     private static final int PATTERN_RUNE = 3;  // 绿色符文（根源）
+    private static final int PATTERN_SPLASH = 4;   // 放射状飞溅纹（喷溅药水）
+    private static final int PATTERN_LINGERING = 5; // 同心云雾环（滞留药水）
 
     /** 瓶身各段几何（方块空间 0..1，XZ 居中于 0.5）与配色。 */
     private static final class Shape {
@@ -106,6 +108,16 @@ public class PlaceableBottleRenderer implements BlockEntityRenderer<PlaceableBot
         std(ARGB.color(175, 230, 250, 255), 0, PATTERN_RUNE, true),
         // 7 瓶装末影精灵：淡紫玻璃
         std(ARGB.color(185, 226, 200, 255), 0, PATTERN_GLOW, true),
+        // 8 喷溅药水：矮胖圆肚瓶 + 飞溅裂纹，冷青色玻璃，木质瓶塞
+        new Shape(0.250F, 0.750F, 0.385F, 0.310F, 0.690F, 0.465F,
+            0.435F, 0.565F, 0.570F, 0.410F, 0.590F, 0.625F,
+            0.450F, 0.550F, 0.605F, 0.695F,
+            ARGB.color(175, 210, 248, 255), 0, PATTERN_SPLASH, true, true, true),
+        // 9 滞留药水：宽底扁圆瓶 + 同心云雾环，青白玻璃，木质瓶塞
+        new Shape(0.220F, 0.780F, 0.300F, 0.285F, 0.715F, 0.385F,
+            0.430F, 0.570F, 0.505F, 0.405F, 0.595F, 0.560F,
+            0.450F, 0.550F, 0.540F, 0.625F,
+            ARGB.color(175, 228, 225, 255), 0, PATTERN_LINGERING, true, true, true),
     };
 
     private static Shape shape(int style) {
@@ -185,6 +197,20 @@ public class PlaceableBottleRenderer implements BlockEntityRenderer<PlaceableBot
             collector.submitCustomGeometry(pose, PLAIN, (p, buf) -> {
                 drawPattern(buf, p, sh, zf0, zf1, accent, FULL_LIGHT);
                 drawPattern(buf, p, sh, zb0, zb1, accent, FULL_LIGHT);
+                // 外形附加特征：喷溅药水四周飞溅小液滴；滞留药水底座一圈滞留雾环
+                if (sh.pattern == PATTERN_SPLASH) {
+                    float d = 0.024F;
+                    box(buf, p, sh.b1 + 0.004F, 0.26F, 0.44F, sh.b1 + 0.004F + d, 0.29F, 0.48F, accent, FULL_LIGHT);
+                    box(buf, p, sh.b1 + 0.004F, 0.15F, 0.54F, sh.b1 + 0.004F + d, 0.18F, 0.58F, accent, FULL_LIGHT);
+                    box(buf, p, sh.b0 - 0.004F - d, 0.20F, 0.52F, sh.b0 - 0.004F, 0.23F, 0.56F, accent, FULL_LIGHT);
+                    box(buf, p, 0.44F, 0.22F, sh.b1 + 0.004F, 0.48F, 0.25F, sh.b1 + 0.004F + d, accent, FULL_LIGHT);
+                } else if (sh.pattern == PATTERN_LINGERING) {
+                    float h0 = 0.010F, h1 = 0.030F, t = 0.022F;
+                    box(buf, p, sh.b0 - 0.018F, h0, sh.b0 - 0.018F, sh.b1 + 0.018F, h1, sh.b0 - 0.018F + t, accent, FULL_LIGHT);
+                    box(buf, p, sh.b0 - 0.018F, h0, sh.b1 + 0.018F - t, sh.b1 + 0.018F, h1, sh.b1 + 0.018F, accent, FULL_LIGHT);
+                    box(buf, p, sh.b0 - 0.018F, h0, sh.b0 - 0.018F, sh.b0 - 0.018F + t, h1, sh.b1 + 0.018F, accent, FULL_LIGHT);
+                    box(buf, p, sh.b1 + 0.018F - t, h0, sh.b0 - 0.018F, sh.b1 + 0.018F, h1, sh.b1 + 0.018F, accent, FULL_LIGHT);
+                }
             });
         }
 
@@ -275,6 +301,33 @@ public class PlaceableBottleRenderer implements BlockEntityRenderer<PlaceableBot
                 box(buf, pose, u1 - t, v0, z0, u1, v1, z1, color, light);
                 box(buf, pose, 0.482F, (v0 + v1) * 0.5F - 0.018F, z0,
                     0.518F, (v0 + v1) * 0.5F + 0.018F, z1, color, light);
+            }
+            case PATTERN_SPLASH -> {
+                // 放射状飞溅裂纹：中心竖线 + 三层错位斜向短划 + 两侧液滴
+                box(buf, pose, 0.486F, 0.09F, z0, 0.514F, top - 0.07F, z1, color, light);
+                for (int i = 0; i < 3; i++) {
+                    float y = 0.13F + i * (top - 0.24F) / 3.0F;
+                    box(buf, pose, sh.b0 + 0.055F, y + 0.030F, z0, 0.485F, y + 0.052F, z1, color, light);
+                    box(buf, pose, 0.515F, y, z0, sh.b1 - 0.055F, y + 0.022F, z1, color, light);
+                }
+                box(buf, pose, sh.b0 + 0.095F, top - 0.075F, z0, sh.b0 + 0.125F, top - 0.045F, z1, color, light);
+                box(buf, pose, sh.b1 - 0.125F, top - 0.075F, z0, sh.b1 - 0.095F, top - 0.045F, z1, color, light);
+            }
+            case PATTERN_LINGERING -> {
+                // 双重同心环 + 中心圆点（滞留云雾）
+                float u0 = sh.b0 + 0.045F, u1 = sh.b1 - 0.045F;
+                float v0 = 0.09F, v1 = top - 0.07F, t = 0.022F;
+                box(buf, pose, u0, v0, z0, u1, v0 + t, z1, color, light);
+                box(buf, pose, u0, v1 - t, z0, u1, v1, z1, color, light);
+                box(buf, pose, u0, v0, z0, u0 + t, v1, z1, color, light);
+                box(buf, pose, u1 - t, v0, z0, u1, v1, z1, color, light);
+                float m0 = u0 + 0.055F, m1 = u1 - 0.055F, n0 = v0 + 0.055F, n1 = v1 - 0.055F;
+                box(buf, pose, m0, n0, z0, m1, n0 + t, z1, color, light);
+                box(buf, pose, m0, n1 - t, z0, m1, n1, z1, color, light);
+                box(buf, pose, m0, n0, z0, m0 + t, n1, z1, color, light);
+                box(buf, pose, m1 - t, n0, z0, m1, n1, z1, color, light);
+                box(buf, pose, 0.478F, (v0 + v1) * 0.5F - 0.022F, z0,
+                    0.522F, (v0 + v1) * 0.5F + 0.022F, z1, color, light);
             }
             default -> {
                 // 竖向高光条（普通药水）

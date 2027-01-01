@@ -45,6 +45,7 @@ public final class PlaceableBottles {
         ItemStack stack = context.getItemInHand();
         if (!PlaceableBottleColors.isBottle(stack)) return;
         Player player = context.getPlayer();
+        if (!canPlaceWith(stack, player)) return;
         BlockHitResult hit = hitFrom(context);
         if (player == null || !canPlaceAt(context.getLevel(), hit)) return;
         if (player instanceof ServerPlayer serverPlayer) {
@@ -52,6 +53,19 @@ public final class PlaceableBottles {
         } else {
             cir.setReturnValue(InteractionResult.SUCCESS);
         }
+    }
+
+    /**
+     * 摆放前提：喷溅药水平时右键是「投掷」，只有 shift+右键才进入放置流程；
+     * 否则 useOn 返回 SUCCESS 会拦掉原版投掷，导致对着地面永远扔不出喷溅药水。
+     * 普通药水 / 滞留药水 / 药引 / 玻璃瓶仍可直接右键放置。
+     */
+    public static boolean canPlaceWith(ItemStack stack, Player player) {
+        if (stack.is(net.minecraft.world.item.Items.SPLASH_POTION)
+                && (player == null || !player.isShiftKeyDown())) {
+            return false;
+        }
+        return true;
     }
 
     /** 客户端与服务端共用的摆放条件判定：点击方块顶面是否可放置瓶子。 */
@@ -73,7 +87,8 @@ public final class PlaceableBottles {
 
     public static InteractionResult tryPlace(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!PlaceableBottleColors.isBottle(stack) || !canPlaceAt(player.level(), hit)) {
+        if (!PlaceableBottleColors.isBottle(stack) || !canPlaceWith(stack, player)
+                || !canPlaceAt(player.level(), hit)) {
             return InteractionResult.PASS;
         }
         Level level = player.level();
