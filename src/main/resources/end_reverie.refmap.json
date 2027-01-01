@@ -212,7 +212,7 @@
       "field:hasDelayedDestroy": "hasDelayedDestroy"
     },
     "ClientMiningInterruptMixin": {
-      "method:handleUpdateMobEffect": "handleUpdateMobEffect"
+      "method:handleBlockDestruction": "handleBlockDestruction"
     }
   }
 }

@@ -8,7 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
@@ -31,12 +31,14 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 
 /**
- * 末影龙分阶段战斗机制（p1 / p2 以半血为界：血量 &gt; 50% 为 p1，&lt;= 50% 为 p2）：
+ * 末影龙分阶段战斗机制（p1 / p2 以半血为界：血量 &gt;= 50% 为 p1，&lt; 50% 为 p2）：
  * <ul>
  *   <li>龙威（仅 p1）：每 20 tick 给附近（默认 32 格）的非创造/旁观玩家随机施加
- *       「虚弱 / 缓慢 / 脆化」1 级、持续 5 秒；附加时若玩家正在挖方块，会打断挖掘。</li>
+ *       「虚弱 / 缓慢 / 脆化」1 级、持续 5 秒；若该玩家此刻正在挖方块，则从
+ *       「虚弱 / 缓慢 / 脆化 / 打断挖掘」四种里随机一种。</li>
  *   <li>龙牙（追击阶段：扫射 STRAFE_PLAYER 与俯冲 CHARGING_PLAYER）：每隔一段时间在最近玩家脚下
- *       先弹出小刺（预警），小刺收回后长出 3~9 格高的末地石刺；玩家距离黑曜石柱不超过 2 格时改为黑曜石刺。</li>
+ *       先弹出小刺（预警），小刺收回后长出 3~9 格高的末地石刺；玩家距黑曜石柱表面不超过 2 格时，
+ *       小刺从柱体侧面弹出，随后沿朝玩家的水平方向长出 3~9 格长的黑曜石刺。</li>
  *   <li>脆化伤害：每级额外 +2 点（在护甲结算之后），额外部分可被抗性提升按每级 20% 减免。</li>
  * </ul>
  * 吐息（飞行时额外龙息火球）的阶段切换与索敌在 {@code EnderDragonBreathRateMixin} 里。
@@ -59,7 +61,7 @@ public final class DragonPhaseCombat {
     public static final int TEETH_WARN_TICKS = 8;
     public static final int TEETH_MIN_HEIGHT = 3;
     public static final int TEETH_MAX_HEIGHT = 9;
-    /** 距离黑曜石柱中心不超过该格数时改为黑曜石刺 */
+    /** 距离黑曜石柱表面不超过该格数时改为从柱体横向刺出黑曜石刺 */
     public static final double TEETH_PILLAR_RANGE = 2.0D;
     /** 龙牙索敌半径 */
     private static final double TEETH_TARGET_RANGE = 64.0D;
@@ -71,9 +73,9 @@ public final class DragonPhaseCombat {
 
     private DragonPhaseCombat() {}
 
-    /** p2：血量不超过一半（半血（不含）以上为 p1） */
+    /** p2：血量低于一半（刚好半血仍算 p1） */
     public static boolean isSecondPhase(EnderDragon dragon) {
-        return dragon.getHealth() <= dragon.getMaxHealth() * 0.5F;
+        return dragon.getHealth() < dragon.getMaxHealth() * 0.5F;
     }
 
     /** 末影龙每 tick（服务端）调用 */
@@ -105,29 +107,45 @@ public final class DragonPhaseCombat {
             if (!player.isAlive() || player.isSpectator() || player.isCreative()) continue;
             if (player.distanceToSqr(dragon) > radiusSq) continue;
 
-            Holder<MobEffect> effect = switch (level.random.nextInt(3)) {
+            // 正在挖掘：三种 debuff + 打断挖掘 共 4 选 1；否则 3 选 1
+            boolean mining = isMining(player);
+            int pick = level.random.nextInt(mining ? 4 : 3);
+            if (pick == 3) {
+                if (interruptMining(player)) continue;
+                pick = level.random.nextInt(3);
+            }
+            Holder<MobEffect> effect = switch (pick) {
                 case 0 -> MobEffects.WEAKNESS;
                 case 1 -> MobEffects.SLOWNESS;
                 default -> EndReverie.BRITTLE.getHolder().orElseThrow();
             };
             player.addEffect(new MobEffectInstance(effect, AURA_DURATION_TICKS, AURA_AMPLIFIER));
-            interruptMining(player);
         }
     }
 
-    /** 若玩家此刻正在挖方块，打断并让客户端同步中断（客户端还会在收到 debuff 包时自己停手） */
-    private static void interruptMining(ServerPlayer player) {
+    private static boolean isMining(ServerPlayer player) {
         ServerPlayerGameMode gameMode = player.gameMode;
-        if (gameMode == null) return;
+        if (gameMode == null) return false;
+        return ((ServerPlayerGameModeAccessor) gameMode).endReverie$isDestroyingBlock();
+    }
+
+    /** 若玩家此刻正在挖方块则打断（服务端清状态 + 通知客户端停手）；成功打断返回 true */
+    private static boolean interruptMining(ServerPlayer player) {
+        ServerPlayerGameMode gameMode = player.gameMode;
+        if (gameMode == null) return false;
         ServerPlayerGameModeAccessor accessor = (ServerPlayerGameModeAccessor) gameMode;
-        if (!accessor.endReverie$isDestroyingBlock()) return;
+        if (!accessor.endReverie$isDestroyingBlock()) return false;
         BlockPos pos = accessor.endReverie$getDestroyPos();
         accessor.endReverie$setDestroyingBlock(false);
         accessor.endReverie$setHasDelayedDestroy(false);
-        if (pos != null && player.level() instanceof ServerLevel level) {
-            level.destroyBlockProgress(player.getId(), pos, -1);
-            player.connection.send(new ClientboundBlockUpdatePacket(pos, level.getBlockState(pos)));
+        if (pos != null) {
+            // 客户端 mixin：收到自己的 progress = -1 时立即 stopDestroyBlock
+            player.connection.send(new ClientboundBlockDestructionPacket(player.getId(), pos, -1));
+            if (player.level() instanceof ServerLevel level) {
+                level.destroyBlockProgress(player.getId(), pos, -1);
+            }
         }
+        return true;
     }
 
     // ==================== 龙牙 ====================
@@ -136,10 +154,14 @@ public final class DragonPhaseCombat {
         ServerPlayer target = nearestTargetablePlayer(level, dragon.position(), TEETH_TARGET_RANGE);
         if (target == null) return;
 
-        BlockPos base = target.blockPosition();
-        boolean obsidian = nearObsidianPillar(level, target.getX(), target.getZ());
+        int length = TEETH_MIN_HEIGHT + level.random.nextInt(TEETH_MAX_HEIGHT - TEETH_MIN_HEIGHT + 1);
+        SpikeFeature.EndSpike pillar = nearestPillar(level, target.getX(), target.getZ(), TEETH_PILLAR_RANGE);
+        if (pillar != null) {
+            plantPillarTeeth(level, target, pillar, length);
+            return;
+        }
 
-        // 小刺预警：脚下可替换才放
+        BlockPos base = target.blockPosition();
         BlockState prev = level.getBlockState(base);
         boolean warnPlaced = false;
         if (prev.isAir() || prev.canBeReplaced()) {
@@ -147,9 +169,37 @@ public final class DragonPhaseCombat {
             warnPlaced = true;
         }
         level.playSound(null, base, SoundEvents.EVOKER_FANGS_ATTACK, SoundSource.HOSTILE, 1.0F, 0.7F);
+        PENDING.add(new PendingTooth(level, base, new BlockPos(0, 1, 0), prev, warnPlaced, false, length,
+            level.getGameTime() + TEETH_WARN_TICKS));
+    }
 
-        int height = TEETH_MIN_HEIGHT + level.random.nextInt(TEETH_MAX_HEIGHT - TEETH_MIN_HEIGHT + 1);
-        PENDING.add(new PendingTooth(level, base, prev, warnPlaced, obsidian, height,
+    /** 黑曜石柱的龙牙：小刺从柱体侧面弹出，随后沿朝玩家的水平方向长出黑曜石刺 */
+    private static void plantPillarTeeth(ServerLevel level, ServerPlayer target, SpikeFeature.EndSpike pillar,
+                                         int length) {
+        double dx = target.getX() - (pillar.getCenterX() + 0.5D);
+        double dz = target.getZ() - (pillar.getCenterZ() + 0.5D);
+        int stepX;
+        int stepZ;
+        if (Math.abs(dx) >= Math.abs(dz)) {
+            stepX = dx >= 0.0D ? 1 : -1;
+            stepZ = 0;
+        } else {
+            stepX = 0;
+            stepZ = dz >= 0.0D ? 1 : -1;
+        }
+        // 柱体沿该方向最外一格是 center + r，再往外的第一格是 center + r + 1
+        int edge = pillar.getRadius() + 1;
+        BlockPos base = new BlockPos(pillar.getCenterX() + stepX * edge, target.blockPosition().getY(),
+            pillar.getCenterZ() + stepZ * edge);
+
+        BlockState prev = level.getBlockState(base);
+        boolean warnPlaced = false;
+        if (prev.isAir() || prev.canBeReplaced()) {
+            level.setBlock(base, WARN_STATE, Block.UPDATE_ALL);
+            warnPlaced = true;
+        }
+        level.playSound(null, base, SoundEvents.EVOKER_FANGS_ATTACK, SoundSource.HOSTILE, 1.0F, 0.7F);
+        PENDING.add(new PendingTooth(level, base, new BlockPos(stepX, 0, stepZ), prev, warnPlaced, true, length,
             level.getGameTime() + TEETH_WARN_TICKS));
     }
 
@@ -177,21 +227,20 @@ public final class DragonPhaseCombat {
 
         // 小刺收回
         if (tooth.warnPlaced && level.getBlockState(tooth.base).is(WARN_STATE.getBlock())) {
-            if (tooth.previousState == null || !tooth.previousState.isAir()) {
-                level.setBlock(tooth.base, tooth.previousState == null ? Blocks.AIR.defaultBlockState() : tooth.previousState,
-                    Block.UPDATE_ALL);
-            } else {
-                level.setBlock(tooth.base, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-            }
+            level.setBlock(tooth.base,
+                tooth.previousState == null || tooth.previousState.isAir()
+                    ? Blocks.AIR.defaultBlockState() : tooth.previousState,
+                Block.UPDATE_ALL);
         }
 
         boolean grown = false;
-        for (int i = 0; i < tooth.height; i++) {
-            BlockPos pos = tooth.base.above(i);
+        BlockPos pos = tooth.base;
+        for (int i = 0; i < tooth.length; i++) {
             BlockState state = level.getBlockState(pos);
             if (i > 0 && !(state.isAir() || state.canBeReplaced())) break;
             level.setBlock(pos, spike, Block.UPDATE_ALL);
             grown = true;
+            pos = pos.offset(tooth.step);
         }
         if (!grown) return;
 
@@ -215,18 +264,24 @@ public final class DragonPhaseCombat {
         return best;
     }
 
-    private static boolean nearObsidianPillar(ServerLevel level, double x, double z) {
-        double rangeSq = TEETH_PILLAR_RANGE * TEETH_PILLAR_RANGE;
+    /** 找到玩家到柱体表面水平距离不超过 range 的最近黑曜石柱 */
+    private static SpikeFeature.EndSpike nearestPillar(ServerLevel level, double x, double z, double range) {
+        SpikeFeature.EndSpike best = null;
+        double bestDist = range;
         for (SpikeFeature.EndSpike spike : SpikeFeature.getSpikesForLevel(level)) {
             double dx = x - (spike.getCenterX() + 0.5D);
             double dz = z - (spike.getCenterZ() + 0.5D);
-            if (dx * dx + dz * dz <= rangeSq) return true;
+            double dist = Math.sqrt(dx * dx + dz * dz) - spike.getRadius();
+            if (dist <= bestDist) {
+                bestDist = dist;
+                best = spike;
+            }
         }
-        return false;
+        return best;
     }
 
-    private record PendingTooth(ServerLevel level, BlockPos base, BlockState previousState, boolean warnPlaced,
-                                boolean obsidian, int height, long growAtTick) {}
+    private record PendingTooth(ServerLevel level, BlockPos base, BlockPos step, BlockState previousState,
+                                boolean warnPlaced, boolean obsidian, int length, long growAtTick) {}
 
     // ==================== 脆化 ====================
 
