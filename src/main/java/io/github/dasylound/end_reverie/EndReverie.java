@@ -2826,10 +2826,13 @@ public final class EndReverie {
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(OgnaPopulation::onServerTick);
         // 图洛美罗墨汁云：持续堆积墨鱼墨汁粒子并遮蔽视线
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(TulomeroInkClouds::onServerTick);
-        // 冰雪城堡：宫殿防刷怪、女皇掉落冰原皇冠、暴风雪驱动、皇冠免疫寒冷与召唤暴风雪
+        // 冰雪城堡：宫殿防刷怪、女皇掉落冰原皇冠、暴风雪驱动、皇冠免疫所有冻伤与召唤暴风雪
         net.minecraftforge.event.entity.living.MobSpawnEvent.PositionCheck.BUS.addListener(IceCastleGuardEvents::onPositionCheck);
         LivingDropsEvent.BUS.addListener(IceCastleGuardEvents::onLivingDrops);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(IceCastleGuardEvents::onPlayerTick);
+        net.minecraftforge.event.entity.living.LivingAttackEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingAttackEvent>)
+                IceCastleGuardEvents::onLivingAttack);
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(IceCastleGuardEvents::onServerTick);
         PlayerInteractEvent.RightClickEmpty.BUS.addListener(IceCastleGuardEvents::onRightClickEmpty);
         PlayerInteractEvent.RightClickBlock.BUS.addListener(

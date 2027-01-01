@@ -242,7 +242,7 @@
   "item.end_reverie.ice_bolt": "Ice Bolt",
   "effect.end_reverie.cold": "Cold",
   "tooltip.end_reverie.ice_crown.armor": "When worn on the head: +4 Armor",
-  "tooltip.end_reverie.ice_crown.cold": "Immune to Cold",
+  "tooltip.end_reverie.ice_crown.cold": "Immune to all freezing and frost damage (blizzards, powder snow, and vanilla freeze damage)",
   "tooltip.end_reverie.ice_crown.blizzard": "Grants the ability to summon a blizzard",
   "tooltip.end_reverie.ice_crown.usage": "Sneak + empty-hand right-click: summon a blizzard (60s cooldown)",
   "message.end_reverie.ice_queen.enraged": "The Ice Queen is enraged and refuses to trade",
