@@ -31,6 +31,10 @@ public final class PlaceableBottleColors {
     public static final int STYLE_ROOT_POTION = 6;
     /** 瓶装末影精灵。 */
     public static final int STYLE_SPRITE = 7;
+    /** 喷溅药水：原版 splash_potion.png 轮廓——标准瓶身 + 右上斜折破口、无塞。 */
+    public static final int STYLE_SPLASH = 8;
+    /** 滞留药水：原版 lingering_potion.png 轮廓——标准瓶身 + 敞口短颈、无塞。 */
+    public static final int STYLE_LINGERING = 9;
 
     public record Look(int rgb, int accentRgb, int style, boolean hasLiquid, boolean hasLabel, boolean hasSprite) {}
 
@@ -97,21 +101,24 @@ public final class PlaceableBottleColors {
             return new Look(ROOT_BASE_RGB, ROOT_BASE_ACCENT, STYLE_ROOT_BASE, true, false, false);
         }
         if (item == Items.POTION || item == Items.SPLASH_POTION || item == Items.LINGERING_POTION) {
+            // 同为药水，但喷溅 / 滞留用不同瓶型，放置后一眼可辨
+            int style = item == Items.SPLASH_POTION ? STYLE_SPLASH
+                : item == Items.LINGERING_POTION ? STYLE_LINGERING : STYLE_STANDARD;
             PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
             String key = contents == null ? "" : contents.potion()
                 .flatMap(h -> h.unwrapKey().map(k -> k.identifier().toString())).orElse("");
             if (key.equals("end_reverie:mighty_potion")) {
-                return new Look(MIGHTY_POTION_RGB, MIGHTY_POTION_ACCENT, STYLE_MIGHTY_POTION, true, true, false);
+                return new Look(MIGHTY_POTION_RGB, MIGHTY_POTION_ACCENT, style == STYLE_STANDARD ? STYLE_MIGHTY_POTION : style, true, true, false);
             }
             if (key.equals("end_reverie:ocean_potion")) {
-                return new Look(OCEAN_POTION_RGB, OCEAN_POTION_ACCENT, STYLE_OCEAN_POTION, true, true, false);
+                return new Look(OCEAN_POTION_RGB, OCEAN_POTION_ACCENT, style == STYLE_STANDARD ? STYLE_OCEAN_POTION : style, true, true, false);
             }
             if (key.equals("end_reverie:root_potion")) {
-                return new Look(ROOT_POTION_RGB, ROOT_POTION_ACCENT, STYLE_ROOT_POTION, true, true, false);
+                return new Look(ROOT_POTION_RGB, ROOT_POTION_ACCENT, style == STYLE_STANDARD ? STYLE_ROOT_POTION : style, true, true, false);
             }
             int color = contents != null ? contents.getColorOr(DEFAULT_POTION_RGB) : DEFAULT_POTION_RGB;
             color &= 0x00FFFFFF;
-            return new Look(color, lighten(color), STYLE_STANDARD, true, true, false);
+            return new Look(color, lighten(color), style, true, true, false);
         }
         return new Look(DEFAULT_POTION_RGB, 0xFFFFFF, STYLE_STANDARD, true, true, false);
     }

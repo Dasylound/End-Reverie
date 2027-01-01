@@ -161,6 +161,32 @@ public class ReverieTerminalMenu extends AbstractCraftingMenu {
         return true;
     }
 
+    /**
+     * 破损的裁世之刃修复：5×5 中心放破损刀，周围一圈任意 2 格放终焉龙晶，
+     * 其余格全空且动力槽供能（红石块），产出绑定两颗龙晶的完好龙炎·终末赭霆裁世。
+     */
+    private static boolean matchesBladeRepair(CraftingContainer grid) {
+        int size = ReverieTerminalBlockEntity.GRID;
+        int cx = size / 2, cy = size / 2;
+        if (!grid.getItem(cx + cy * size).is(EndReverie.BROKEN_FINAL_OCHRE_THUNDER_BLADE.get())) {
+            return false;
+        }
+        int crystals = 0;
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                ItemStack stack = grid.getItem(x + y * size);
+                if (x == cx && y == cy) continue;
+                boolean ring = Math.abs(x - cx) <= 1 && Math.abs(y - cy) <= 1;
+                if (ring && stack.is(EndReverie.END_DRAGON_CRYSTAL.get())) {
+                    crystals++;
+                } else if (!stack.isEmpty()) {
+                    return false;
+                }
+            }
+        }
+        return crystals == 2;
+    }
+
     /** 查配方：终端专用配方优先，其次原版工作台配方（终端是上位，2×2/3×3 都能做）。 */
     private Optional<RecipeHolder<? extends CraftingRecipe>> findRecipe(CraftingInput input, ServerLevel level) {
         RecipeManager manager = level.getServer().getRecipeManager();
@@ -183,6 +209,8 @@ public class ReverieTerminalMenu extends AbstractCraftingMenu {
         if (isPowered()) {
             if (matchesSecretClaw(craftSlots)) {
                 result = new ItemStack(EndReverie.WITHERED_BRANCH_CLAW.get());
+            } else if (matchesBladeRepair(craftSlots)) {
+                result = io.github.dasylound.end_reverie.item.FinalOchreThunderBladeItem.createFull();
             } else {
                 CraftingInput input = craftSlots.asCraftInput();
                 Optional<RecipeHolder<? extends CraftingRecipe>> found = findRecipe(input, serverLevel);
@@ -219,6 +247,24 @@ public class ReverieTerminalMenu extends AbstractCraftingMenu {
                     // 彩蛋配方：精确扣掉 13 根摧枯朽木，不走配方表
                     for (int i = 0; i < grid.getContainerSize(); i++) {
                         if (!grid.getItem(i).isEmpty()) grid.removeItem(i, 1);
+                    }
+                    checkTakeAchievements(stack);
+                    return;
+                }
+                if (matchesBladeRepair(grid)) {
+                    int cx = ReverieTerminalBlockEntity.GRID / 2;
+                    int cy = ReverieTerminalBlockEntity.GRID / 2;
+                    grid.removeItem(cx + cy * ReverieTerminalBlockEntity.GRID, 1);
+                    int taken = 0;
+                    for (int y = 0; y < ReverieTerminalBlockEntity.GRID && taken < 2; y++) {
+                        for (int x = 0; x < ReverieTerminalBlockEntity.GRID && taken < 2; x++) {
+                            if (x == cx && y == cy) continue;
+                            int idx = x + y * ReverieTerminalBlockEntity.GRID;
+                            if (grid.getItem(idx).is(EndReverie.END_DRAGON_CRYSTAL.get())) {
+                                grid.removeItem(idx, 1);
+                                taken++;
+                            }
+                        }
                     }
                     checkTakeAchievements(stack);
                     return;

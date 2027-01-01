@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import io.github.dasylound.end_reverie.item.SilverBatteryItem;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -81,6 +82,21 @@ public class DragonBreathSilverConverterBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                           Player player, InteractionHand hand, BlockHitResult hit) {
+        // 手持银质电池直接充电：非潜行且电量未满时右键 = 充电动作
+        // （Shift+右键照常打开界面；没充到能量时服务端退回打开界面）
+        if (SilverBatteryItem.wantsCharge(player, stack)
+            && level.getBlockEntity(pos) instanceof DragonBreathSilverConverterBlockEntity converter) {
+            if (!level.isClientSide()) {
+                if (SilverBatteryItem.chargeFromConverter(stack, converter) > 0) {
+                    SilverBatteryItem.playChargeSound(level, pos);
+                    return InteractionResult.SUCCESS;
+                }
+                // 转换器没能量可充：退回打开界面
+            } else {
+                // 客户端预测：消费右键不打开界面；若服务端改开界面会另行发包
+                return InteractionResult.SUCCESS;
+            }
+        }
         if (!level.isClientSide()) {
             if (level.getBlockEntity(pos) instanceof DragonBreathSilverConverterBlockEntity converter) {
                 player.openMenu(converter);

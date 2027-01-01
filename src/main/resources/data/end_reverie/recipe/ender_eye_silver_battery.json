@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IWI",
+    "ICI",
+    "IWI"
+  ],
+  "key": {
+    "I": "end_reverie:silver_ingot",
+    "W": "end_reverie:silver_wire",
+    "C": "minecraft:ender_eye"
+  },
+  "result": {
+    "id": "end_reverie:ender_eye_silver_battery",
+    "count": 1
+  }
+}

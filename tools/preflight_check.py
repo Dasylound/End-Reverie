@@ -98,6 +98,28 @@ def invoke_targets(text):
     return out
 
 
+def modify_variable_handlers(text):
+    """提取 @ModifyVariable 注解体 + 紧随其后的处理器形参列表。"""
+    out = []
+    pattern = re.compile(
+        r'@ModifyVariable\s*\((.*?)\)\s*'
+        r'(?:private|public|protected)\s+(?:static\s+)?[\w.<>\[\], ?]+\s+[\w$]+\s*\(([^)]*)\)',
+        re.S,
+    )
+    for m in pattern.finditer(text):
+        out.append((m.group(1), [p.strip() for p in m.group(2).split(",") if p.strip()]))
+    return out
+
+
+def simple_type(param):
+    """把 javap 类型或 Java 形参归一化为简单类型名（去掉形参名、包名、varargs、数组）。"""
+    t = param.strip().replace("...", "[]")
+    parts = t.split()
+    if len(parts) >= 2 and re.fullmatch(r'[A-Za-z_$][\w$]*(\[\])*', parts[-1]):
+        t = " ".join(parts[:-1])
+    return t.replace("[]", "").split(".")[-1]
+
+
 def shadow_fields(text):
     """提取 @Shadow 声明的字段名。"""
     out = []
@@ -252,6 +274,34 @@ class Checker:
                         continue
                     if not re.search(r"\b" + re.escape(method) + r"\(", out):
                         self.fail("注入方法不存在: %s -> %s.%s" % (name, fqn, method))
+                # @ModifyVariable 处理器签名：首个形参为被修改变量，其余必须与目标方法形参逐一对应
+                for ann, handler_params in modify_variable_handlers(text):
+                    method_m = re.search(r'method\s*=\s*"([^"]+)"', ann)
+                    if not method_m:
+                        continue
+                    tname = method_m.group(1).split("(")[0]
+                    dm = re.search(r"\b" + re.escape(tname) + r"\(([^)]*)\)", out)
+                    if not dm or not handler_params:
+                        continue
+                    target_params = [p.strip() for p in dm.group(1).split(",") if p.strip()]
+                    actual = [simple_type(p) for p in handler_params[1:]]
+                    expected = [simple_type(p) for p in target_params]
+                    if actual != expected:
+                        self.fail(
+                            "@ModifyVariable 处理器签名不匹配: %s -> %s.%s "
+                            "期望 (%s) 实际 (%s)"
+                            % (name, fqn, tname,
+                               ", ".join([simple_type(handler_params[0])] + expected),
+                               ", ".join(simple_type(p) for p in handler_params))
+                        )
+                    ordinal_m = re.search(r'ordinal\s*=\s*(\d+)', ann)
+                    if ordinal_m and re.search(r'argsOnly\s*=\s*true', ann):
+                        matched = sum(1 for t in expected if t == simple_type(handler_params[0]))
+                        if int(ordinal_m.group(1)) >= matched:
+                            self.fail(
+                                "@ModifyVariable ordinal 越界: %s -> %s.%s (ordinal=%s, 同类参数=%d)"
+                                % (name, fqn, tname, ordinal_m.group(1), matched)
+                            )
             for owner, method in invokes:
                 out = self.javap(owner)
                 declared = bool(out and re.search(r"\b" + re.escape(method) + r"\(", out))
@@ -270,6 +320,48 @@ class Checker:
                     self.fail("@At(INVOKE) 目标不存在: %s -> %s.%s" % (name, owner, method))
 
         self.note("Mixin 注册/映射闭环: %d 个" % len(registered))
+
+    def check_item_models(self):
+        """校验 items/*.json 的模型类型与属性 ID 属于 1.21.11 已注册集合。"""
+        valid_types = {
+            "minecraft:model", "minecraft:composite", "minecraft:select",
+            "minecraft:range_dispatch", "minecraft:condition", "minecraft:special",
+            "minecraft:bundle/selected_item",
+        }
+        valid_range_props = {
+            "minecraft:" + p for p in (
+                "custom_model_data", "bundle/fullness", "damage", "cooldown", "time",
+                "compass", "crossbow/pull", "use_cycle", "use_duration", "count",
+            )
+        }
+        items_dir = os.path.join(self.res, "assets/end_reverie/items")
+        checked = 0
+        for name in sorted(os.listdir(items_dir)):
+            if not name.endswith(".json"):
+                continue
+            rel = "assets/end_reverie/items/" + name
+            try:
+                obj = json.loads(read(os.path.join(items_dir, name)))
+            except Exception as e:
+                self.fail("物品模型 JSON 无法解析: %s (%s)" % (rel, e))
+                continue
+            checked += 1
+            stack = [obj]
+            while stack:
+                cur = stack.pop()
+                if isinstance(cur, dict):
+                    t = cur.get("type")
+                    if isinstance(t, str) and t.startswith("minecraft:") and t not in valid_types:
+                        self.fail("未知物品模型类型 ID: %s -> %s" % (rel, t))
+                    if t == "minecraft:range_dispatch":
+                        prop = cur.get("property")
+                        if prop not in valid_range_props:
+                            self.fail("range_dispatch 属性 ID 不合法: %s -> %s" % (rel, prop))
+                    for v in cur.values():
+                        stack.append(v)
+                elif isinstance(cur, list):
+                    stack.extend(cur)
+        self.note("物品模型类型校验: %d 个" % checked)
 
     def check_lang(self):
         lang_dir = os.path.join(self.res, "assets/end_reverie/lang")
@@ -319,6 +411,7 @@ class Checker:
 
     def run(self, jar_path, classes_dir):
         self.check_mixin_registry()
+        self.check_item_models()
         self.check_lang()
         self.check_jar(jar_path, classes_dir)
         for line in self.info:

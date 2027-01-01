@@ -1,20 +1,21 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "end_reverie:reverie_terminal",
   "category": "redstone",
-  "key": {
-    "W": "end_reverie:silver_wire",
-    "D": "minecraft:dragon_breath",
-    "I": "end_reverie:silver_ingot",
-    "B": "end_reverie:silver_block",
-    "R": "minecraft:redstone"
-  },
   "pattern": [
-    "WDW",
-    "IBI",
-    "RWR"
+    ".III.",
+    ".WPW.",
+    ".PTP.",
+    ".WPW.",
+    ".III."
   ],
+  "key": {
+    "I": "end_reverie:silver_ingot",
+    "W": "end_reverie:silver_wire",
+    "P": "end_reverie:shadow_powder",
+    "T": "end_reverie:crystal_shadow_tear"
+  },
   "result": {
-    "count": 1,
-    "id": "end_reverie:dragon_breath_silver_converter"
+    "id": "end_reverie:dragon_breath_silver_converter",
+    "count": 1
   }
 }

@@ -169,6 +169,32 @@
       "field:components": "components",
       "method:components": "components",
       "method:getDefaultMaxStackSize": "getDefaultMaxStackSize"
+    },
+    "ServerPlayerGameModeUseItemOnMixin": {
+      "method:useItemOn": "useItemOn"
+    },
+    "DragonBladeRestraintMixin": {
+      "field:player": "player",
+      "method:handleMovePlayer": "handleMovePlayer",
+      "method:handleUseItem": "handleUseItem",
+      "method:handleUseItemOn": "handleUseItemOn",
+      "method:handleInteract": "handleInteract",
+      "method:handleAnimate": "handleAnimate"
+    },
+    "FinalBladeCleaveInputMixin": {
+      "method:startAttack": "startAttack"
+    },
+    "FinalBladeDurabilityMixin": {
+      "method:hurtAndBreak": "hurtAndBreak"
+    },
+    "FinalBladeSlashRenderMixin": {
+      "method:renderItem": "renderItem"
+    },
+    "BlastFurnaceBatteryChargeMixin": {
+      "method:useWithoutItem": "useWithoutItem"
+    },
+    "AbstractFurnaceMixin": {
+      "field:litTimeRemaining": "litTimeRemaining"
     }
   }
 }

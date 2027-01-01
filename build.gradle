@@ -9,7 +9,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[7.0.3,8)'
 }
 
-version = '0.4.14'
+version = '0.4.33'
 group = 'io.github.dasylound.end_reverie'
 
 base.archivesName = 'end_reverie'

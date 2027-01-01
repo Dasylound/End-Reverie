@@ -6,6 +6,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -43,7 +44,7 @@ import java.util.List;
  * 海怪图洛美罗·德拉希·霍路波东：深海巨兽。
  *
  * 数值：200 血 / 18 攻 / 0.4 移速 / 0.3 攻速 / 94 追踪 / 9 护甲。
- * 刷新在海中，任意两只水平间隔不小于 {@link TulomeroRegistry#MIN_SPACING} 格。
+ * 只在远离陆地的海洋生成（深水 ≥12 格、离岸 ≥24 格），任意两只水平间隔不小于 {@link TulomeroRegistry#MIN_SPACING} 格。
  *
  * 主动袭击：远离陆地的玩家、村民、吸血鬼、狼人（泡在海里或站在海面上的方块/平台/船上都算）；
  * 以及 94 格追踪范围内的石像鬼、铁傀儡、铜傀儡与牛、羊、鸡、猪。所有猎物仇恨值相同，同等条件下优先攻击最近的。
@@ -123,7 +124,7 @@ public class TulomeroEntity extends PathfinderMob {
 
     @Override
     public boolean removeWhenFarAway(double distanceToClosestPlayer) {
-        return false; // 3000 格间隔的深海巨兽常驻，不因玩家远离而消失
+        return false; // 700 格间隔的深海巨兽常驻，不因玩家远离而消失
     }
 
     @Override
@@ -131,19 +132,33 @@ public class TulomeroEntity extends PathfinderMob {
         return 1;
     }
 
-    /** 水中自然生成条件：水深至少 12 格、贴海床，且距任意同类 ≥ 3000 格 */
+    /** 自然生成要求的最小水深（格） */
+    public static final int MIN_SPAWN_DEPTH = 12;
+
+    /**
+     * 水中自然生成条件：位于海洋群系、水深至少 12 格、贴海床、
+     * 远离陆地（半径 24 格内无自然陆地列），且距任意同类 ≥ 700 格。
+     */
     public static boolean checkTulomeroSpawnRules(EntityType<TulomeroEntity> type,
                                                   net.minecraft.world.level.ServerLevelAccessor level,
                                                   EntitySpawnReason reason, BlockPos pos,
                                                   RandomSource random) {
         if (reason != EntitySpawnReason.NATURAL) return true;
-        for (int y = pos.getY(); y < pos.getY() + 12 && y < level.getHeight(); y++) {
+        // 主线程只检查已加载区块：采样邻域（5×5 区块）未全部加载时直接放弃，避免同步加载卡顿
+        if (level instanceof ServerLevel serverLevel) {
+            if (!OgnaChunkGuard.areaLoaded(serverLevel, pos)) return false;
+            if (!serverLevel.getBiome(pos).is(BiomeTags.IS_OCEAN)) return false;
+        }
+        for (int y = pos.getY(); y < pos.getY() + MIN_SPAWN_DEPTH && y < level.getHeight(); y++) {
             if (!level.getFluidState(pos.atY(y)).is(net.minecraft.tags.FluidTags.WATER)) return false;
         }
         BlockState below = level.getBlockState(pos.below());
         if (below.isAir() || !below.getFluidState().isEmpty()) return false;
         if (level instanceof ServerLevel serverLevel) {
-            return TulomeroRegistry.hasSpacing(serverLevel, pos.getX(), pos.getZ());
+            // 700 格内已有同类（登记记录或已加载实体）则不再生成
+            if (!TulomeroRegistry.hasSpacing(serverLevel, pos.getX(), pos.getZ())) return false;
+            // 只在远离陆地的海洋生成
+            return isFarFromLand(serverLevel, pos.getX(), pos.getZ());
         }
         return true;
     }
@@ -199,12 +214,17 @@ public class TulomeroEntity extends PathfinderMob {
     public static boolean isFarFromLand(LivingEntity living) {
         if (!(living.level() instanceof ServerLevel level)) return false;
         BlockPos origin = living.blockPosition();
+        return isFarFromLand(level, origin.getX(), origin.getZ());
+    }
+
+    /** 世界坐标 (x,z) 周围 {@link #LAND_SCAN_RADIUS} 格内是否没有自然陆地列（远离陆地的海洋） */
+    public static boolean isFarFromLand(ServerLevel level, int x, int z) {
         int seaLevel = level.getSeaLevel();
         int radiusSq = LAND_SCAN_RADIUS * LAND_SCAN_RADIUS;
         for (int dx = -LAND_SCAN_RADIUS; dx <= LAND_SCAN_RADIUS; dx += LAND_SCAN_STEP) {
             for (int dz = -LAND_SCAN_RADIUS; dz <= LAND_SCAN_RADIUS; dz += LAND_SCAN_STEP) {
                 if (dx * dx + dz * dz > radiusSq) continue;
-                if (isLandColumn(level, origin.getX() + dx, origin.getZ() + dz, seaLevel)) return false;
+                if (isLandColumn(level, x + dx, z + dz, seaLevel)) return false;
             }
         }
         return true;

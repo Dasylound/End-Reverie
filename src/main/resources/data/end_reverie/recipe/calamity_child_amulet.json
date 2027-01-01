@@ -1,0 +1,22 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "misc",
+  "pattern": [
+    "G...G",
+    ".GTG.",
+    "..E..",
+    ".CHC.",
+    "..C.."
+  ],
+  "key": {
+    "G": "minecraft:gold_block",
+    "T": "end_reverie:cain_tablet",
+    "E": "end_reverie:blood_sealed_eyes",
+    "H": "end_reverie:twisted_dragon_heart",
+    "C": "end_reverie:crystal_shadow_tear"
+  },
+  "result": {
+    "id": "end_reverie:calamity_child_amulet",
+    "count": 1
+  }
+}
