@@ -1420,11 +1420,19 @@ public final class EndReverie {
                 SilverGeneratorMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS)
         );
 
-    // ==================== 石像鬼之核制银质电池（银质能量储存）====================
+    // ==================== 石像鬼之核制银质电池（银质能量储存，供能 60 秒）====================
     // 手持右键高炉/转换器充电；放进银发电机 GUI 的 9 个电池槽位供能。
     public static final RegistryObject<Item> SILVER_BATTERY = ITEMS.register("silver_battery",
         () -> new io.github.dasylound.end_reverie.item.SilverBatteryItem(
-            new Item.Properties().setId(ITEMS.key("silver_battery")).stacksTo(16))
+            new Item.Properties().setId(ITEMS.key("silver_battery")).stacksTo(16),
+            io.github.dasylound.end_reverie.item.SilverBatteryItem.CAPACITY_60S)
+    );
+
+    // ==================== 吸血鬼之心制银质电池（银质能量储存，供能 30 秒）====================
+    public static final RegistryObject<Item> VAMPIRE_HEART_SILVER_BATTERY = ITEMS.register("vampire_heart_silver_battery",
+        () -> new io.github.dasylound.end_reverie.item.SilverBatteryItem(
+            new Item.Properties().setId(ITEMS.key("vampire_heart_silver_battery")).stacksTo(16),
+            io.github.dasylound.end_reverie.item.SilverBatteryItem.CAPACITY_30S)
     );
 
     // ==================== 龙息银质信号源转换器（红石器）====================
@@ -2342,6 +2350,7 @@ public final class EndReverie {
                 acceptItem(output, MORTAR_ITEM);
                 acceptItem(output, SILVER_GENERATOR_ITEM);
                 acceptItem(output, SILVER_BATTERY);
+                acceptItem(output, VAMPIRE_HEART_SILVER_BATTERY);
                 acceptItem(output, DRAGON_BREATH_SILVER_CONVERTER_ITEM);
                 acceptItem(output, REDSTONE_BLOCKER_ITEM);
                 acceptItem(output, END_STONE_GATE_ITEM);

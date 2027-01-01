@@ -25,10 +25,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.function.Consumer;
 
 /**
- * 石像鬼之核制银质电池：以石像鬼之核铸成的蓄能罐，可储存银质能量。
- *
- * <p>容量 {@link #CAPACITY} 点（1 点银质能量 = 银发电机供能 1 tick，即一满电池可供能
- * 30 秒）。充电方式（手持电池右键对应方块，Shift+右键则照常打开方块界面）：
+ * 银质电池：可储存银质能量（1 点 = 银发电机供能 1 tick，20 tick = 1 秒）。
+ * 容量由具体铸材决定：
+ * <ul>
+ *   <li>石像鬼之核制银质电池（{@code silver_battery}）：{@link #CAPACITY_60S} 点 = 60 秒供能；</li>
+ *   <li>吸血鬼之心制银质电池（{@code vampire_heart_silver_battery}）：{@link #CAPACITY_30S} 点 = 30 秒供能。</li>
+ * </ul>
+ * 充电方式（手持电池右键对应方块，Shift+右键则照常打开方块界面）：
  * <ul>
  *   <li>龙息银质信号源转换器：抽取机内已积蓄的银质能量；</li>
  *   <li>高炉：抽走炉内正在燃烧的剩余燃料时间，按「燃烧 tick × 1.5」折算为银质能量
@@ -40,11 +43,17 @@ import java.util.function.Consumer;
 public class SilverBatteryItem extends Item {
 
     public static final String TAG_ENERGY = "end_reverie_silver_energy";
-    /** 电池容量（银质能量点数）：600 点 = 600 tick = 30 秒发电机供能。 */
-    public static final int CAPACITY = 600;
+    /** 30 秒供能对应的容量（1 点 = 1 tick，20 tick = 1 秒）。 */
+    public static final int CAPACITY_30S = 600;
+    /** 60 秒供能对应的容量。 */
+    public static final int CAPACITY_60S = 1200;
 
-    public SilverBatteryItem(Properties properties) {
+    /** 本电池的容量（银质能量点数）：由具体物品决定（石像鬼之核 1200 点 / 60 秒，吸血鬼之心 600 点 / 30 秒）。 */
+    private final int capacity;
+
+    public SilverBatteryItem(Properties properties, int capacity) {
         super(properties);
+        this.capacity = capacity;
     }
 
     /** 是否为银质电池（供发电机槽位过滤用）。 */
@@ -52,16 +61,25 @@ public class SilverBatteryItem extends Item {
         return !stack.isEmpty() && stack.getItem() instanceof SilverBatteryItem;
     }
 
-    /** 读取电池当前储存的银质能量（0~{@link #CAPACITY}）。 */
-    public static int getEnergy(ItemStack stack) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        return Math.max(0, Math.min(CAPACITY, tag.getIntOr(TAG_ENERGY, 0)));
+    /** 读取电池容量（非电池返回 0）。 */
+    public static int getCapacity(ItemStack stack) {
+        return stack.getItem() instanceof SilverBatteryItem battery ? battery.capacity : 0;
     }
 
-    /** 写入电池储存的银质能量（自动收敛到 0~{@link #CAPACITY}）。 */
+    /** 读取电池当前储存的银质能量（0~本电池容量）。 */
+    public static int getEnergy(ItemStack stack) {
+        int cap = getCapacity(stack);
+        if (cap <= 0) return 0;
+        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        return Math.max(0, Math.min(cap, tag.getIntOr(TAG_ENERGY, 0)));
+    }
+
+    /** 写入电池储存的银质能量（自动收敛到 0~本电池容量）。 */
     public static void setEnergy(ItemStack stack, int energy) {
+        int cap = getCapacity(stack);
+        if (cap <= 0) return;
         CustomData.update(DataComponents.CUSTOM_DATA, stack,
-            tag -> tag.putInt(TAG_ENERGY, Math.max(0, Math.min(CAPACITY, energy))));
+            tag -> tag.putInt(TAG_ENERGY, Math.max(0, Math.min(cap, energy))));
     }
 
     // ==================== 充电助手（方块侧拦截用） ====================
@@ -74,12 +92,12 @@ public class SilverBatteryItem extends Item {
      */
     public static boolean wantsCharge(Player player, ItemStack stack) {
         return player != null && !player.isShiftKeyDown()
-            && isBattery(stack) && getEnergy(stack) < CAPACITY;
+            && isBattery(stack) && getEnergy(stack) < getCapacity(stack);
     }
 
     /** 从龙息银质信号源转换器给电池充电，返回实际充入的点数（0 = 没充到）。 */
     public static int chargeFromConverter(ItemStack stack, DragonBreathSilverConverterBlockEntity converter) {
-        int free = CAPACITY - getEnergy(stack);
+        int free = getCapacity(stack) - getEnergy(stack);
         if (free <= 0) return 0;
         int gained = converter.extractSilverEnergy(free);
         if (gained > 0) setEnergy(stack, getEnergy(stack) + gained);
@@ -88,7 +106,7 @@ public class SilverBatteryItem extends Item {
 
     /** 从正在燃烧的高炉抽走剩余燃料时间给电池充电（燃烧 tick × 1.5 折算），返回实际充入点数。 */
     public static int chargeFromFurnace(ItemStack stack, AbstractFurnaceBlockEntity furnace) {
-        int free = CAPACITY - getEnergy(stack);
+        int free = getCapacity(stack) - getEnergy(stack);
         if (free <= 0) return 0;
         AbstractFurnaceAccessor accessor = (AbstractFurnaceAccessor) furnace;
         int lit = accessor.endReverie$getLitTimeRemaining();
@@ -139,7 +157,8 @@ public class SilverBatteryItem extends Item {
 
     @Override
     public int getBarWidth(ItemStack stack) {
-        return Math.round(13.0F * getEnergy(stack) / (float) CAPACITY);
+        int cap = getCapacity(stack);
+        return cap <= 0 ? 0 : Math.round(13.0F * getEnergy(stack) / (float) cap);
     }
 
     @Override
@@ -150,14 +169,15 @@ public class SilverBatteryItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.translatable("tooltip.end_reverie.silver_battery.1")
+        int cap = getCapacity(stack);
+        tooltip.accept(Component.translatable("tooltip.end_reverie.silver_battery.1", cap, cap / 20)
             .withStyle(ChatFormatting.GRAY));
         tooltip.accept(Component.translatable("tooltip.end_reverie.silver_battery.2")
             .withStyle(ChatFormatting.GRAY));
         tooltip.accept(Component.translatable("tooltip.end_reverie.silver_battery.3")
             .withStyle(ChatFormatting.GRAY));
         int energy = getEnergy(stack);
-        tooltip.accept(Component.translatable("tooltip.end_reverie.silver_battery.stored", energy, CAPACITY)
+        tooltip.accept(Component.translatable("tooltip.end_reverie.silver_battery.stored", energy, cap)
             .withStyle(ChatFormatting.AQUA));
     }
 }

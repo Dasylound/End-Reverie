@@ -80,11 +80,12 @@ public class SilverGeneratorMenu extends AbstractContainerMenu {
         return this.energySlot.get();
     }
 
-    /** 机内电池总容量（9 × 单节容量）。 */
+    /** 机内电池总容量（各电池容量之和）。 */
     public int getMaxEnergy() {
         int max = this.maxEnergySlot.get();
         return max > 0 ? max
-            : SilverGeneratorBlockEntity.BATTERY_SLOTS * io.github.dasylound.end_reverie.item.SilverBatteryItem.CAPACITY;
+            : SilverGeneratorBlockEntity.BATTERY_SLOTS
+                * io.github.dasylound.end_reverie.item.SilverBatteryItem.CAPACITY_60S;
     }
 
     /** 当前供能源模式（0=未供能，1=高炉，2=转换器，3=电池）。 */

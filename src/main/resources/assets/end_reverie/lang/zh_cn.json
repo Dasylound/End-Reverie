@@ -389,8 +389,9 @@
   "gui.end_reverie.silver_generator.energy_furnace": "银质能量（高炉供能中）",
   "gui.end_reverie.silver_generator.energy_converter": "银质能量（转换器供能中）",
   "gui.end_reverie.silver_generator.idle": "未供能",
-  "tooltip.end_reverie.silver_battery.1": "可储存 600 点银质能量：1 点 = 银发电机供能 1 tick（一满电池可供能 30 秒）",
+  "tooltip.end_reverie.silver_battery.1": "可储存 %s 点银质能量：1 点 = 银发电机供能 1 tick（一满电池可供能 %s 秒）",
   "tooltip.end_reverie.silver_battery.2": "手持本电池右键高炉或龙息银质信号源转换器即可充电（Shift+右键照常打开方块界面）",
   "tooltip.end_reverie.silver_battery.3": "充满的电池放进银发电机 GUI 的 9 个电池槽位：高炉与转换器都不在场时按 1 点/tick 自动供能",
-  "tooltip.end_reverie.silver_battery.stored": "当前电量：%s / %s"
+  "tooltip.end_reverie.silver_battery.stored": "当前电量：%s / %s",
+  "item.end_reverie.vampire_heart_silver_battery": "吸血鬼之心制银质电池"
 }

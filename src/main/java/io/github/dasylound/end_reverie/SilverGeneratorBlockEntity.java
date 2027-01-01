@@ -108,11 +108,14 @@ public class SilverGeneratorBlockEntity extends BlockEntity implements MenuProvi
         };
     }
 
-    /** 当前供能源容量上限：转换器=缓冲上限，电池=9×单节容量，高炉=本次总时长。 */
+    /** 当前供能源容量上限：转换器=缓冲上限，电池=机内各电池容量之和，高炉=本次总时长。 */
     public int currentMax() {
         return switch (currentMode()) {
             case MODE_CONVERTER -> SILVER_ENERGY_DRAW;
-            case MODE_BATTERY -> BATTERY_SLOTS * SilverBatteryItem.CAPACITY;
+            case MODE_BATTERY -> {
+                int cap = totalBatteryCapacity();
+                yield cap > 0 ? cap : BATTERY_SLOTS * SilverBatteryItem.CAPACITY_60S;
+            }
             case MODE_FURNACE -> Math.max(0, totalTicks);
             default -> 0;
         };
@@ -132,6 +135,15 @@ public class SilverGeneratorBlockEntity extends BlockEntity implements MenuProvi
         return sum;
     }
 
+    /** 机内各电池的容量总和（兼容不同铸材的电池混装）。 */
+    public int totalBatteryCapacity() {
+        int sum = 0;
+        for (ItemStack stack : batteries) {
+            if (SilverBatteryItem.isBattery(stack)) sum += SilverBatteryItem.getCapacity(stack);
+        }
+        return sum;
+    }
+
     /** 给方块读比较器信号用：0~15 */
     public int getSignalStrength() {
         if (SILVER_ENERGY_FUEL_ID.equals(lastFuelId)) {
@@ -142,8 +154,10 @@ public class SilverGeneratorBlockEntity extends BlockEntity implements MenuProvi
         if (SILVER_BATTERY_FUEL_ID.equals(lastFuelId)) {
             int energy = totalBatteryEnergy();
             if (energy <= 0) return 0;
-            // 以单节满电池 600 点为满信号基准；多节电池总能量超出时保持 15
-            return Math.min(15, (energy * 15 + SilverBatteryItem.CAPACITY - 1) / SilverBatteryItem.CAPACITY);
+            // 以机内电池总容量为满信号基准（全部满电即 15），耗尽时线性降到 0
+            int cap = totalBatteryCapacity();
+            if (cap <= 0) cap = SilverBatteryItem.CAPACITY_60S;
+            return Math.min(15, (energy * 15 + cap - 1) / cap);
         }
         if (totalTicks <= 0 || remainingTicks <= 0) return 0;
         return remainingTicks * 15 / totalTicks;

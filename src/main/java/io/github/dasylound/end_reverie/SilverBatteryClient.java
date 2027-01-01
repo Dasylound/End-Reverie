@@ -62,7 +62,7 @@ public final class SilverBatteryClient {
             // Shift+右键：打开界面（与充电手势彻底解耦，不再依赖服务端潜行状态）
             AccessoryNetwork.sendBatteryIntent(SilverBatteryCharging.MODE_GUI, pos);
         } else {
-            if (SilverBatteryItem.getEnergy(main) >= SilverBatteryItem.CAPACITY) return false;
+            if (SilverBatteryItem.getEnergy(main) >= SilverBatteryItem.getCapacity(main)) return false;
             // 普通右键：充电
             AccessoryNetwork.sendBatteryIntent(SilverBatteryCharging.MODE_CHARGE, pos);
         }
