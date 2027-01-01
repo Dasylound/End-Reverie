@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** 原版药水/喷溅药水/滞留药水：右键方块时直接摆放，并阻止客户端回退到喝药。 */
+/** 原版药水/喷溅药水/滞留药水：shift+右键方块时摆放，并阻止客户端回退到喝药/投掷；非 shift 右键保持原版行为。 */
 @Mixin(PotionItem.class)
 public abstract class PotionUseOnBottleMixin {
 

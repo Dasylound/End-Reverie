@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** 玻璃瓶与药引等普通 Item：右键方块时直接摆放，并阻止客户端回退到 use。 */
+/** 玻璃瓶、药引、苍蓝生命药水等普通 Item：满足摆放条件（药水需 shift+右键）时摆放，并阻止客户端回退到 use。 */
 @Mixin(Item.class)
 public abstract class ItemUseOnBottleMixin {
 
