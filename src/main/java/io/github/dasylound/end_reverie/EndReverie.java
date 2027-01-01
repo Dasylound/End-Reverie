@@ -1811,7 +1811,7 @@ public final class EndReverie {
                 TypedEntityData.of(WEREWOLF.get(), new CompoundTag())))
     );
 
-    // ==================== 海怪图洛美罗·德拉希·霍路波东（10 倍放大建模、3000 格间隔）====================
+    // ==================== 海怪图洛美罗·德拉希·霍路波东（10 倍放大建模、700 格间隔、仅远海）====================
     public static final RegistryObject<EntityType<TulomeroEntity>> TULOMERO =
         ENTITY_TYPES.register("tulomero",
             () -> EntityType.Builder.<TulomeroEntity>of(TulomeroEntity::new, MobCategory.MONSTER)
@@ -2868,6 +2868,8 @@ public final class EndReverie {
         // 雪国胜利之剑神龛：记录玩家击杀绝望冰雕的位置（拔剑条件之一）
         LivingDeathEvent.BUS.addListener(SnowlandVictoryShrine::onLivingDeath);
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(OgnaPopulation::onServerTick);
+        // 图洛美罗：每 60 tick 在玩家周围远海寻找候选点主动生成（700 格内不生成第二只）
+        net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(TulomeroPopulation::onServerTick);
         // 图洛美罗墨汁云：持续堆积墨鱼墨汁粒子并遮蔽视线
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(TulomeroInkClouds::onServerTick);
         // 冰雪城堡：宫殿防刷怪、女皇掉落冰原皇冠、暴风雪驱动、皇冠免疫所有冻伤与召唤暴风雪
@@ -2944,7 +2946,7 @@ public final class EndReverie {
             (type, level, reason, pos, random) ->
                 net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
             SpawnPlacementRegisterEvent.Operation.REPLACE);
-        // 图洛美罗：仅海中（深水 ≥12 格、贴海床），且与任意同类间隔 ≥3000 格
+        // 图洛美罗：仅远海（海洋群系、深水 ≥12 格、离岸 ≥24 格），且与任意同类间隔 ≥700 格
         event.register(TULOMERO.get(), SpawnPlacementTypes.IN_WATER,
             net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR,
             TulomeroEntity::checkTulomeroSpawnRules,
