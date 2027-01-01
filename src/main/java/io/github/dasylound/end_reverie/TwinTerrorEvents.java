@@ -5,6 +5,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.PowerParticleOption;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
@@ -43,9 +44,9 @@ import java.util.UUID;
  * <p>孪生恐惧：基础 10 点 × 每次攻击双击 + 14 点不进面板的龙息魔法伤害
  * （走 {@code end_reverie:twin_dragon_breath}，无视护甲与保护附魔，确保实吃）、
  * 3 秒龙息阴燃（4 点魔法/秒，水牛奶不可清除，
- * 携带者对我方使用者伤害 -30%）、右键 5 秒 CD 沿准星喷出 20 格龙息波（参考终焉末地权杖的光束：
- * 从眼前沿视线一路推进、外推扫中的生物但不吸附锁定，密集 DRAGON_BREATH 粒子铺满整条波，
- * 抵达终点后炸成 10 秒原版末影龙龙息云；
+ * 携带者对我方使用者伤害 -30%）、右键长按持续喷出 20 格龙息波（参考终焉末地权杖的光束：
+ * 从眼前沿准星连续倾泻，密集 DRAGON_BREATH 粒子铺满整条波，扫中的生物吃龙息直击并向外推，
+ * 但不吸附锁定；松开右键即收束并在终点炸成 10 秒原版末影龙龙息云，冷却从波结束时开始计时 5 秒）；
  * 云形态外观/扩散照搬 DragonFireball，云载瞬间效果由原版 AreaEffectCloud 每 20 tick 原生结算
  * 专属 {@code end_reverie:dragon_damage}「龙族伤害」6 点，无视护甲与保护、亡灵照常扣血，
  * 非龙族生物 1.5 倍；半径 3→7 扩张、我方免疫，另附移速 -50%、护甲与免伤 -20%、
@@ -84,12 +85,12 @@ public final class TwinTerrorEvents {
 
     /** 龙息波最大射程（格）：与终焉末地权杖的能量波一致。 */
     public static final double WAVE_RANGE = 20.0D;
-    /** 龙息波推进速度（格/刻）：约 0.5 秒扫完 20 格。 */
-    public static final double WAVE_SPEED = 2.0D;
-    /** 波前命中半宽（格）：波扫过时沿线两侧这个范围内的敌人都会被击中并外推。 */
+    /** 波身命中半宽（格）：波柱沿线两侧这个范围内的敌人都会被击中并外推。 */
     public static final double WAVE_HALF_WIDTH = 1.35D;
     /** 外推速度（格/刻）：参考权杖能量波的外推力度，但不吸附锁定。 */
     public static final double WAVE_PUSH_SPEED = 0.95D;
+    /** 持续引导时，已命中目标每秒再吃的龙息伤害（龙族伤害基础值，非龙族 1.5 倍）。 */
+    public static final float WAVE_DAMAGE_PER_SECOND = 6.0F;
 
     private static final int CHOICE_NONE = 0;
     private static final int CHOICE_LEFT = 1;
@@ -128,25 +129,27 @@ public final class TwinTerrorEvents {
         }
     }
 
-    private static final Map<UUID, Long> BOLT_COOLDOWN = new HashMap<>();
     private static final Map<UUID, GuardState> GUARDS = new HashMap<>();
     private static final Map<UUID, ZoneState> ZONES = new LinkedHashMap<>();
     private static final List<MagmaBurst> BURSTS = new ArrayList<>();
 
-    /** 一道正在向前推进的龙息波：沿发射瞬间的视线匀速前进，扫过的生物只外推、不吸附。 */
-    private static final class BreathWave {
+    /**
+     * 一道正在持续引导的龙息波（右键长按期间常驻）：
+     * 记录使用者、当前视觉/判定用的光束几何，以及已经直击过 / 下次持续伤害结算刻的目标。
+     * 只沿波向外推，绝不吸附锁定或改变重力。
+     */
+    private static final class BreathChannel {
         final UUID ownerId;
-        final Vec3 origin;
-        final Vec3 dir;
-        final double maxDistance;
-        final Set<UUID> hit = new HashSet<>();
-        double front;
+        final long startTick;
+        final Set<UUID> touched = new HashSet<>();
+        final Map<UUID, Long> nextTickDamage = new HashMap<>();
+        Vec3 origin = Vec3.ZERO;
+        Vec3 dir = new Vec3(0.0D, 0.0D, 1.0D);
+        double maxDistance = WAVE_RANGE;
 
-        BreathWave(UUID ownerId, Vec3 origin, Vec3 dir, double maxDistance) {
+        BreathChannel(UUID ownerId, long startTick) {
             this.ownerId = ownerId;
-            this.origin = origin;
-            this.dir = dir;
-            this.maxDistance = maxDistance;
+            this.startTick = startTick;
         }
 
         Vec3 pointAt(double distance) {
@@ -154,7 +157,8 @@ public final class TwinTerrorEvents {
         }
     }
 
-    private static final List<BreathWave> WAVES = new ArrayList<>();
+    /** 玩家 UUID -> 正在引导的龙息波。 */
+    private static final Map<UUID, BreathChannel> CHANNELS = new HashMap<>();
     /** 防止额外双击 / 龙息附伤递归触发本监听器。 */
     private static final ThreadLocal<Boolean> IN_BONUS_HIT = ThreadLocal.withInitial(() -> false);
 
@@ -380,143 +384,161 @@ public final class TwinTerrorEvents {
         return event.getEffect() == EndReverie.DRAGON_BREATH_SMOLDER.get();
     }
 
-    // ==================== 右键：龙息波 ====================
+    // ==================== 右键长按：持续龙息波 ====================
 
     /**
-     * 右键沿准星喷出一道 20 格龙息波（5 秒 CD）：参考终焉末地权杖能量波的释放方式，
-     * 从眼前沿视线一路向前推进，扫过沿途生物造成直击伤害并向外推，但绝不吸附锁定目标；
-     * 波身铺满密集的 DRAGON_BREATH 粒子，抵达准星命中点 / 射程尽头后炸成原版龙息云。
+     * 开始引导龙息波（右键按下时由武器调用）。引导期间每 tick 持续从眼前沿准星喷出 20 格龙息光束：
+     * 参考终焉末地权杖能量波的释放方式，密集 DRAGON_BREATH 粒子铺满整条波；
+     * 扫中的生物吃龙息直击（及强化态岩浆爆发）并沿波向外推，但不吸附、不锁定、不吸掉落物；
+     * 松开右键（或切换物品/死亡）时收束并在终点炸成 10 秒原版末影龙龙息云，
+     * 冷却从这一刻（波结束）开始计时 5 秒。
      */
-    public static boolean fireBreathWave(Level level, Player player, ItemStack stack) {
+    public static boolean beginBreathChannel(Level level, Player player) {
         if (!(level instanceof ServerLevel server)) return true;
+        if (!player.isAlive()) return false;
+        UUID id = player.getUUID();
+        if (CHANNELS.containsKey(id)) return true;
         long now = server.getGameTime();
-        Long until = BOLT_COOLDOWN.get(player.getUUID());
-        if (until != null && now < until) return true;
-
-        BOLT_COOLDOWN.put(player.getUUID(), now + BOLT_COOLDOWN_TICKS);
-        player.getCooldowns().addCooldown(
-            EndReverie.DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR.get().getDefaultInstance(),
-            BOLT_COOLDOWN_TICKS);
-
         // 格挡强化互斥：先右键即锁定右键分支，之后 5 秒内左键回血不再生效
-        GuardState st = GUARDS.get(player.getUUID());
+        GuardState st = GUARDS.get(id);
         if (st != null && now < st.empowerUntil() && st.choice() == CHOICE_NONE) {
-            GUARDS.put(player.getUUID(), new GuardState(st.cooldownUntil(), st.empowerUntil(), CHOICE_RIGHT));
+            GUARDS.put(id, new GuardState(st.cooldownUntil(), st.empowerUntil(), CHOICE_RIGHT));
         }
-
-        Vec3 eye = player.getEyePosition();
-        Vec3 dir = player.getViewVector(1.0F).normalize();
-        Vec3 origin = eye.add(dir.scale(0.85D));
-        double maxDistance = WAVE_RANGE;
-        HitResult blockHit = player.pick(WAVE_RANGE + 0.85D, 1.0F, false);
-        if (blockHit.getType() == HitResult.Type.BLOCK) {
-            maxDistance = Math.max(0.6D, eye.distanceTo(blockHit.getLocation()) - 0.85D);
-        }
-        WAVES.add(new BreathWave(player.getUUID(), origin, dir, maxDistance));
+        BreathChannel channel = new BreathChannel(id, now);
+        updateChannelGeometry(channel, player);
+        CHANNELS.put(id, channel);
         server.playSound(null, player.getX(), player.getY(), player.getZ(),
-            SoundEvents.ENDER_DRAGON_SHOOT, SoundSource.PLAYERS, 0.8F, 0.9F);
-        // 起手先在眼前喷出一簇浓密龙息
-        server.sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F),
-            origin.x, origin.y, origin.z, 28, 0.3D, 0.3D, 0.3D, 0.03D);
+            SoundEvents.ENDER_DRAGON_SHOOT, SoundSource.PLAYERS, 0.85F, 0.9F);
+        PowerParticleOption option = PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F);
+        server.sendParticles(option, channel.origin.x, channel.origin.y, channel.origin.z,
+            30, 0.3D, 0.3D, 0.3D, 0.03D);
         return true;
     }
 
-    /** 推进全部龙息波：每 tick 前移 {@link #WAVE_SPEED} 格，扫中生物外推直击，到点炸云。 */
-    private static void tickBreathWaves(ServerLevel level) {
-        for (int i = WAVES.size() - 1; i >= 0; i--) {
-            BreathWave wave = WAVES.get(i);
-            Player owner = level.getServer().getPlayerList().getPlayer(wave.ownerId);
-            if (owner == null || owner.level() != level || !owner.isAlive()) {
-                WAVES.remove(i);
+    /** 每 tick 驱动所有正在引导的龙息波：校验长按状态、刷新几何、铺密集粒子、结算外推与伤害。 */
+    private static void tickBreathChannels(ServerLevel level) {
+        if (CHANNELS.isEmpty()) return;
+        long now = level.getGameTime();
+        for (BreathChannel channel : new ArrayList<>(CHANNELS.values())) {
+            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(channel.ownerId);
+            if (owner == null) {
+                CHANNELS.remove(channel.ownerId);
                 continue;
             }
-            double prev = wave.front;
-            double front = Math.min(wave.maxDistance, prev + WAVE_SPEED);
-            wave.front = front;
-            emitWaveParticles(level, wave, prev, front);
-            applyWaveSegment(level, wave, owner, prev, front);
-            if (front >= wave.maxDistance - 1.0E-4D) {
-                detonateWave(level, wave, owner);
-                WAVES.remove(i);
+            // 只由持有者所在维度处理；别的维度 tick 不碰这道波
+            if (owner.level() != level) continue;
+            boolean channeling = owner.isAlive() && !owner.isSpectator() && owner.isUsingItem()
+                && owner.getUseItem().is(EndReverie.DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR.get());
+            if (!channeling) {
+                endBreathChannel(level, channel, owner);
+                continue;
             }
+            updateChannelGeometry(channel, owner);
+            emitChannelParticles(level, channel, now);
+            applyChannelEffects(level, channel, owner, now);
         }
     }
 
-    /** 沿整条波身与新推进的波前铺密集 DRAGON_BREATH 粒子，波头更浓。 */
-    private static void emitWaveParticles(ServerLevel level, BreathWave wave, double prev, double front) {
+    /** 刷新光束几何：起点在眼前 0.85 格，沿当前视线延伸到准星命中的实体/方块或 20 格尽头。 */
+    private static void updateChannelGeometry(BreathChannel channel, Player player) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 dir = player.getViewVector(1.0F).normalize();
+        double maxDistance = WAVE_RANGE;
+        HitResult hit = player.pick(WAVE_RANGE + 0.85D, 1.0F, false);
+        if (hit.getType() != HitResult.Type.MISS) {
+            maxDistance = Math.max(0.6D, eye.distanceTo(hit.getLocation()) - 0.85D);
+        }
+        channel.dir = dir;
+        channel.origin = eye.add(dir.scale(0.85D));
+        channel.maxDistance = maxDistance;
+    }
+
+    /** 沿整条波身每 tick 持续铺满浓密 DRAGON_BREATH 粒子：波身厚实、波头/剑尖更浓，另有波环向外流动。 */
+    private static void emitChannelParticles(ServerLevel level, BreathChannel channel, long now) {
         PowerParticleOption option = PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F);
-        // 整条波身：每 1 格 7 粒，随波推进持续铺满，形成厚重不散的长带
-        for (double d = 0.0D; d < front; d += 1.0D) {
-            double mid = Math.min(front, d + 0.5D);
-            Vec3 p = wave.pointAt(mid);
-            level.sendParticles(option, p.x, p.y, p.z, 7, 0.42D, 0.42D, 0.42D, 0.015D);
+        double len = channel.maxDistance;
+        // 整条波身：每 1 格 6 粒，抖动成一道厚实的龙息柱
+        for (double d = 0.0D; d < len; d += 1.0D) {
+            double mid = Math.min(len, d + 0.5D);
+            Vec3 p = channel.pointAt(mid);
+            level.sendParticles(option, p.x, p.y, p.z, 6, 0.45D, 0.45D, 0.45D, 0.02D);
         }
-        // 新推进的波前段：每 1 格再补 20 粒，让最前端的浪头明显更密集
-        for (double d = Math.max(0.0D, prev); d < front; d += 1.0D) {
-            double mid = Math.min(front, d + 0.5D);
-            Vec3 p = wave.pointAt(mid);
-            level.sendParticles(option, p.x, p.y, p.z, 20, 0.36D, 0.36D, 0.36D, 0.02D);
+        // 波头（准星落点）：浓密爆点
+        Vec3 tip = channel.pointAt(len);
+        level.sendParticles(option, tip.x, tip.y, tip.z, 24, 0.4D, 0.4D, 0.4D, 0.03D);
+        // 剑尖喷口：补一簇，强化持续喷涌感
+        Vec3 origin = channel.origin;
+        level.sendParticles(option, origin.x, origin.y, origin.z, 10, 0.22D, 0.22D, 0.22D, 0.03D);
+        // 流动脉冲环：每 5 格一圈，随时间向波头推进，形成持续喷发的浪涌感
+        double phase = (now % 20L) * 0.5D;
+        for (double d = phase; d <= len; d += 5.0D) {
+            Vec3 p = channel.pointAt(d);
+            level.sendParticles(option, p.x, p.y, p.z, 8, 0.55D, 0.55D, 0.55D, 0.04D);
         }
-        // 波头炸点：额外一簇高密度粒子
-        Vec3 tip = wave.pointAt(front);
-        level.sendParticles(option, tip.x, tip.y, tip.z, 26, 0.34D, 0.34D, 0.34D, 0.03D);
     }
 
-    /** 当前 tick 波前扫过的区段：首次扫中的敌方生物吃直击（及强化岩浆爆发）并沿波向外推。 */
-    private static void applyWaveSegment(ServerLevel level, BreathWave wave, Player owner,
-                                         double prev, double front) {
-        Vec3 p0 = wave.pointAt(Math.max(0.0D, prev - 0.6D));
-        Vec3 p1 = wave.pointAt(front + 0.9D);
+    /** 波柱内所有敌方生物：首次触及立即直击，其后每秒续伤；全程沿波向外推（不吸附）。 */
+    private static void applyChannelEffects(ServerLevel level, BreathChannel channel,
+                                            ServerPlayer owner, long now) {
+        Vec3 p0 = channel.origin;
+        Vec3 p1 = channel.pointAt(channel.maxDistance);
         double inflate = WAVE_HALF_WIDTH + 2.0D;
         AABB area = new AABB(
             Math.min(p0.x, p1.x) - inflate, Math.min(p0.y, p1.y) - inflate, Math.min(p0.z, p1.z) - inflate,
             Math.max(p0.x, p1.x) + inflate, Math.max(p0.y, p1.y) + inflate, Math.max(p0.z, p1.z) + inflate);
+        PowerParticleOption option = PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F);
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, area)) {
             if (living == owner || !living.isAlive() || living.isSpectator()) continue;
-            if (isFriendlyTo(wave.ownerId, living)) continue;
-            if (wave.hit.contains(living.getUUID())) continue;
+            if (isFriendlyTo(channel.ownerId, living)) continue;
             Vec3 center = living.getBoundingBox().getCenter();
-            Vec3 rel = center.subtract(wave.origin);
-            double along = rel.dot(wave.dir);
-            if (along < prev - 0.6D || along > front + 0.9D) continue;
-            Vec3 closest = wave.origin.add(wave.dir.scale(along));
+            Vec3 rel = center.subtract(channel.origin);
+            double along = rel.dot(channel.dir);
+            if (along < 0.3D || along > channel.maxDistance + 0.6D) continue;
+            Vec3 closest = channel.origin.add(channel.dir.scale(along));
             double lateral = closest.distanceTo(center);
             if (lateral > WAVE_HALF_WIDTH + living.getBbWidth() * 0.5D) continue;
-            wave.hit.add(living.getUUID());
-            onBoltDirectHit(level, living, owner);
+            // 波不穿墙：中间被实心方块挡住的目标不吃波
+            if (!owner.hasLineOfSight(living)) continue;
+
+            boolean first = channel.touched.add(living.getUUID());
+            if (first) {
+                onBoltDirectHit(level, living, owner);
+                channel.nextTickDamage.put(living.getUUID(), now + 20L);
+                level.sendParticles(option, center.x, center.y, center.z,
+                    26, 0.45D, 0.6D, 0.45D, 0.02D);
+            } else if (now >= channel.nextTickDamage.getOrDefault(living.getUUID(), now + 20L)) {
+                damageDragon(level, living, owner, WAVE_DAMAGE_PER_SECOND);
+                channel.nextTickDamage.put(living.getUUID(), now + 20L);
+                level.sendParticles(option, center.x, center.y, center.z,
+                    12, 0.35D, 0.5D, 0.35D, 0.02D);
+            }
             // 只沿波向朝外推（参考权杖能量波的外推，但不吸附、不锁定、不改重力）
-            living.setDeltaMovement(wave.dir.scale(WAVE_PUSH_SPEED).add(0.0D, 0.12D, 0.0D));
+            living.setDeltaMovement(channel.dir.scale(WAVE_PUSH_SPEED).add(0.0D, 0.10D, 0.0D));
             living.hurtMarked = true;
-            level.sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F),
-                living.getX(), living.getY() + 0.8D, living.getZ(), 20, 0.45D, 0.7D, 0.45D, 0.02D);
         }
     }
 
-    /** 波抵达终点：生成 10 秒原版末影龙龙息云并炸出浓密龙息粒子。 */
-    private static void detonateWave(ServerLevel level, BreathWave wave, Player owner) {
-        Vec3 pos = wave.pointAt(wave.maxDistance);
+    /** 波结束（松开右键/切换物品/死亡）：在终点生成 10 秒原版末影龙龙息云，并从此刻起算 5 秒冷却。 */
+    private static void endBreathChannel(ServerLevel level, BreathChannel channel, @Nullable Player owner) {
+        CHANNELS.remove(channel.ownerId);
+        Vec3 pos = channel.pointAt(channel.maxDistance);
         spawnDragonBreathZone(level, pos, owner, null);
         level.playSound(null, pos.x, pos.y, pos.z,
             SoundEvents.DRAGON_FIREBALL_EXPLODE, SoundSource.PLAYERS, 0.9F, 0.9F);
         level.sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F),
             pos.x, pos.y, pos.z, 56, 1.5D, 0.7D, 1.5D, 0.03D);
+        if (owner != null) {
+            owner.getCooldowns().addCooldown(
+                new ItemStack(EndReverie.DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR.get()), BOLT_COOLDOWN_TICKS);
+        }
     }
 
-    /** 龙息波直击敌人：额外 10 点伤害；若处于右键强化态，再唤 10×10 岩浆块爆发。 */
+    /** 龙息波首次触及敌人：直击 10 点龙族伤害；若处于右键强化态，再唤 10×10 岩浆块爆发。 */
     public static void onBoltDirectHit(ServerLevel level, LivingEntity target, @Nullable Entity owner) {
         if (!(owner instanceof Player player)) return;
         if (isFriendlyTo(player.getUUID(), target)) return;
 
-        int prev = target.invulnerableTime;
-        target.invulnerableTime = 0;
-        try {
-            IN_BONUS_HIT.set(true);
-            target.hurtServer(level, dragonDamageSource(level, null, player),
-                dragonDamageFor(target, BOLT_DIRECT_DAMAGE));
-        } finally {
-            target.invulnerableTime = prev;
-            IN_BONUS_HIT.set(false);
-        }
+        damageDragon(level, target, player, BOLT_DIRECT_DAMAGE);
 
         GuardState st = GUARDS.get(player.getUUID());
         if (st == null || level.getGameTime() >= st.empowerUntil()) return;
@@ -525,6 +547,30 @@ public final class TwinTerrorEvents {
             spawnMagmaBurst(level, player, target);
         } else if (st.choice() == CHOICE_RIGHT) {
             spawnMagmaBurst(level, player, target);
+        }
+    }
+
+    /**
+     * 结算一次龙族伤害：临时清零无敌帧后走专属「龙族伤害」源（无视护甲与保护附魔、非龙族 1.5 倍）。
+     * 双保险：若事件链因外部原因未实际扣血（例如被拦截/返回失败），立即改用通用魔法伤害补足同等数值，
+     * 确保被龙息波扫中的生物必定掉血。
+     */
+    private static void damageDragon(ServerLevel level, LivingEntity target, Player attacker, float base) {
+        if (!target.isAlive()) return;
+        float amount = dragonDamageFor(target, base);
+        int prev = target.invulnerableTime;
+        target.invulnerableTime = 0;
+        IN_BONUS_HIT.set(true);
+        try {
+            float before = target.getHealth();
+            boolean hurt = target.hurtServer(level, dragonDamageSource(level, attacker, attacker), amount);
+            if (!hurt || (target.isAlive() && target.getHealth() >= before - 1.0E-3F)) {
+                target.invulnerableTime = 0;
+                target.hurtServer(level, level.damageSources().magic(), amount);
+            }
+        } finally {
+            target.invulnerableTime = prev;
+            IN_BONUS_HIT.set(false);
         }
     }
 
@@ -668,10 +714,8 @@ public final class TwinTerrorEvents {
         if (!(event.level() instanceof ServerLevel level)) return;
         long now = level.getGameTime();
 
-        BOLT_COOLDOWN.entrySet().removeIf(e -> e.getValue() <= now);
-
-        // 龙息波：沿发射方向持续向前推进、铺粒子、外推直击，到点炸云
-        tickBreathWaves(level);
+        // 龙息波：长按引导期间持续铺粒子、外推并结算伤害，松开后收束成云并从波结束起算冷却
+        tickBreathChannels(level);
 
         // 龙息领域：伤害与减速/破甲 debuff 全交原版 AreaEffectCloud 的云载瞬间效果原生结算，
         // 这里只维护我方友军免疫所需的 ZONES 过期清理，绝不再手动补刀造成双份或空转
