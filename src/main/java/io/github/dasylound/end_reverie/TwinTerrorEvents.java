@@ -91,8 +91,8 @@ public final class TwinTerrorEvents {
     private static final double BLADE_TIP_FORWARD = 1.0D;
     private static final double BLADE_TIP_RIGHT = 0.34D;
     private static final double BLADE_TIP_DOWN = 0.42D;
-    /** 外推速度（格/刻）：参考权杖能量波的外推力度，但不吸附锁定。 */
-    public static final double WAVE_PUSH_SPEED = 0.95D;
+    /** 外推速度（格/刻）：轻推即可，不吸附锁定。 */
+    public static final double WAVE_PUSH_SPEED = 0.45D;
     /** 持续引导时，已命中目标每秒再吃的龙息伤害（龙族伤害基础值，非龙族 1.5 倍）。 */
     public static final float WAVE_DAMAGE_PER_SECOND = 6.0F;
 
