@@ -374,5 +374,8 @@
   "gui.end_reverie.silver_energy.charging": "银质能量 · 龙息充能中",
   "tooltip.end_reverie.dragon_breath_silver_converter.1": "机器被龙息覆盖时，每 tick 积蓄 1 点银质能量（上限 24000）",
   "tooltip.end_reverie.dragon_breath_silver_converter.2": "左侧能源槽放入龙息瓶：每瓶注入 2400 点银质能量",
-  "tooltip.end_reverie.dragon_breath_silver_converter.3": "银发电机橙红面贴着本方块放置：1 点银质能量供能 1 tick，能量充足时持续输出满强度红石信号"
+  "tooltip.end_reverie.dragon_breath_silver_converter.3": "银发电机橙红面贴着本方块放置：1 点银质能量供能 1 tick，能量充足时持续输出满强度红石信号",
+  "key.category.end_reverie.end_reverie": "末梦 · 技能",
+  "key.end_reverie.ocean_wave": "释放巨浪（海洋庇护）",
+  "key.end_reverie.amulet_vertical": "纵向斩击（灾厄之子护符）"
 }

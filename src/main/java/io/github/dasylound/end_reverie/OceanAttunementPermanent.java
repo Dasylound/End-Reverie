@@ -27,6 +27,15 @@ public final class OceanAttunementPermanent {
         return player != null && player.getPersistentData().getBooleanOr(NBT_KEY, false);
     }
 
+    /** 客户端可见判定：优先读同步的持久化标记，其次读同步到客户端的无限时长海洋庇佑效果。 */
+    public static boolean hasAttunementOnClient(Player player) {
+        if (player == null) return false;
+        if (hasAttunement(player)) return true;
+        if (!EndReverie.OCEAN_ATTUNEMENT.isPresent()) return false;
+        var holder = EndReverie.OCEAN_ATTUNEMENT.getHolder();
+        return holder.isPresent() && player.hasEffect(holder.get());
+    }
+
     private static void grant(Player player) {
         player.getPersistentData().putBoolean(NBT_KEY, true);
         ensureEffect(player);

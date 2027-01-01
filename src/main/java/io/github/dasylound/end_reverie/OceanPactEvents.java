@@ -11,6 +11,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -25,7 +26,8 @@ import java.util.UUID;
  * 海洋庇佑契约：
  * - 拥有海洋庇佑的玩家不会被海龙、海妖（图洛美罗）、溺尸、守卫者主动攻击；
  * - 若玩家主动攻击了其中某只生物，该生物会在一段时间内反击该玩家；
- * - 空手右键（主手/副手皆空）可掀起与海龙相同的巨浪。
+ * - 空手可掀起与海龙相同的巨浪：默认右键（仅海洋庇护时），
+ *   同时佩戴灾厄之子护符时默认 J 键，也可在原版按键绑定界面自定义。
  */
 public final class OceanPactEvents {
     /** 被玩家激怒的生物 UUID -> 允许反击的截止毫秒时间戳 */
@@ -35,6 +37,8 @@ public final class OceanPactEvents {
     private static final Map<UUID, Long> WAVE_COOLDOWN = new HashMap<>();
     private static final Map<UUID, Long> LAST_WAVE_TICK = new HashMap<>();
     private static final long WAVE_COOLDOWN_MS = 3_000L;
+    /** 客户端按键绑定模式：该玩家是否把「空手右键」交给巨浪（未同步时按旧行为：未戴护符即允许） */
+    private static final Map<UUID, Boolean> RIGHT_CLICK_WAVE = new HashMap<>();
     /** 海洋庇护：水中移速 +50%（乘法总加成，最终速度 ×1.5） */
     private static final Identifier WATER_SPEED_ID =
         Identifier.fromNamespaceAndPath(EndReverie.MODID, "ocean_attunement_water_speed");
@@ -109,8 +113,26 @@ public final class OceanPactEvents {
         return isProtected(player, attacker);
     }
 
+    /** 客户端同步：该玩家的空手右键是否交给巨浪（自定义键绑定后为 false） */
+    public static void setRightClickWaveEnabled(ServerPlayer player, boolean enabled) {
+        if (player == null) return;
+        RIGHT_CLICK_WAVE.put(player.getUUID(), enabled);
+    }
+
+    /** 玩家退出时清理按键模式缓存 */
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        RIGHT_CLICK_WAVE.remove(event.getEntity().getUUID());
+    }
+
+    /** 服务端：是否允许由空手右键交互路径触发巨浪 */
+    private static boolean rightClickWaveEnabled(Player player) {
+        if (player == null) return false;
+        Boolean mode = RIGHT_CLICK_WAVE.get(player.getUUID());
+        return mode != null ? mode : !Accessories.canUseAmulet(player);
+    }
+
     /**
-     * 空手右键空气（仅客户端 post）：发自定义包给服务端。
+     * 空手右键空气（仅客户端 post）：仅在右键归巨浪使用时发自定义包给服务端。
      * 注意 Forge 只在「准星 HitResult 为 MISS 且该手为空」时才 post RightClickEmpty。
      * 准星指向方块或实体时不在这里处理：由 BlockUseWaveMixin / EntityInteractWaveMixin
      * 在服务端等原版交互执行完后确认“这次右键没有产生实际交互（返回 PASS）”才掀巨浪，
@@ -119,15 +141,17 @@ public final class OceanPactEvents {
     public static void onRightClickEmpty(PlayerInteractEvent.RightClickEmpty event) {
         if (!event.getLevel().isClientSide()) return;
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
-        OceanWaveNetwork.sendToServer();
+        if (!CalamityAmuletClient.isRightClickWaveMode()) return;
+        OceanWaveNetwork.sendCast();
     }
 
     /** 服务端：方块 / 实体交互结束且未消耗右键时由 Mixin 调用 */
     public static void tryCastFromServerInteraction(ServerPlayer player, InteractionHand hand) {
+        if (!rightClickWaveEnabled(player)) return;
         tryCast(player, hand);
     }
 
-    /** 服务端收到客户端巨浪请求 */
+    /** 服务端收到客户端巨浪快捷键请求（自定义键 / 默认 J 键） */
     public static void tryCastFromPacket(ServerPlayer player) {
         if (player == null) return;
         tryCast(player, InteractionHand.MAIN_HAND);
@@ -135,6 +159,7 @@ public final class OceanPactEvents {
 
     /** 服务端 RightClickItem 兜底（部分交互路径） */
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (!rightClickWaveEnabled(event.getEntity())) return;
         tryCast(event.getEntity(), event.getHand());
     }
 

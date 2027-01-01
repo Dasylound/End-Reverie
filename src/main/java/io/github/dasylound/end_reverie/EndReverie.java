@@ -2564,6 +2564,8 @@ public final class EndReverie {
             (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingAttackEvent>) OceanPactEvents::onLivingAttack);
         PlayerInteractEvent.RightClickEmpty.BUS.addListener(OceanPactEvents::onRightClickEmpty);
         PlayerInteractEvent.RightClickItem.BUS.addListener(OceanPactEvents::onRightClickItem);
+        net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(
+            OceanPactEvents::onPlayerLoggedOut);
         // 末影精灵：手持玻璃瓶右键时通知服务端尝试捕捉（扩大范围 + 延迟兜底）
         PlayerInteractEvent.EntityInteract.BUS.addListener(
             (java.util.function.Predicate<PlayerInteractEvent.EntityInteract>) EnderSpriteCatchEvents::onEntityInteract);
@@ -2842,6 +2844,9 @@ public final class EndReverie {
         // 三种新末药水专属贴图：必须在 AddPackFindersEvent 触发前（mod 构造期）注册虚拟覆盖包
         if (net.minecraftforge.fml.loading.FMLLoader.getDist() == net.minecraftforge.api.distmarker.Dist.CLIENT) {
             PotionModelPack.init();
+            // 巨浪 / 护符纵斩自定义快捷键（原版「控制 → 按键绑定」界面）
+            net.minecraftforge.client.event.RegisterKeyMappingsEvent.BUS.addListener(
+                EndReverieKeyBinds::register);
             // 代行者之剑：快捷栏上方的三段式蓄力条（参考马匹跳跃条）。
             // 必须在 mod 构造期登记：ForgeLayeredDraw.init 在 Gui 构造时就会触发 AddGuiOverlayLayersEvent 解析图层顺序，
             // 这早于 FMLClientSetupEvent，登记晚了会收不到事件（蓄力条不显示）。
