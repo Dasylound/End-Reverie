@@ -15,20 +15,22 @@ import net.minecraft.world.item.ItemStack;
  * 银发电机菜单：
  * - 上方一排 9 个电池槽位，只收银质电池（石像鬼之核制银质电池）；
  * - 下方为标准玩家背包与快捷栏；
- * - 2 个数据槽向客户端同步电池剩余总能量 / 总容量，供界面绘制能量条。
+ * - 3 个数据槽向客户端同步当前供能源剩余能量 / 容量上限 / 供能源模式，
+ *   供界面绘制能量条（高炉、转换器、电池三种来源都能看到能量）。
  */
 public class SilverGeneratorMenu extends AbstractContainerMenu {
     private final Container container;
     private final DataSlot energySlot;
     private final DataSlot maxEnergySlot;
+    private final DataSlot modeSlot;
 
     public SilverGeneratorMenu(int containerId, Inventory inventory) {
         this(containerId, inventory, new SimpleContainer(SilverGeneratorBlockEntity.BATTERY_SLOTS),
             new ContainerData() {
-                private final int[] values = new int[2];
+                private final int[] values = new int[3];
                 @Override public int get(int index) { return values[index]; }
                 @Override public void set(int index, int value) { values[index] = value; }
-                @Override public int getCount() { return 2; }
+                @Override public int getCount() { return 3; }
             });
     }
 
@@ -64,8 +66,13 @@ public class SilverGeneratorMenu extends AbstractContainerMenu {
             @Override public int get() { return data.get(1); }
             @Override public void set(int value) { data.set(1, value); }
         };
+        this.modeSlot = new DataSlot() {
+            @Override public int get() { return data.get(2); }
+            @Override public void set(int value) { data.set(2, value); }
+        };
         this.addDataSlot(this.energySlot);
         this.addDataSlot(this.maxEnergySlot);
+        this.addDataSlot(this.modeSlot);
     }
 
     /** 机内电池剩余总能量。 */
@@ -78,6 +85,11 @@ public class SilverGeneratorMenu extends AbstractContainerMenu {
         int max = this.maxEnergySlot.get();
         return max > 0 ? max
             : SilverGeneratorBlockEntity.BATTERY_SLOTS * io.github.dasylound.end_reverie.item.SilverBatteryItem.CAPACITY;
+    }
+
+    /** 当前供能源模式（0=未供能，1=高炉，2=转换器，3=电池）。 */
+    public int getMode() {
+        return this.modeSlot.get();
     }
 
     public float getEnergyProgress() {

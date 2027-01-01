@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.resources.Identifier;
@@ -67,20 +68,55 @@ public class SilverGeneratorBlockEntity extends BlockEntity implements MenuProvi
     /** 机内电池槽位：只放银质电池。 */
     private final ItemStack[] batteries = new ItemStack[BATTERY_SLOTS];
 
-    /** 给 GUI 同步的数据：0 = 电池剩余总能量，1 = 电池总容量上限 */
+    /** 给 GUI 同步的数据：0 = 当前供能源能量，1 = 当前供能源容量上限，2 = 供能源模式 */
     public final ContainerData dataAccess = new ContainerData() {
         @Override public int get(int index) {
             return switch (index) {
-                case 0 -> totalBatteryEnergy();
-                case 1 -> BATTERY_SLOTS * SilverBatteryItem.CAPACITY;
+                case 0 -> currentEnergy();
+                case 1 -> currentMax();
+                case 2 -> currentMode();
                 default -> 0;
             };
         }
         @Override public void set(int index, int value) { }
         @Override public int getCount() {
-            return 2;
+            return 3;
         }
     };
+
+    /** 供能源模式：0 = 未供能，1 = 高炉燃料，2 = 龙息转换器，3 = 机内电池。 */
+    public static final int MODE_IDLE = 0;
+    public static final int MODE_FURNACE = 1;
+    public static final int MODE_CONVERTER = 2;
+    public static final int MODE_BATTERY = 3;
+
+    /** 当前供能源模式（按 lastFuelId 判定，与 tick 的分支保持一致）。 */
+    public int currentMode() {
+        if (SILVER_ENERGY_FUEL_ID.equals(lastFuelId)) return MODE_CONVERTER;
+        if (SILVER_BATTERY_FUEL_ID.equals(lastFuelId)) return MODE_BATTERY;
+        if (!lastFuelId.isEmpty()) return MODE_FURNACE;
+        return MODE_IDLE;
+    }
+
+    /** 当前供能源剩余能量：转换器=机内缓冲，电池=电池总能量，高炉=剩余燃烧 tick。 */
+    public int currentEnergy() {
+        return switch (currentMode()) {
+            case MODE_CONVERTER -> silverBuffer;
+            case MODE_BATTERY -> totalBatteryEnergy();
+            case MODE_FURNACE -> Math.max(0, remainingTicks);
+            default -> 0;
+        };
+    }
+
+    /** 当前供能源容量上限：转换器=缓冲上限，电池=9×单节容量，高炉=本次总时长。 */
+    public int currentMax() {
+        return switch (currentMode()) {
+            case MODE_CONVERTER -> SILVER_ENERGY_DRAW;
+            case MODE_BATTERY -> BATTERY_SLOTS * SilverBatteryItem.CAPACITY;
+            case MODE_FURNACE -> Math.max(0, totalTicks);
+            default -> 0;
+        };
+    }
 
     public SilverGeneratorBlockEntity(BlockPos pos, BlockState state) {
         super(EndReverie.SILVER_GENERATOR_BE_TYPE.get(), pos, state);
@@ -197,6 +233,12 @@ public class SilverGeneratorBlockEntity extends BlockEntity implements MenuProvi
         if (signal != be.lastSignal) {
             be.lastSignal = signal;
             level.updateNeighborsAt(pos, state.getBlock());
+        }
+
+        // 供能中（输出信号 > 0）时点亮方块：LIT 状态带来发光与点亮贴图
+        boolean active = signal > 0;
+        if (state.getValue(SilverGeneratorBlock.LIT) != active) {
+            level.setBlock(pos, state.setValue(SilverGeneratorBlock.LIT, active), Block.UPDATE_CLIENTS);
         }
     }
 

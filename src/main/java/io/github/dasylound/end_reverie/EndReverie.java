@@ -1403,6 +1403,8 @@ public final class EndReverie {
             .strength(3.0F, 6.0F)
             .sound(SoundType.METAL)
             .requiresCorrectToolForDrops()
+            // 供能中点亮（LIT）：像点亮的高炉一样发光
+            .lightLevel(state -> state.getValue(SilverGeneratorBlock.LIT) ? 13 : 0)
         )
     );
     public static final RegistryObject<Item> SILVER_GENERATOR_ITEM = ITEMS.register("silver_generator",

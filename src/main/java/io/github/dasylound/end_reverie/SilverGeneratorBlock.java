@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -37,10 +38,14 @@ import javax.annotation.Nullable;
 public class SilverGeneratorBlock extends BaseEntityBlock {
     public static final MapCodec<SilverGeneratorBlock> CODEC = simpleCodec(SilverGeneratorBlock::new);
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /** 供能中点亮（发光 + 点亮贴图）：输出信号 > 0 时为 true。 */
+    public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
     public SilverGeneratorBlock(Properties properties) {
         super(properties);
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+        this.registerDefaultState(this.stateDefinition.any()
+            .setValue(FACING, Direction.NORTH)
+            .setValue(LIT, Boolean.FALSE));
     }
 
     @Override
@@ -50,7 +55,7 @@ public class SilverGeneratorBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, LIT);
     }
 
     @Override
