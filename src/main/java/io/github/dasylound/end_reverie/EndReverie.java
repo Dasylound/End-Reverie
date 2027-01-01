@@ -2421,6 +2421,8 @@ public final class EndReverie {
                 acceptItem(output, HEAVY_CHESTPLATE);
                 acceptItem(output, HEAVY_LEGGINGS);
                 acceptItem(output, HEAVY_BOOTS);
+                // 冰原皇冠（免疫冻伤）
+                acceptItem(output, ICE_CROWN);
                 // 渊海重弓、弹反长钺
                 acceptItem(output, ABYSSAL_HEAVY_BOW);
                 acceptItem(output, PARRY_HALBERD);
@@ -2497,7 +2499,14 @@ public final class EndReverie {
                 acceptItem(output, BLACKWOOD_TRAPDOOR_ITEM);
                 acceptItem(output, BLACKWOOD_INGOT);
                 acceptItem(output, BLACKWOOD_PILL);
+                // 冰雪城堡与冰原方块
+                acceptItem(output, CASTLE_ICE_ITEM);
+                acceptItem(output, HEART_ICE_ITEM);
+                acceptItem(output, ICE_CHANDELIER_ITEM);
+                acceptItem(output, ICE_WALL_LAMP_ITEM);
                 // 刷怪蛋
+                acceptItem(output, ICE_QUEEN_SPAWN_EGG);
+                acceptItem(output, DESPAIR_ICE_SCULPTURE_SPAWN_EGG);
                 acceptItem(output, LOWER_VAMPIRE_SPAWN_EGG);
                 acceptItem(output, ADVANCED_VAMPIRE_SPAWN_EGG);
                 acceptItem(output, GARGOYLE_SPAWN_EGG);
