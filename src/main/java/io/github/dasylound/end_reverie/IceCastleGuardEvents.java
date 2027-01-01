@@ -168,21 +168,22 @@ public final class IceCastleGuardEvents {
 
     /**
      * 兜底：戴着冰原皇冠时取消一切「冰冻」类型伤害（原版冻伤、指令或其它模组的冻结伤害）。
-     * Forge 1.21.11 的 CancellableEventBus 以 Predicate 返回值决定是否放行，false 表示取消。
+     * Forge 1.21.11 的 CancellableEventBus 以 Predicate 返回值决定是否取消：返回 true = 取消事件，
+     * 返回 false = 放行（不干涉）。未戴皇冠时必须返回 false，否则会取消全世界的所有伤害。
      */
     public static boolean onLivingAttack(LivingAttackEvent event) {
         LivingEntity entity = event.getEntity();
         if (entity.level().isClientSide() || !IceCrownItem.isWornBy(entity)) {
-            return true;
+            return false;
         }
         DamageSource source = event.getSource();
         if (source.is(DamageTypeTags.IS_FREEZING) || "freeze".equals(source.getMsgId())) {
             if (entity.getTicksFrozen() > 0) {
                 entity.setTicksFrozen(0);
             }
-            return false;
+            return true;
         }
-        return true;
+        return false;
     }
 
     /** 旧存档补灯检查间隔：每 40 tick 看一次是否有玩家站在宫殿里 */
