@@ -382,5 +382,12 @@
   "item.end_reverie.broken_final_ochre_thunder_blade": "Broken Worldcleaver Blade",
   "effect.end_reverie.final_blade_resonance": "Dragonblade Resonance",
   "effect.end_reverie.final_blade_burn": "Final Dragonbreath Burn",
-  "message.end_reverie.final_blade_repair": "Place the Broken Worldcleaver Blade at the center of the Reverie Terminal with two End Dragon Crystals in any two surrounding slots"
+  "message.end_reverie.final_blade_repair": "Place the Broken Worldcleaver Blade at the center of the Reverie Terminal with two End Dragon Crystals in any two surrounding slots",
+  "item.end_reverie.silver_battery": "Gargoyle Core Silver Battery",
+  "container.end_reverie.silver_generator": "Silver Generator",
+  "gui.end_reverie.silver_generator.battery_energy": "Silver Energy (Batteries)",
+  "tooltip.end_reverie.silver_battery.1": "Stores 600 silver energy: 1 point powers the Silver Generator for 1 tick (a full battery lasts 30 seconds)",
+  "tooltip.end_reverie.silver_battery.2": "Hold this battery and right-click a Blast Furnace or Dragon Breath Silver Converter to charge it (Shift+right-click opens the block as usual)",
+  "tooltip.end_reverie.silver_battery.3": "Place charged batteries into the Silver Generator GUI's 9 battery slots: powers the generator at 1 point/tick when neither a Blast Furnace nor a Converter is attached",
+  "tooltip.end_reverie.silver_battery.stored": "Stored energy: %s / %s"
 }

@@ -1412,6 +1412,18 @@ public final class EndReverie {
         BLOCK_ENTITY_TYPES.register("silver_generator",
             () -> new BlockEntityType<>(SilverGeneratorBlockEntity::new, Set.of(SILVER_GENERATOR.get()))
         );
+    public static final RegistryObject<net.minecraft.world.inventory.MenuType<SilverGeneratorMenu>> SILVER_GENERATOR_MENU =
+        MENU_TYPES.register("silver_generator",
+            () -> new net.minecraft.world.inventory.MenuType<>(
+                SilverGeneratorMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS)
+        );
+
+    // ==================== 石像鬼之核制银质电池（银质能量储存）====================
+    // 手持右键高炉/转换器充电；放进银发电机 GUI 的 9 个电池槽位供能。
+    public static final RegistryObject<Item> SILVER_BATTERY = ITEMS.register("silver_battery",
+        () -> new io.github.dasylound.end_reverie.item.SilverBatteryItem(
+            new Item.Properties().setId(ITEMS.key("silver_battery")).stacksTo(16))
+    );
 
     // ==================== 龙息银质信号源转换器（红石器）====================
     // 把龙息（机器被龙息云覆盖，或左侧能源槽放入龙息瓶）转化为银质能量，
@@ -2327,6 +2339,7 @@ public final class EndReverie {
                 acceptItem(output, QUENCH_TABLE_ITEM);
                 acceptItem(output, MORTAR_ITEM);
                 acceptItem(output, SILVER_GENERATOR_ITEM);
+                acceptItem(output, SILVER_BATTERY);
                 acceptItem(output, DRAGON_BREATH_SILVER_CONVERTER_ITEM);
                 acceptItem(output, REDSTONE_BLOCKER_ITEM);
                 acceptItem(output, END_STONE_GATE_ITEM);
@@ -3122,6 +3135,10 @@ public final class EndReverie {
                 // 龙息银质信号源转换器 GUI
                 net.minecraft.client.gui.screens.MenuScreens.register(
                     DRAGON_BREATH_SILVER_CONVERTER_MENU.get(), DragonBreathSilverConverterScreen::new);
+
+                // 银发电机 GUI（电池槽位）
+                net.minecraft.client.gui.screens.MenuScreens.register(
+                    SILVER_GENERATOR_MENU.get(), SilverGeneratorScreen::new);
 
                 // 冰雪女皇交易 GUI
                 net.minecraft.client.gui.screens.MenuScreens.register(

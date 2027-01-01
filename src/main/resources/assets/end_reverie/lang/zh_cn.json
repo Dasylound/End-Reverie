@@ -382,5 +382,12 @@
   "item.end_reverie.broken_final_ochre_thunder_blade": "破损的裁世之刃",
   "effect.end_reverie.final_blade_resonance": "龙刃和鸣",
   "effect.end_reverie.final_blade_burn": "终末龙息灼烧",
-  "message.end_reverie.final_blade_repair": "将破损的裁世之刃放在终极合成台中心，并在周围一圈任意两格摆放终焉龙晶即可修复"
+  "message.end_reverie.final_blade_repair": "将破损的裁世之刃放在终极合成台中心，并在周围一圈任意两格摆放终焉龙晶即可修复",
+  "item.end_reverie.silver_battery": "石像鬼之核制银质电池",
+  "container.end_reverie.silver_generator": "银发电机",
+  "gui.end_reverie.silver_generator.battery_energy": "银质能量（电池）",
+  "tooltip.end_reverie.silver_battery.1": "可储存 600 点银质能量：1 点 = 银发电机供能 1 tick（一满电池可供能 30 秒）",
+  "tooltip.end_reverie.silver_battery.2": "手持本电池右键高炉或龙息银质信号源转换器即可充电（Shift+右键照常打开方块界面）",
+  "tooltip.end_reverie.silver_battery.3": "充满的电池放进银发电机 GUI 的 9 个电池槽位：高炉与转换器都不在场时按 1 点/tick 自动供能",
+  "tooltip.end_reverie.silver_battery.stored": "当前电量：%s / %s"
 }

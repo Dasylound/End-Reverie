@@ -42,7 +42,8 @@
     "DragonBreathStackMixin",
     "FinalBladeDurabilityMixin",
     "DragonBladeRestraintMixin",
-    "ServerPlayerGameModeUseItemOnMixin"
+    "ServerPlayerGameModeUseItemOnMixin",
+    "AbstractFurnaceMixin"
   ],
   "client": [
     "SilverFoilMixin",

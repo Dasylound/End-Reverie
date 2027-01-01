@@ -1,7 +1,14 @@
 package io.github.dasylound.end_reverie;
 
+import io.github.dasylound.end_reverie.item.SilverBatteryItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.Container;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -17,9 +24,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.entity.FuelValues;
 
 /**
- * 银发电机的方块实体：读取贴着的燃料来源，按时长输出递减的红石模拟信号。
+ * 银发电机的方块实体：读取贴着的燃料来源或机内电池，按时长输出红石模拟信号。
  *
- * 两种燃料来源：
+ * 三种燃料来源（按优先级）：
  * 1) 橙红面（FACING）正对高炉：读高炉燃料槽（槽位 1），总时长 = 该燃料原版燃烧 tick × 1.5
  *    （煤 1600×1.5=2400 tick=2 分钟）；信号强度 = 剩余 tick / 总 tick × 15。
  * 2) 橙红面正对「龙息银质信号源转换器」：以 1 点银质能量 = 1 tick 供能的速率持续抽取，
@@ -27,20 +34,29 @@ import net.minecraft.world.level.block.entity.FuelValues;
  *    （无论是存的、投瓶补的，还是被龙息覆盖时每 tick 缓慢充的），缓冲会立刻补满并
  *    持续输出满强度 15 的红石信号，不会因分批抽取而出现信号断续；转换器耗尽后缓冲
  *    再平滑递减到 0。
+ * 3) 机内电池槽位（GUI 里 9 格，只收银质电池）：前两者都不在场时，每 tick 从电池
+ *    抽取 1 点银质能量供能；信号强度 = 电池剩余总能量 / 单节电池满容量 × 15（多节
+ *    同时供电时可长时间保持满强度）。
  *
  * 高炉模式下中途取出燃料，本次倒计时照常走完（不因燃料消失清零）；
  * 燃料种类变化，或倒计时归零后燃料槽仍有燃料（补煤 / 高炉持续燃烧）时重新计时。
  */
-public class SilverGeneratorBlockEntity extends BlockEntity {
+public class SilverGeneratorBlockEntity extends BlockEntity implements MenuProvider, Container {
     private static final int FUEL_SLOT = 1;                 // AbstractFurnaceBlockEntity.SLOT_FUEL
     private static final String NBT_REMAINING = "remaining";
     private static final String NBT_TOTAL = "total";
     private static final String NBT_LAST_FUEL = "lastFuel";
     private static final String NBT_SILVER_BUFFER = "SilverBuffer";
+    private static final String NBT_BATTERIES = "Batteries";
     /** 银质能量缓冲上限（tick），与煤在发电机里的时长一致；1 点银质能量 = 1 tick 供能。 */
     private static final int SILVER_ENERGY_DRAW = 2400;
     /** 银质能量燃料的内部标识，用于与高炉燃料区分开、切回高炉时能重新计时。 */
     private static final String SILVER_ENERGY_FUEL_ID = "end_reverie:silver_energy";
+    /** 银质电池的内部燃料标识。 */
+    private static final String SILVER_BATTERY_FUEL_ID = "end_reverie:silver_battery";
+
+    /** 机内电池槽位数：GUI 里一排 9 格。 */
+    public static final int BATTERY_SLOTS = 9;
 
     private int remainingTicks = 0;   // 高炉模式：剩余 tick
     private int totalTicks = 0;       // 高炉模式：本次总时长 tick
@@ -48,8 +64,36 @@ public class SilverGeneratorBlockEntity extends BlockEntity {
     private String lastFuelId = "";   // 上次触发计时的燃料注册名（空=无）
     private int lastSignal = -1;      // 上次对外输出的强度，用于只在变化时通知比较器
 
+    /** 机内电池槽位：只放银质电池。 */
+    private final ItemStack[] batteries = new ItemStack[BATTERY_SLOTS];
+
+    /** 给 GUI 同步的数据：0 = 电池剩余总能量，1 = 电池总容量上限 */
+    public final ContainerData dataAccess = new ContainerData() {
+        @Override public int get(int index) {
+            return switch (index) {
+                case 0 -> totalBatteryEnergy();
+                case 1 -> BATTERY_SLOTS * SilverBatteryItem.CAPACITY;
+                default -> 0;
+            };
+        }
+        @Override public void set(int index, int value) { }
+        @Override public int getCount() {
+            return 2;
+        }
+    };
+
     public SilverGeneratorBlockEntity(BlockPos pos, BlockState state) {
         super(EndReverie.SILVER_GENERATOR_BE_TYPE.get(), pos, state);
+        for (int i = 0; i < BATTERY_SLOTS; i++) batteries[i] = ItemStack.EMPTY;
+    }
+
+    /** 机内电池当前储存的银质能量总和。 */
+    public int totalBatteryEnergy() {
+        int sum = 0;
+        for (ItemStack stack : batteries) {
+            if (SilverBatteryItem.isBattery(stack)) sum += SilverBatteryItem.getEnergy(stack);
+        }
+        return sum;
     }
 
     /** 给方块读比较器信号用：0~15 */
@@ -58,6 +102,12 @@ public class SilverGeneratorBlockEntity extends BlockEntity {
             if (silverBuffer <= 0) return 0;
             // 缓冲接近满时保持满信号 15，耗尽时线性降到 0
             return Math.min(15, (silverBuffer * 15 + SILVER_ENERGY_DRAW - 1) / SILVER_ENERGY_DRAW);
+        }
+        if (SILVER_BATTERY_FUEL_ID.equals(lastFuelId)) {
+            int energy = totalBatteryEnergy();
+            if (energy <= 0) return 0;
+            // 以单节满电池 600 点为满信号基准；多节电池总能量超出时保持 15
+            return Math.min(15, (energy * 15 + SilverBatteryItem.CAPACITY - 1) / SilverBatteryItem.CAPACITY);
         }
         if (totalTicks <= 0 || remainingTicks <= 0) return 0;
         return remainingTicks * 15 / totalTicks;
@@ -115,6 +165,23 @@ public class SilverGeneratorBlockEntity extends BlockEntity {
                 be.silverBuffer--;
                 be.setChanged();
             }
+        } else if (be.totalBatteryEnergy() > 0) {
+            // 模式三：机内银质电池——高炉 / 转换器都不在场时，每 tick 耗 1 点电池能量
+            if (!SILVER_BATTERY_FUEL_ID.equals(be.lastFuelId)) {
+                be.lastFuelId = SILVER_BATTERY_FUEL_ID;
+                be.remainingTicks = 0;
+                be.totalTicks = 0;
+                be.silverBuffer = 0;
+            }
+            // 从第一节还有电的电池里抽 1 点银质能量
+            for (ItemStack stack : be.batteries) {
+                int energy = SilverBatteryItem.getEnergy(stack);
+                if (energy > 0) {
+                    SilverBatteryItem.setEnergy(stack, energy - 1);
+                    break;
+                }
+            }
+            be.setChanged();
         } else if (be.remainingTicks > 0) {
             // 高炉被拆/移走：本次倒计时照常走完
             be.remainingTicks--;
@@ -141,6 +208,66 @@ public class SilverGeneratorBlockEntity extends BlockEntity {
         return id == null ? "" : id.toString();
     }
 
+    // ==================== GUI（MenuProvider）====================
+
+    @Override
+    public net.minecraft.network.chat.Component getDisplayName() {
+        return net.minecraft.network.chat.Component.translatable("container.end_reverie.silver_generator");
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
+        return new SilverGeneratorMenu(containerId, inventory, this, dataAccess);
+    }
+
+    // ==================== 电池槽位（Container）====================
+
+    @Override public int getContainerSize() { return BATTERY_SLOTS; }
+
+    @Override public boolean isEmpty() {
+        for (ItemStack s : batteries) if (!s.isEmpty()) return false;
+        return true;
+    }
+
+    @Override public ItemStack getItem(int slot) {
+        return slot >= 0 && slot < BATTERY_SLOTS ? batteries[slot] : ItemStack.EMPTY;
+    }
+
+    @Override public ItemStack removeItem(int slot, int count) {
+        if (slot < 0 || slot >= BATTERY_SLOTS) return ItemStack.EMPTY;
+        ItemStack s = batteries[slot];
+        if (s.isEmpty()) return ItemStack.EMPTY;
+        int n = Math.min(count, s.getCount());
+        ItemStack out = s.split(n);
+        if (s.isEmpty()) batteries[slot] = ItemStack.EMPTY;
+        setChanged();
+        return out;
+    }
+
+    @Override public ItemStack removeItemNoUpdate(int slot) {
+        if (slot < 0 || slot >= BATTERY_SLOTS) return ItemStack.EMPTY;
+        ItemStack s = batteries[slot];
+        batteries[slot] = ItemStack.EMPTY;
+        return s;
+    }
+
+    @Override public void setItem(int slot, ItemStack stack) {
+        if (slot < 0 || slot >= BATTERY_SLOTS) return;
+        batteries[slot] = stack;
+        setChanged();
+    }
+
+    @Override public boolean stillValid(Player player) {
+        return Container.stillValidBlockEntity(this, player);
+    }
+
+    @Override public void clearContent() {
+        for (int i = 0; i < BATTERY_SLOTS; i++) batteries[i] = ItemStack.EMPTY;
+        setChanged();
+    }
+
+    // ==================== 存档 ====================
+
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
@@ -148,6 +275,14 @@ public class SilverGeneratorBlockEntity extends BlockEntity {
         output.putInt(NBT_TOTAL, totalTicks);
         output.putInt(NBT_SILVER_BUFFER, silverBuffer);
         output.putString(NBT_LAST_FUEL, lastFuelId);
+        var list = output.childrenList(NBT_BATTERIES);
+        for (int i = 0; i < BATTERY_SLOTS; i++) {
+            if (!batteries[i].isEmpty()) {
+                var child = list.addChild();
+                child.putInt("Slot", i);
+                child.store("item", ItemStack.CODEC, batteries[i]);
+            }
+        }
     }
 
     @Override
@@ -157,5 +292,12 @@ public class SilverGeneratorBlockEntity extends BlockEntity {
         this.totalTicks = input.getIntOr(NBT_TOTAL, 0);
         this.silverBuffer = input.getIntOr(NBT_SILVER_BUFFER, 0);
         this.lastFuelId = input.getStringOr(NBT_LAST_FUEL, "");
+        for (int i = 0; i < BATTERY_SLOTS; i++) batteries[i] = ItemStack.EMPTY;
+        for (ValueInput child : input.childrenListOrEmpty(NBT_BATTERIES)) {
+            int slot = child.getIntOr("Slot", -1);
+            if (slot >= 0 && slot < BATTERY_SLOTS) {
+                batteries[slot] = child.read("item", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+            }
+        }
     }
 }
