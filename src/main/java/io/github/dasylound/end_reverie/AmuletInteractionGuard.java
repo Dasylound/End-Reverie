@@ -27,20 +27,25 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
  */
 public final class AmuletInteractionGuard {
 
-    private static final double RANGE = 20.0D;
-
     private AmuletInteractionGuard() {}
 
-    /** 客户端用：当前准星是否指向一个可交互实体。 */
-    public static boolean isInteractiveEntityHit(Level level, Player player, HitResult hit) {
-        if (hit == null || hit.getType() != HitResult.Type.ENTITY) return false;
-        return isInteractiveEntity(((EntityHitResult) hit).getEntity());
+    /** 原版空手实体交互距离（生存 3 格、创造 5 格），远处实体不应挡住斩击。 */
+    private static double reach(Player player) {
+        return Math.max(3.0D, player.entityInteractionRange());
     }
 
-    /** 服务端用：沿视线射线找最近命中，若命中可交互实体（且没被方块挡住）则返回 true。 */
+    /** 客户端用：当前准星是否指向一个交互距离内的可交互实体。 */
+    public static boolean isInteractiveEntityHit(Level level, Player player, HitResult hit) {
+        if (hit == null || hit.getType() != HitResult.Type.ENTITY) return false;
+        Entity entity = ((EntityHitResult) hit).getEntity();
+        return isInteractiveEntity(entity)
+            && player.getEyePosition().distanceToSqr(hit.getLocation()) <= reach(player) * reach(player) + 1.0D;
+    }
+
+    /** 服务端用：沿视线射线在实体交互距离内找最近命中，若命中可交互实体（且没被方块挡住）则返回 true。 */
     public static boolean hitsInteractiveEntity(Level level, Player player) {
         Vec3 start = player.getEyePosition();
-        Vec3 end = start.add(player.getLookAngle().scale(RANGE));
+        Vec3 end = start.add(player.getLookAngle().scale(reach(player)));
         BlockHitResult blockHit = level.clip(new ClipContext(start, end,
             ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
         double blockDist = blockHit.getType() == HitResult.Type.BLOCK
