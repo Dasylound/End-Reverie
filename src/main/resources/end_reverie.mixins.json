@@ -40,6 +40,8 @@
     "AbstractContainerMenuMixin",
     "LivingEntityMoFluidMixin",
     "DragonBreathStackMixin",
+    "FinalBladeDurabilityMixin",
+    "DragonBladeRestraintMixin",
     "ServerPlayerGameModeUseItemOnMixin"
   ],
   "client": [
@@ -57,7 +59,9 @@
     "PlayerHeldSwordHideMixin",
     "InventoryScreenMixin",
     "CreativeModeInventoryScreenMixin",
-    "LivingEntityRendererMixin"
+    "LivingEntityRendererMixin",
+    "FinalBladeSlashRenderMixin",
+    "FinalBladeCleaveInputMixin"
   ],
   "server": [],
   "injectors": {

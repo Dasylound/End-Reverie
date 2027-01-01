@@ -190,6 +190,11 @@ public final class EndReverie {
     // 龙族伤害（云载瞬间效果）：由原版龙息云每 20 tick 原生结算专属龙族伤害
     public static final RegistryObject<net.minecraft.world.effect.MobEffect> DRAGON_BREATH_DAMAGE =
         EFFECTS.register("dragon_breath_damage", DragonBreathDamageEffect::new);
+    // 龙炎·终末赭霆裁世：龙刃和鸣（2 秒禁操作 + 护甲 -10%）、终末龙息灼烧（3 秒 3 点/秒）
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> FINAL_BLADE_RESONANCE =
+        EFFECTS.register("final_blade_resonance", FinalBladeResonanceEffect::new);
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> FINAL_BLADE_BURN =
+        EFFECTS.register("final_blade_burn", FinalBladeBurnEffect::new);
     public static final RegistryObject<net.minecraft.world.item.alchemy.Potion> ROOT_POTION =
         POTIONS.register("root_potion", () -> new net.minecraft.world.item.alchemy.Potion(
             "end_reverie.root_potion",
@@ -1191,6 +1196,22 @@ public final class EndReverie {
                 .sword(ToolMaterial.NETHERITE, 9.0F, -2.0F) // 玩家基础 1 + 9 = 10，双击
                 .durability(10000)
                 .fireResistant()
+        ));
+    // 龙炎·终末赭霆裁世：四色名、两颗绑定终焉龙晶、左键天罚/下蹲格挡/右键三向岩浆地刺/拒死回归
+    public static final RegistryObject<Item> FINAL_OCHRE_THUNDER_BLADE =
+        ITEMS.register("final_ochre_thunder_blade",
+        () -> new io.github.dasylound.end_reverie.item.FinalOchreThunderBladeItem(
+            new Item.Properties().setId(ITEMS.key("final_ochre_thunder_blade"))
+                .sword(ToolMaterial.NETHERITE, 14.0F, -2.4F) // 玩家基础 1 + 14 = 15
+                .durability(20000)
+                .fireResistant()
+        ));
+    // 两颗终焉龙晶耗尽后裁世之刃破损形态，需放终极合成台并用 2 颗终焉龙晶修复
+    public static final RegistryObject<Item> BROKEN_FINAL_OCHRE_THUNDER_BLADE =
+        ITEMS.register("broken_final_ochre_thunder_blade",
+        () -> new Item(new Item.Properties().setId(ITEMS.key("broken_final_ochre_thunder_blade"))
+            .durability(20000)
+            .fireResistant()
         ));
     public static final RegistryObject<EntityType<DragonBreathBoltEntity>> DRAGON_BREATH_BOLT =
         ENTITY_TYPES.register("dragon_breath_bolt",
@@ -2401,6 +2422,12 @@ public final class EndReverie {
                 // 龙息剑与龙息鳞刃·孪生恐惧
                 acceptItem(output, DRAGON_BREATH_SWORD);
                 acceptItem(output, DRAGON_BREATH_SCALE_BLADE_TWIN_TERROR);
+                // 龙炎·终末赭霆裁世与破损的裁世之刃
+                // 创造栏直接给出绑定两颗终焉龙晶的满状态，避免裸物品无龙晶导致机制全哑
+                if (FINAL_OCHRE_THUNDER_BLADE.isPresent()) {
+                    output.accept(io.github.dasylound.end_reverie.item.FinalOchreThunderBladeItem.createFull());
+                }
+                acceptItem(output, BROKEN_FINAL_OCHRE_THUNDER_BLADE);
                 // 龙息模板与龙息合金装
                 acceptItem(output, DRAGON_BREATH_TEMPLATE);
                 acceptItem(output, DRAGON_BREATH_HELMET);
@@ -2520,6 +2547,8 @@ public final class EndReverie {
         IceQueenTradeNetwork.register();
         // 冰原皇冠召唤暴风雪（潜行 + 空手右键空气）的客户端→服务端网络通道
         IceCrownNetwork.register();
+        // 裁世之刃右键地刺 → 左键大范围一刀斩碎的客户端→服务端请求通道
+        FinalBladeNetwork.register();
 
         // Register the commonSetup method for modloading
         FMLCommonSetupEvent.getBus(modBusGroup).addListener(this::commonSetup);
@@ -2692,6 +2721,21 @@ public final class EndReverie {
         net.minecraftforge.event.entity.living.MobEffectEvent.Remove.BUS.addListener(
             (java.util.function.Predicate<net.minecraftforge.event.entity.living.MobEffectEvent.Remove>)
                 TwinTerrorEvents::onEffectRemove);
+        // 龙炎·终末赭霆裁世：左键天罚、下蹲格挡、右键三向岩浆地刺、拒死回归与主场优势
+        LivingHurtEvent.BUS.addListener(
+            (java.util.function.Predicate<LivingHurtEvent>) FinalBladeEvents::onLivingHurt);
+        net.minecraftforge.event.entity.living.LivingAttackEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingAttackEvent>)
+                FinalBladeEvents::onLivingAttack);
+        LivingDeathEvent.BUS.addListener(
+            (java.util.function.Predicate<LivingDeathEvent>) FinalBladeEvents::onLivingDeath);
+        net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(FinalBladeEvents::onPlayerTick);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(FinalBladeEvents::onLevelTick);
+        net.minecraftforge.event.entity.living.MobEffectEvent.Remove.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.MobEffectEvent.Remove>)
+                FinalBladeEvents::onEffectRemove);
+        net.minecraftforge.event.entity.living.MobEffectEvent.Expired.BUS.addListener(
+            FinalBladeEvents::onEffectExpired);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(WitheredClawEvents::onPlayerTick);
         net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(WitheredClawEvents::onLivingTick);
         PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(WitheredClawEvents::onLogout);
