@@ -196,37 +196,45 @@ public final class DragonMeshFactory {
         }
     }
 
-    /** 宽展蝠翼：加粗翼骨、加宽翼膜、三根翼尖骨爪。 */
+    private static final float WING_ROOT_X = 14.0F;
+    private static final float WING_LENGTH = 60.0F;
+    private static final float WING_TIP_LENGTH = 62.0F;
+
+    /**
+     * 宽展蝠翼：加粗翼骨、加宽翼膜、三根翼尖骨爪。
+     * 原版约定：left_wing 轴心在 +X、翼面从轴心向 +X 伸出；right_wing 轴心在 -X、翼面向 -X 伸出。
+     * （原版动画里 rightWing 的旋转直接取 leftWing 的相反数，两侧必须朝相反方向展开才会对称扇动。）
+     */
     private static void addDragonWings(PartDefinition body) {
         for (int side = -1; side <= 1; side += 2) {
-            String tag = side < 0 ? "left" : "right";
-            PartDefinition wing = body.addOrReplaceChild(tag + "_wing",
-                CubeListBuilder.create()
-                    .texOffs(112, 88).addBox(0.0F, -5.0F, -5.0F, 60.0F, 10.0F, 10.0F,
-                        CubeDeformation.NONE, 1.0F, 1.0F)
-                    .texOffs(220, 53).addBox(0.0F, 0.0F, 2.0F, 60.0F, 0.0F, 66.0F,
-                        CubeDeformation.NONE, 1.0F, 1.0F)
-                    .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(46.0F, -8.0F, -4.0F, 3.0F, 5.0F, 3.0F,
-                        CubeDeformation.NONE, 1.0F, 1.0F),
-                PartPose.offset(side * 14.0F, 2.0F, -6.0F));
+            boolean left = side < 0;
+            String tag = left ? "left" : "right";
+            float dir = left ? 1.0F : -1.0F;
 
-            wing.addOrReplaceChild(tag + "_wing_tip",
-                CubeListBuilder.create()
-                    .texOffs(112, 136).addBox(0.0F, -3.0F, -3.0F, 62.0F, 6.0F, 6.0F,
-                        CubeDeformation.NONE, 1.0F, 1.0F)
-                    .texOffs(220, 53).addBox(0.0F, 0.0F, 2.0F, 62.0F, 0.0F, 70.0F,
-                        CubeDeformation.NONE, 1.0F, 1.0F)
-                    // 三根翼爪骨棘
-                    .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(58.0F, -6.0F, -1.0F, 7.0F, 2.0F, 2.2F,
-                        CubeDeformation.NONE, 1.0F, 1.0F)
-                    .texOffs(UV_SPINE_U, UV_SPINE_V).addBox(63.0F, -10.0F, -0.8F, 2.2F, 5.0F, 1.8F,
-                        CubeDeformation.NONE, 1.0F, 1.0F)
-                    .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(56.0F, 1.0F, 8.0F, 6.0F, 1.6F, 2.0F,
-                        CubeDeformation.NONE, 1.0F, 1.0F)
-                    .texOffs(UV_CLAW_U, UV_CLAW_V).addBox(54.0F, 1.0F, 20.0F, 5.0F, 1.4F, 1.8F,
-                        CubeDeformation.NONE, 1.0F, 1.0F),
-                PartPose.offset(60.0F, 0.0F, 0.0F));
+            CubeListBuilder wingBoxes = CubeListBuilder.create();
+            addWingBox(wingBoxes, dir, 0.0F, -5.0F, -5.0F, WING_LENGTH, 10.0F, 10.0F, 112, 88);
+            addWingBox(wingBoxes, dir, 0.0F, 0.0F, 2.0F, WING_LENGTH, 0.0F, 66.0F, 220, 53);
+            addWingBox(wingBoxes, dir, 46.0F, -8.0F, -4.0F, 3.0F, 5.0F, 3.0F, UV_CLAW_U, UV_CLAW_V);
+            PartDefinition wing = body.addOrReplaceChild(tag + "_wing", wingBoxes,
+                PartPose.offset(dir * WING_ROOT_X, 2.0F, -6.0F));
+
+            CubeListBuilder tipBoxes = CubeListBuilder.create();
+            addWingBox(tipBoxes, dir, 0.0F, -3.0F, -3.0F, WING_TIP_LENGTH, 6.0F, 6.0F, 112, 136);
+            addWingBox(tipBoxes, dir, 0.0F, 0.0F, 2.0F, WING_TIP_LENGTH, 0.0F, 70.0F, 220, 53);
+            addWingBox(tipBoxes, dir, 58.0F, -6.0F, -1.0F, 7.0F, 2.0F, 2.2F, UV_CLAW_U, UV_CLAW_V);
+            addWingBox(tipBoxes, dir, 63.0F, -10.0F, -0.8F, 2.2F, 5.0F, 1.8F, UV_SPINE_U, UV_SPINE_V);
+            addWingBox(tipBoxes, dir, 56.0F, 1.0F, 8.0F, 6.0F, 1.6F, 2.0F, UV_CLAW_U, UV_CLAW_V);
+            addWingBox(tipBoxes, dir, 54.0F, 1.0F, 20.0F, 5.0F, 1.4F, 1.8F, UV_CLAW_U, UV_CLAW_V);
+            wing.addOrReplaceChild(tag + "_wing_tip", tipBoxes,
+                PartPose.offset(dir * WING_LENGTH, 0.0F, 0.0F));
         }
+    }
+
+    /** 按方向镜像的立方体：dir=+1 从 x 向 +X 延伸，dir=-1 镜像到 -X 一侧（x 为距轴心的偏移）。 */
+    private static void addWingBox(CubeListBuilder builder, float dir, float x, float y, float z,
+                                   float w, float h, float d, int u, int v) {
+        float bx = dir > 0 ? x : -x - w;
+        builder.texOffs(u, v).addBox(bx, y, z, w, h, d, CubeDeformation.NONE, 1.0F, 1.0F);
     }
 
     /** 粗壮四肢与三趾龙爪（保持原版骨节名称与姿态）。 */

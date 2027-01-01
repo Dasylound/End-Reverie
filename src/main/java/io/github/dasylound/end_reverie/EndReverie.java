@@ -190,6 +190,9 @@ public final class EndReverie {
     // 龙族伤害（云载瞬间效果）：由原版龙息云每 20 tick 原生结算专属龙族伤害
     public static final RegistryObject<net.minecraft.world.effect.MobEffect> DRAGON_BREATH_DAMAGE =
         EFFECTS.register("dragon_breath_damage", DragonBreathDamageEffect::new);
+    // 脆化：每级使受到的伤害增加 2（护甲之后结算），可被抗性提升减伤；末影龙 p1 龙威随机施加
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> BRITTLE =
+        EFFECTS.register("brittle", BrittleEffect::new);
     // 龙炎·终末赭霆裁世：龙刃和鸣（2 秒禁操作 + 护甲 -10%）、终末龙息灼烧（3 秒 3 点/秒）
     public static final RegistryObject<net.minecraft.world.effect.MobEffect> FINAL_BLADE_RESONANCE =
         EFFECTS.register("final_blade_resonance", FinalBladeResonanceEffect::new);
@@ -2797,6 +2800,10 @@ public final class EndReverie {
             (java.util.function.Predicate<EntityJoinLevelEvent>) GuardianEvents::onEntityJoin);
         // 末影龙出场时在龙周围补足 2 只末影守卫
         EntityJoinLevelEvent.BUS.addListener(EnderGuardianSpawnEvents::onEntityJoin);
+        // 末影龙分阶段战斗：脆化额外伤害（每级 +2，抗性提升可减免）、龙牙尖刺队列推进
+        LivingDamageEvent.BUS.addListener(DragonPhaseCombat::onLivingDamage);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(
+            DragonPhaseCombat::onLevelTick);
         // 绯菌岩 / 绯菌 / 睡菌 / 幕：死亡蔓延、末影类远离与吸引、剑适宜采集、龙息瓶舀幕
         LivingDeathEvent.BUS.addListener(FungusEvents::onLivingDeath);
         BlockEvent.BreakEvent.BUS.addListener(FungusEvents::onFungusBroken);
