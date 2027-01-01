@@ -191,7 +191,7 @@
       "method:renderItem": "renderItem"
     },
     "BlastFurnaceBatteryChargeMixin": {
-      "method:useItemOn": "useItemOn"
+      "method:useWithoutItem": "useWithoutItem"
     },
     "AbstractFurnaceMixin": {
       "field:litTimeRemaining": "litTimeRemaining"
