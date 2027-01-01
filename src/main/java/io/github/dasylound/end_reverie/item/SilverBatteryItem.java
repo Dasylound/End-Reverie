@@ -64,6 +64,49 @@ public class SilverBatteryItem extends Item {
             tag -> tag.putInt(TAG_ENERGY, Math.max(0, Math.min(CAPACITY, energy))));
     }
 
+    // ==================== 充电助手（方块侧拦截用） ====================
+    // 方块的 useItemOn 会先于物品 useOn 消费右键（打开界面），因此手持电池充电
+    // 由转换器方块与高炉 Mixin 在方块侧调用这些助手完成。
+
+    /**
+     * 手持电池且非潜行、电量未满：这次右键应被视为「充电动作」。
+     * 客户端据此消费右键、不打开方块界面；服务端若实际没充到能量，仍会另行打开界面。
+     */
+    public static boolean wantsCharge(Player player, ItemStack stack) {
+        return player != null && !player.isShiftKeyDown()
+            && isBattery(stack) && getEnergy(stack) < CAPACITY;
+    }
+
+    /** 从龙息银质信号源转换器给电池充电，返回实际充入的点数（0 = 没充到）。 */
+    public static int chargeFromConverter(ItemStack stack, DragonBreathSilverConverterBlockEntity converter) {
+        int free = CAPACITY - getEnergy(stack);
+        if (free <= 0) return 0;
+        int gained = converter.extractSilverEnergy(free);
+        if (gained > 0) setEnergy(stack, getEnergy(stack) + gained);
+        return gained;
+    }
+
+    /** 从正在燃烧的高炉抽走剩余燃料时间给电池充电（燃烧 tick × 1.5 折算），返回实际充入点数。 */
+    public static int chargeFromFurnace(ItemStack stack, AbstractFurnaceBlockEntity furnace) {
+        int free = CAPACITY - getEnergy(stack);
+        if (free <= 0) return 0;
+        AbstractFurnaceAccessor accessor = (AbstractFurnaceAccessor) furnace;
+        int lit = accessor.endReverie$getLitTimeRemaining();
+        if (lit <= 0) return 0;
+        // 需要抽走的燃烧 tick = ⌈free / 1.5⌉；换算回银质能量时截断到剩余容量
+        int take = Math.min(lit, (free * 2 + 2) / 3);
+        int gained = Math.min(free, take * 3 / 2);
+        accessor.endReverie$setLitTimeRemaining(lit - take);
+        if (gained > 0) setEnergy(stack, getEnergy(stack) + gained);
+        return gained;
+    }
+
+    /** 充电成功音效。 */
+    public static void playChargeSound(Level level, BlockPos pos) {
+        level.playSound(null, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
+            SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.7F, 1.3F);
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
@@ -80,26 +123,11 @@ public class SilverBatteryItem extends Item {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
 
         ItemStack stack = context.getItemInHand();
-        int free = CAPACITY - getEnergy(stack);
-        int gained = 0;
-        if (isConverter) {
-            if (free > 0) {
-                gained = ((DragonBreathSilverConverterBlockEntity) be).extractSilverEnergy(free);
-            }
-        } else {
-            AbstractFurnaceAccessor furnace = (AbstractFurnaceAccessor) be;
-            int lit = furnace.endReverie$getLitTimeRemaining();
-            if (lit > 0 && free > 0) {
-                // 需要抽走的燃烧 tick = ⌈free / 1.5⌉；换算回银质能量时截断到剩余容量
-                int take = Math.min(lit, (free * 2 + 2) / 3);
-                gained = Math.min(free, take * 3 / 2);
-                furnace.endReverie$setLitTimeRemaining(lit - take);
-            }
-        }
+        int gained = isConverter
+            ? chargeFromConverter(stack, (DragonBreathSilverConverterBlockEntity) be)
+            : chargeFromFurnace(stack, (AbstractFurnaceBlockEntity) be);
         if (gained <= 0) return InteractionResult.PASS;
-        setEnergy(stack, getEnergy(stack) + gained);
-        level.playSound(null, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
-            SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.7F, 1.3F);
+        playChargeSound(level, pos);
         return InteractionResult.SUCCESS;
     }
 

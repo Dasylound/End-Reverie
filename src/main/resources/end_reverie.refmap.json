@@ -190,6 +190,9 @@
     "FinalBladeSlashRenderMixin": {
       "method:renderItem": "renderItem"
     },
+    "BlastFurnaceBatteryChargeMixin": {
+      "method:useItemOn": "useItemOn"
+    },
     "AbstractFurnaceMixin": {
       "field:litTimeRemaining": "litTimeRemaining"
     }
