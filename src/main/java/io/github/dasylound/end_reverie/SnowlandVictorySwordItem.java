@@ -49,8 +49,6 @@ public class SnowlandVictorySwordItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.translatable("item.end_reverie.snowland_victory_sword.short")
-            .withStyle(ChatFormatting.AQUA));
         tooltip.accept(Component.translatable("tooltip.end_reverie.snowland_victory_sword.1")
             .withStyle(ChatFormatting.AQUA));
         tooltip.accept(Component.translatable("tooltip.end_reverie.snowland_victory_sword.2")

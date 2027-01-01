@@ -202,6 +202,10 @@ public class IceQueenEntity extends PathfinderMob {
             if (attacker instanceof LivingEntity living && living != this
                 && !living.getTags().contains(SUMMON_TAG)) {
                 this.setTarget(living);
+                // 玩家（含其射出的弹射物）主动攻击女皇即永久记为「曾激怒冰雪女皇」，雪国胜利之剑不再回应
+                if (living instanceof ServerPlayer serverPlayer) {
+                    SnowlandVictoryShrineData.get(level).markQueenAngered(serverPlayer.getUUID());
+                }
             }
         }
         return hurt;

@@ -1,0 +1,21 @@
+{
+  "type": "end_reverie:reverie_terminal",
+  "category": "equipment",
+  "pattern": [
+    ".WWW.",
+    ".IBI.",
+    ".BSB.",
+    ".IBI.",
+    ".WWW."
+  ],
+  "key": {
+    "W": "end_reverie:wild_claws",
+    "I": "end_reverie:blackwood_ingot",
+    "B": "end_reverie:bottled_ender_sprite",
+    "S": "end_reverie:silver_sword"
+  },
+  "result": {
+    "id": "end_reverie:executor_sword",
+    "count": 1
+  }
+}

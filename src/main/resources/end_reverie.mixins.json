@@ -35,6 +35,9 @@
     "TheEndBiomeSourceMixin",
     "StructureTemplateMixin",
     "EnderDragonKillDropMixin",
+    "ExecutorSwordDurabilityMixin",
+    "InventoryMenuMixin",
+    "AbstractContainerMenuMixin",
     "LivingEntityMoFluidMixin",
     "DragonBreathStackMixin"
   ],
@@ -50,7 +53,10 @@
     "ItemInHandLayerCrystalMixin",
     "EnderDragonModelRebuildMixin",
     "EnderDragonAppearanceMixin",
-    "PlayerHeldSwordHideMixin"
+    "PlayerHeldSwordHideMixin",
+    "InventoryScreenMixin",
+    "CreativeModeInventoryScreenMixin",
+    "LivingEntityRendererMixin"
   ],
   "server": [],
   "injectors": {

@@ -25,7 +25,8 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * 冰雪城堡（冰雪宫殿）模板方块：放置前清空 89×114 占地上的原地形与树木，
- * 从原地表向下垫满浮冰地基直到模板台基顶面（模板 y=3），
+ * 以占地内最低地表为基准把地面统一削平到地基底面下一层（高于基准的坡地全部削掉，基准以下的小洼地用浮冰填平），
+ * 地基只保留 2 格高（模板 y=2 浮冰 + y=3 冰面台基），
  * 再放置 data/end_reverie/structure/ice_castle.nbt。
  * 主宫殿王座前的高台上会生成一只「冰雪女皇」（见 {@link #QUEEN_OFFSET_X} 等常量）。
  */
@@ -41,6 +42,18 @@ public class IceCastlePiece extends TemplateStructurePiece {
     public static final int QUEEN_OFFSET_Y = 13;
     public static final int QUEEN_OFFSET_Z = 105;
     private static final float QUEEN_YAW = 180.0F;
+
+    /**
+     * 占地外坡面过渡带宽度（格）：把包围盒向外扩这么多，让占地四周的区块也执行 postProcess 做坡面收边。
+     * 必须 ≤ 16（区块生成特征阶段对相邻区块的写入半径为 16 格），否则超出的修改会被丢弃。
+     */
+    private static final int BLEND_MARGIN = 12;
+    /** 地表高出平坦线达到该值（格）的坡地按「悬崖」处理；低于该值的削成缓坡提前收坡 */
+    private static final int CLIFF_MIN_HEIGHT = 7;
+    /** 缓坡每下降 1 格需要的水平距离（格） */
+    private static final int RAMP_RUN_PER_DROP = 2;
+    /** 悬崖顶部做崎岖起伏造型的环宽（格，从占地边缘向外数） */
+    private static final int CLIFF_EDGE_WIDTH = 2;
 
     /**
      * 主宫殿照明已升级为全殿发光点阵（地面/天花发光冰砖、立柱冰灯、壁灯与 7 座巨型冰晶吊灯），
@@ -63,10 +76,13 @@ public class IceCastlePiece extends TemplateStructurePiece {
 
     public IceCastlePiece(StructureTemplateManager manager, BlockPos origin) {
         super(TYPE, 0, manager, TEMPLATE_ID, TEMPLATE_ID.toString(), makeSettings(), origin);
+        // 扩大包围盒：让占地四周过渡带所在的区块也会回调 postProcess
+        this.boundingBox = this.boundingBox.inflatedBy(BLEND_MARGIN, 0, BLEND_MARGIN);
     }
 
     public IceCastlePiece(StructureTemplateManager manager, CompoundTag tag) {
         super(TYPE, tag, manager, id -> makeSettings());
+        this.boundingBox = this.boundingBox.inflatedBy(BLEND_MARGIN, 0, BLEND_MARGIN);
     }
 
     @Override
@@ -90,22 +106,92 @@ public class IceCastlePiece extends TemplateStructurePiece {
         int z1 = Math.min(chunkBox.maxZ(), oz + IceCastleStructure.SIZE_Z - 1);
 
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        int foundationTop = oy + IceCastleStructure.FOUNDATION_TOP;
+        // 地基只有两层：模板 y=2（浮冰）与 y=3（冰面台基）。origin.y 由结构按占地最低地表算出，
+        // 因此平坦线（oy+1）就是最低地表顶层：高于它的坡地/树木/雪层全部削掉（即使高过结构顶也清空），
+        // 基准以下的小洼地用浮冰填平，地基在任何位置都最多只露出 2 格高。
+        int flatGroundY = oy + IceCastleStructure.FLAT_GROUND_Y;
+        int clearTop = oy + IceCastleStructure.SIZE_Y - 1;
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
-                int groundY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
-                // 清空整座城堡与大桥占地内的原地形、树木、雪层
-                for (int y = oy; y <= oy + IceCastleStructure.SIZE_Y - 1; y++) {
+                int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+                // 削平坡地并为城堡/大桥让出空间：平坦线以上（含原地形、树木、雪层）全部清空
+                int top = Math.max(clearTop, surfaceY);
+                for (int y = flatGroundY + 1; y <= top; y++) {
                     cursor.set(x, y, z);
                     if (!level.getBlockState(cursor).isAir()) {
                         level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
                     }
                 }
-                // 垫实地基：从原地表（或模板底面）一直填到台基顶面，避免冰原起伏时悬空
-                int from = Math.min(groundY + 1, oy);
-                for (int y = from; y <= foundationTop; y++) {
+                // 填平洼地：原地表低于平坦线时用浮冰补到平坦线（surfaceY 是原地表上方第一格空气）
+                for (int y = surfaceY; y <= flatGroundY; y++) {
                     cursor.set(x, y, z);
                     level.setBlock(cursor, Blocks.PACKED_ICE.defaultBlockState(), 2);
+                }
+            }
+        }
+
+        // 占地外坡面收边：高差小的削成缓坡提前收坡，高差大的保留并做成有起伏的悬崖，不再出现生硬的垂直断面。
+        int rx0 = Math.max(chunkBox.minX(), ox - BLEND_MARGIN);
+        int rx1 = Math.min(chunkBox.maxX(), ox + IceCastleStructure.SIZE_X - 1 + BLEND_MARGIN);
+        int rz0 = Math.max(chunkBox.minZ(), oz - BLEND_MARGIN);
+        int rz1 = Math.min(chunkBox.maxZ(), oz + IceCastleStructure.SIZE_Z - 1 + BLEND_MARGIN);
+        for (int x = rx0; x <= rx1; x++) {
+            for (int z = rz0; z <= rz1; z++) {
+                int dx = x < ox ? ox - x : (x > ox + IceCastleStructure.SIZE_X - 1 ? x - (ox + IceCastleStructure.SIZE_X - 1) : 0);
+                int dz = z < oz ? oz - z : (z > oz + IceCastleStructure.SIZE_Z - 1 ? z - (oz + IceCastleStructure.SIZE_Z - 1) : 0);
+                int d = Math.max(dx, dz);
+                if (d <= 0 || d > BLEND_MARGIN) {
+                    continue;
+                }
+                int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+                int groundTop = surfaceY - 1;
+                int drop = groundTop - flatGroundY;
+                if (drop <= 0) {
+                    continue;
+                }
+                if (drop >= CLIFF_MIN_HEIGHT) {
+                    // 高差大：做成悬崖。只对紧挨占地的两圈做崎岖造型，其余保持原坡不动
+                    if (d <= CLIFF_EDGE_WIDTH) {
+                        // 顶面在 0~2 格范围内随机起伏，打破笔直的崖顶线
+                        int jag = Math.floorMod(hash(x, z, 1), 3);
+                        int newTop = Math.max(flatGroundY + 2, groundTop - jag);
+                        if (newTop > groundTop) {
+                            newTop = groundTop;
+                        }
+                        for (int y = newTop + 1; y <= surfaceY; y++) {
+                            cursor.set(x, y, z);
+                            if (!level.getBlockState(cursor).isAir()) {
+                                level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
+                            }
+                        }
+                        // 崖面：顶面覆雪，下面几层换成岩石/冰的混合，避免露出草皮泥土断面
+                        cursor.set(x, newTop, z);
+                        level.setBlock(cursor, Blocks.SNOW_BLOCK.defaultBlockState(), 2);
+                        for (int k = 1; k <= 3; k++) {
+                            int y = newTop - k;
+                            if (y <= flatGroundY) {
+                                break;
+                            }
+                            cursor.set(x, y, z);
+                            level.setBlock(cursor, cliffMaterial(hash(x, z, 10 + k)), 2);
+                        }
+                    }
+                } else {
+                    // 高差小：按 1:2 的坡度把坡面向外铺开（坡长 = 高差×2+1，最多到过渡带宽），
+                    // 到占地边缘正好降回平坦线，形成自然的缓坡而不是一刀切的断面
+                    int rampLen = Math.min(BLEND_MARGIN, drop * RAMP_RUN_PER_DROP + 1);
+                    if (d <= rampLen) {
+                        int targetTop = flatGroundY
+                            + (int)Math.round((double)drop * (d - 1) / Math.max(1, rampLen - 1));
+                        if (targetTop < groundTop) {
+                            for (int y = targetTop + 1; y <= surfaceY; y++) {
+                                cursor.set(x, y, z);
+                                if (!level.getBlockState(cursor).isAir()) {
+                                    level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 2);
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -165,5 +251,23 @@ public class IceCastlePiece extends TemplateStructurePiece {
         String metadata, BlockPos pos, ServerLevelAccessor level, RandomSource random, BoundingBox box
     ) {
         // 冰雪城堡没有 data marker
+    }
+
+    /** 位置哈希：同一世界同一坐标结果固定，用来给悬崖边缘做不规则起伏和材质混合 */
+    private static int hash(int x, int z, int salt) {
+        int h = x * 374761393 + z * 668265263 + salt * 1274126177;
+        h = (h ^ (h >>> 13)) * 1274126177;
+        return h ^ (h >>> 16);
+    }
+
+    /** 悬崖崖面的混合材质（岩石与冰交错，形成冰崖质感） */
+    private static net.minecraft.world.level.block.state.BlockState cliffMaterial(int h) {
+        return switch (Math.floorMod(h, 5)) {
+            case 0 -> Blocks.PACKED_ICE.defaultBlockState();
+            case 1 -> Blocks.STONE.defaultBlockState();
+            case 2 -> Blocks.BLUE_ICE.defaultBlockState();
+            case 3 -> Blocks.GRAVEL.defaultBlockState();
+            default -> Blocks.PACKED_ICE.defaultBlockState();
+        };
     }
 }
