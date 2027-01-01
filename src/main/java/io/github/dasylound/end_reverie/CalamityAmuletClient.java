@@ -29,8 +29,12 @@ public final class CalamityAmuletClient {
             player.swing(InteractionHand.MAIN_HAND);
         }
         if (useDown && !useWasDown) {
-            AccessoryNetwork.sendAction(AccessoryNetwork.ACTION_VERTICAL);
-            player.swing(InteractionHand.MAIN_HAND);
+            // 右键与可交互实体（村民、展示框、船/矿车、坐骑等）交互时放行原版，不触发斩击。
+            // 方块交互由服务端 useItemOn 结果权威判定，避免本地猜测方块行为导致不一致。
+            if (!AmuletInteractionGuard.isInteractiveEntityHit(player.level(), player, mc.hitResult)) {
+                AccessoryNetwork.sendAction(AccessoryNetwork.ACTION_VERTICAL);
+                player.swing(InteractionHand.MAIN_HAND);
+            }
         }
         attackWasDown = attackDown;
         useWasDown = useDown;

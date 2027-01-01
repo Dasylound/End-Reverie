@@ -67,10 +67,12 @@ public final class CalamityAmuletCombat {
     /** 同一玩家的施放间隔（tick），防止连点刷伤害/刷方块。 */
     private static final long COOLDOWN_TICKS = 6L;
     private static final Map<UUID, Long> COOLDOWN = new HashMap<>();
+    /** 服务端原版方块交互（useItemOn 返回 SUCCESS/CONSUME）的最近游戏时刻。 */
+    private static final Map<UUID, Long> BLOCK_INTERACTION = new HashMap<>();
 
     private CalamityAmuletCombat() {}
 
-    // ==================== 事件：取消原版攻击与交互（技能统一走输入包） ====================
+    // ==================== 事件：取消原版左键攻击（左键横斩统一走输入包） ====================
 
     public static boolean onAttackEntity(AttackEntityEvent event) {
         return Accessories.canUseAmulet(event.getEntity());
@@ -80,29 +82,29 @@ public final class CalamityAmuletCombat {
         return Accessories.canUseAmulet(event.getEntity());
     }
 
-    public static boolean onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        return Accessories.canUseAmulet(event.getEntity());
+    /** 由 ServerPlayerGameModeUseItemOnMixin 在方块交互成功时调用。 */
+    public static void markBlockInteraction(ServerPlayer player) {
+        BLOCK_INTERACTION.put(player.getUUID(), player.level().getGameTime());
     }
 
-    public static boolean onRightClickItem(PlayerInteractEvent.RightClickItem event) {
-        return Accessories.canUseAmulet(event.getEntity());
-    }
-
-    public static boolean onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        return Accessories.canUseAmulet(event.getEntity());
-    }
-
-    public static boolean onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
-        return Accessories.canUseAmulet(event.getEntity());
+    /** 同 tick 或相邻 tick 内原版方块交互成功，说明这次右键应归原版交互而非斩击。 */
+    private static boolean hadRecentBlockInteraction(ServerPlayer player, long now) {
+        Long at = BLOCK_INTERACTION.get(player.getUUID());
+        return at != null && now - at <= 1L;
     }
 
     // ==================== 服务端入口 ====================
 
-    /** 服务端收到客户端请求：校验条件与冷却后结算一次斩击。 */
+    /** 服务端收到客户端请求：校验条件、右键交互优先与冷却后结算一次斩击。 */
     public static void trySlash(ServerPlayer player, byte action) {
         if (!Accessories.canUseAmulet(player)) return;
         ServerLevel level = player.level();
         long now = level.getGameTime();
+        // 右键交互优先：原版方块交互成功或准星指向可交互实体时，不触发纵向斩击。
+        if (action == AccessoryNetwork.ACTION_VERTICAL) {
+            if (hadRecentBlockInteraction(player, now)) return;
+            if (AmuletInteractionGuard.hitsInteractiveEntity(level, player)) return;
+        }
         UUID id = player.getUUID();
         Long ready = COOLDOWN.get(id);
         if (ready != null && now < ready) return;

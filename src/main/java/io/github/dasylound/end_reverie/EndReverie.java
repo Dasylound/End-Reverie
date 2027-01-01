@@ -2732,25 +2732,14 @@ public final class EndReverie {
         PlayerEvent.PlayerLoggedInEvent.BUS.addListener(Accessories::onLogin);
         PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(Accessories::onLogout);
         PlayerEvent.Clone.BUS.addListener(Accessories::onClone);
-        // 灾厄之子护符：空手佩戴时取消原版近战/交互，统一由网络动作包结算横向/纵向斩击
+        // 灾厄之子护符：空手佩戴时取消原版左键近战，由网络动作包结算横向/纵向斩击。
+        // 右键不与箱子/终端/村民等原版交互抢按键：交互成功时不发斩击（见 AmuletInteractionGuard 与 ServerPlayerGameModeUseItemOnMixin）。
         net.minecraftforge.event.entity.player.AttackEntityEvent.BUS.addListener(
             (java.util.function.Predicate<net.minecraftforge.event.entity.player.AttackEntityEvent>)
                 CalamityAmuletCombat::onAttackEntity);
         PlayerInteractEvent.LeftClickBlock.BUS.addListener(
             (java.util.function.Predicate<PlayerInteractEvent.LeftClickBlock>)
                 CalamityAmuletCombat::onLeftClickBlock);
-        PlayerInteractEvent.RightClickBlock.BUS.addListener(
-            (java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>)
-                CalamityAmuletCombat::onRightClickBlock);
-        PlayerInteractEvent.RightClickItem.BUS.addListener(
-            (java.util.function.Predicate<PlayerInteractEvent.RightClickItem>)
-                CalamityAmuletCombat::onRightClickItem);
-        PlayerInteractEvent.EntityInteract.BUS.addListener(
-            (java.util.function.Predicate<PlayerInteractEvent.EntityInteract>)
-                CalamityAmuletCombat::onEntityInteract);
-        PlayerInteractEvent.EntityInteractSpecific.BUS.addListener(
-            (java.util.function.Predicate<PlayerInteractEvent.EntityInteractSpecific>)
-                CalamityAmuletCombat::onEntityInteractSpecific);
         // 客户端：模型层与渲染器
         EntityRenderersEvent.RegisterLayerDefinitions.BUS.addListener(EndReverie::onRegisterLayers);
         EntityRenderersEvent.RegisterRenderers.BUS.addListener(EndReverie::onRegisterRenderers);
