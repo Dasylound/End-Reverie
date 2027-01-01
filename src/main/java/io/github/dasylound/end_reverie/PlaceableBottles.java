@@ -56,12 +56,14 @@ public final class PlaceableBottles {
     }
 
     /**
-     * 摆放前提：喷溅药水平时右键是「投掷」，只有 shift+右键才进入放置流程；
-     * 否则 useOn 返回 SUCCESS 会拦掉原版投掷，导致对着地面永远扔不出喷溅药水。
-     * 普通药水 / 滞留药水 / 药引 / 玻璃瓶仍可直接右键放置。
+     * 摆放前提：喷溅药水和滞留药水平时右键分别是「投掷」和「释放滞留云」，
+     * 只有 shift+右键才进入放置流程；否则 useOn 返回 SUCCESS 会拦掉原版投掷/释放，
+     * 导致对着地面永远扔不出喷溅药水、放不出滞留云。
+     * 普通药水 / 药引 / 玻璃瓶仍可直接右键放置。
      */
     public static boolean canPlaceWith(ItemStack stack, Player player) {
-        if (stack.is(net.minecraft.world.item.Items.SPLASH_POTION)
+        if ((stack.is(net.minecraft.world.item.Items.SPLASH_POTION)
+                || stack.is(net.minecraft.world.item.Items.LINGERING_POTION))
                 && (player == null || !player.isShiftKeyDown())) {
             return false;
         }
