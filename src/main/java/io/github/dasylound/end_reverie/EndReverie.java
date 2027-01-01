@@ -1435,6 +1435,13 @@ public final class EndReverie {
             io.github.dasylound.end_reverie.item.SilverBatteryItem.CAPACITY_30S)
     );
 
+    // ==================== 末影之眼制银质电池（银质能量储存，供能 45 秒）====================
+    public static final RegistryObject<Item> ENDER_EYE_SILVER_BATTERY = ITEMS.register("ender_eye_silver_battery",
+        () -> new io.github.dasylound.end_reverie.item.SilverBatteryItem(
+            new Item.Properties().setId(ITEMS.key("ender_eye_silver_battery")).stacksTo(16),
+            io.github.dasylound.end_reverie.item.SilverBatteryItem.CAPACITY_45S)
+    );
+
     // ==================== 龙息银质信号源转换器（红石器）====================
     // 把龙息（机器被龙息云覆盖，或左侧能源槽放入龙息瓶）转化为银质能量，
     // 贴着放置的银发电机从其抽取银质能量作为燃料，续接递减的红石信号。
@@ -2351,6 +2358,7 @@ public final class EndReverie {
                 acceptItem(output, SILVER_GENERATOR_ITEM);
                 acceptItem(output, SILVER_BATTERY);
                 acceptItem(output, VAMPIRE_HEART_SILVER_BATTERY);
+                acceptItem(output, ENDER_EYE_SILVER_BATTERY);
                 acceptItem(output, DRAGON_BREATH_SILVER_CONVERTER_ITEM);
                 acceptItem(output, REDSTONE_BLOCKER_ITEM);
                 acceptItem(output, END_STONE_GATE_ITEM);

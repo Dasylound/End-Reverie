@@ -29,7 +29,8 @@ import java.util.function.Consumer;
  * 容量由具体铸材决定：
  * <ul>
  *   <li>石像鬼之核制银质电池（{@code silver_battery}）：{@link #CAPACITY_60S} 点 = 60 秒供能；</li>
- *   <li>吸血鬼之心制银质电池（{@code vampire_heart_silver_battery}）：{@link #CAPACITY_30S} 点 = 30 秒供能。</li>
+ *   <li>吸血鬼之心制银质电池（{@code vampire_heart_silver_battery}）：{@link #CAPACITY_30S} 点 = 30 秒供能；</li>
+ *   <li>末影之眼制银质电池（{@code ender_eye_silver_battery}）：{@link #CAPACITY_45S} 点 = 45 秒供能。</li>
  * </ul>
  * 充电方式（手持电池右键对应方块，Shift+右键则照常打开方块界面）：
  * <ul>
@@ -45,6 +46,8 @@ public class SilverBatteryItem extends Item {
     public static final String TAG_ENERGY = "end_reverie_silver_energy";
     /** 30 秒供能对应的容量（1 点 = 1 tick，20 tick = 1 秒）。 */
     public static final int CAPACITY_30S = 600;
+    /** 45 秒供能对应的容量。 */
+    public static final int CAPACITY_45S = 900;
     /** 60 秒供能对应的容量。 */
     public static final int CAPACITY_60S = 1200;
 

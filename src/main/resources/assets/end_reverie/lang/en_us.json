@@ -393,5 +393,6 @@
   "tooltip.end_reverie.silver_battery.2": "Hold this battery and right-click a Blast Furnace or Dragon Breath Silver Converter to charge it (Shift+right-click opens the block as usual)",
   "tooltip.end_reverie.silver_battery.3": "Place charged batteries into the Silver Generator GUI's 9 battery slots: powers the generator at 1 point/tick when neither a Blast Furnace nor a Converter is attached",
   "tooltip.end_reverie.silver_battery.stored": "Stored energy: %s / %s",
-  "item.end_reverie.vampire_heart_silver_battery": "Vampire Heart Silver Battery"
+  "item.end_reverie.vampire_heart_silver_battery": "Vampire Heart Silver Battery",
+  "item.end_reverie.ender_eye_silver_battery": "Ender Eye Silver Battery"
 }
