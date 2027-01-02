@@ -24,6 +24,7 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChiseledBookShelfBlock;
 import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LadderBlock;
@@ -332,7 +333,7 @@ public class EndCityExpansionPiece extends StructurePiece {
                             BuiltInLootTables.END_CITY_TREASURE);
                     } else if (st.is(Blocks.CHISELED_BOOKSHELF)
                         && level.getBlockEntity(cursor) instanceof ChiseledBookShelfBlockEntity shelf) {
-                        fillLibraryShelf(level.registryAccess(), shelf,
+                        fillLibraryShelf(level, shelf, cursor.immutable(),
                             RandomSource.create(bookSalt ^ cursor.asLong()));
                     }
                 }
@@ -341,7 +342,8 @@ public class EndCityExpansionPiece extends StructurePiece {
     }
 
     /** 每个雕纹书架随机 1~6 本：25% 附魔书、25% 书与笔、50% 普通书；附魔不限，可超原版等级。 */
-    private static void fillLibraryShelf(RegistryAccess access, ChiseledBookShelfBlockEntity shelf, RandomSource rnd) {
+    private static void fillLibraryShelf(WorldGenLevel level, ChiseledBookShelfBlockEntity shelf, BlockPos pos, RandomSource rnd) {
+        RegistryAccess access = level.registryAccess();
         int[] slots = {0, 1, 2, 3, 4, 5};
         for (int i = slots.length - 1; i > 0; i--) {
             int j = rnd.nextInt(i + 1);
@@ -355,7 +357,12 @@ public class EndCityExpansionPiece extends StructurePiece {
             ItemStack stack = roll < 25 ? randomEnchantedBook(access, rnd)
                 : roll < 50 ? new ItemStack(Items.WRITABLE_BOOK)
                 : new ItemStack(Items.BOOK);
-            shelf.setItem(slots[k], stack);
+            int slot = slots[k];
+            shelf.getItems().set(slot, stack);
+            BlockState shelfState = level.getBlockState(pos);
+            if (shelfState.is(Blocks.CHISELED_BOOKSHELF)) {
+                level.setBlock(pos, shelfState.setValue(ChiseledBookShelfBlock.SLOT_OCCUPIED_PROPERTIES.get(slot), true), 2);
+            }
         }
     }
 
