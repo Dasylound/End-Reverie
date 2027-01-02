@@ -110,6 +110,9 @@
     "EnderDragonPatrolDurationMixin": {
       "method:aiStep": "aiStep"
     },
+    "DragonHoldingPatternLandingChanceMixin": {
+      "method:findNewTarget": "findNewTarget"
+    },
     "EnderDragonCrystalHealMixin": {
       "method:checkCrystals": "checkCrystals"
     },

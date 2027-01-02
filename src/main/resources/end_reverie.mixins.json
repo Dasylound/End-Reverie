@@ -29,6 +29,7 @@
     "PotionUseOnBottleMixin",
     "ThickBrewExplosionMixin",
     "EnderDragonPatrolDurationMixin",
+    "DragonHoldingPatternLandingChanceMixin",
     "EnderDragonCrystalHealMixin",
     "EndDragonHeldCrystalHealMixin",
     "EndDragonFightCrystalTrackerMixin",
