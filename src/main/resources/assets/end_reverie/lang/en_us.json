@@ -379,5 +379,12 @@
   "item.end_reverie.broken_final_ochre_thunder_blade": "Broken Worldcleaver Blade",
   "effect.end_reverie.final_blade_resonance": "Dragonblade Resonance",
   "effect.end_reverie.final_blade_burn": "Final Dragonbreath Burn",
-  "message.end_reverie.final_blade_repair": "Place the Broken Worldcleaver Blade at the center of the Reverie Terminal with two End Dragon Crystals in any two surrounding slots"
+  "message.end_reverie.final_blade_repair": "Place the Broken Worldcleaver Blade at the center of the Reverie Terminal with two End Dragon Crystals in any two surrounding slots",
+  "item.end_reverie.formatted_cleave_blade": "Formatted Cleave Blade",
+  "death.attack.end_reverie.void_damage": "%1$s was erased by the void",
+  "death.attack.end_reverie.void_damage.player": "%1$s was erased by %2$s",
+  "death.attack.end_reverie.void_damage.item": "%1$s was erased by %2$s using %3$s",
+  "death.attack.end_reverie.cleave_dust": "%1$s returned to dust",
+  "death.attack.end_reverie.cleave_dust.player": "%1$s returned to dust",
+  "death.attack.end_reverie.cleave_dust.item": "%1$s returned to dust"
 }

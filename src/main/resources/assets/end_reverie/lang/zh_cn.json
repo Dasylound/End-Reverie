@@ -379,5 +379,12 @@
   "item.end_reverie.broken_final_ochre_thunder_blade": "破损的裁世之刃",
   "effect.end_reverie.final_blade_resonance": "龙刃和鸣",
   "effect.end_reverie.final_blade_burn": "终末龙息灼烧",
-  "message.end_reverie.final_blade_repair": "将破损的裁世之刃放在终极合成台中心，并在周围一圈任意两格摆放终焉龙晶即可修复"
+  "message.end_reverie.final_blade_repair": "将破损的裁世之刃放在终极合成台中心，并在周围一圈任意两格摆放终焉龙晶即可修复",
+  "item.end_reverie.formatted_cleave_blade": "格式化裁世之刃",
+  "death.attack.end_reverie.void_damage": "%1$s 被虚空抹除了",
+  "death.attack.end_reverie.void_damage.player": "%1$s 被 %2$s 以虚空抹除",
+  "death.attack.end_reverie.void_damage.item": "%1$s 被 %2$s 用 %3$s 以虚空抹除",
+  "death.attack.end_reverie.cleave_dust": "%1$s 归于尘埃",
+  "death.attack.end_reverie.cleave_dust.player": "%1$s 归于尘埃",
+  "death.attack.end_reverie.cleave_dust.item": "%1$s 归于尘埃"
 }

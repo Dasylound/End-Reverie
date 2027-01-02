@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "end_reverie:twin_dragon_breath",
-    "end_reverie:dragon_damage"
+    "end_reverie:dragon_damage",
+    "end_reverie:void_damage",
+    "end_reverie:cleave_dust"
   ]
 }

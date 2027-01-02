@@ -4,6 +4,7 @@ import io.github.dasylound.end_reverie.item.FinalOchreThunderBladeItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.PowerParticleOption;
 import net.minecraft.server.level.ServerLevel;
@@ -12,6 +13,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -22,12 +24,16 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
@@ -37,7 +43,9 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.MobEffectEvent;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -52,13 +60,17 @@ import java.util.UUID;
  * <p><b>左键</b>：面板 15 点；每次命中 50/50 降下一道不伤自身/不引燃方块的落雷
  * （12 点 {@code end_reverie:electric}）或挂 3 秒「终末龙息灼烧」（每秒 3 点龙族伤害、不吃 1.5 倍）；
  * 复活后 30 秒内两者同时触发。
- * <p><b>下蹲格挡</b>：仅挡有明确攻击者的近战/投射物，完全免伤；攻击者吃 2 秒「龙刃和鸣」
- * （禁操作 + ARMOR ×0.9）；成功后全技能冷却 5 秒。
- * <p><b>右键</b>：双手持剑躬身前劈，沿玩家当前面朝方向、身前 2 格起循序渐进「拔地而起」
- * 出左前 / 正前 / 右前 三列彼此分离的岩浆地刺——首段各仅一格方块且三列靠拢，随后横向
- * 偏移一路张开成扇形（末端三列相隔 24 格）、逐段升高到底座菱形锥刺（最高 15 格），
- * 总长 20 格（身前 2..21 格），每 2 tick 向前推进一段，每段破土都带碎屑喷涌、烟尘、
- * 电光与低沉破土地鸣；冷却 5 秒，期间左键附带火焰附加 II。
+ * <p><b>下蹲格挡</b>：仅挡有明确攻击者的近战/投射物，完全免伤；攻击者吃 10 秒「龙刃和鸣」
+ * （禁操作 + ARMOR ×0.9）；成功后全技能冷却 5 秒，并召唤天罚撞击坑。
+ * <p><b>天罚撞击坑</b>：仅「下蹲格挡成功」即刻触发（无需任何左键），攻击者所在位置直接落地——
+ * 震撼爆炸（巨响 + 强光 + 5.5 秒连环冲击波震荡），随后生成撞击坑地形：中心一圈 20×20 的
+ * 浅坑（坑底岩浆熔渣 + 环形山缘），四周放射状生长倾斜错落的岩浆块尖刺（倒向外侧、彼此错落），
+ * 最长可达 100 格，一直蔓延到 200×200；范围内的除玩家外所有生物受到 200 点伤害。
+ * 地形分 tick 铺设，对设备性能友好；施放者与其友军全程免受爆炸 / 火焰 / 岩浆 / 卡方伤害。
+ * <p><b>右键</b>：双手持剑躬身前劈（第一版手感）：身前起前 / 左斜前（±30°）/ 右斜前
+ * 三道岩浆地刺瞬间拔地而起（中段高、两端略低，最高 10 格，各延伸 10 格），
+ * 前方 ±35°、半径 8 格扇形一次结算 40 点龙族伤害；3 秒后原样还原，绝不破坏周围方块；
+ * 冷却 5 秒，期间左键附带火焰附加 II。
  * <p><b>复活连招·腰斩爆破</b>：拒死回归后右键放刺，再由专用网络包在左键按下时请求服务端
  * 化为向前方大范围斩击（即使挥空也生效），横斩眼前整条 20 格地刺；腰斩后按「先展开 → 再上飘 → 后爆炸」
  * 分三段演出：前 2 tick 横斩弧光由中心向两翼展开（此时被斩断的上半截悬停在原位），
@@ -91,23 +103,15 @@ public final class FinalBladeEvents {
     public static final float HOME_DAMAGE_REDUCTION = 0.10F;
     public static final float HOME_DAMAGE_MULTIPLIER = 1.5F;
     public static final double HOME_RADIUS = 50.0D;
-    public static final int SPIKE_DURATION_TICKS = 60;       // 长满后自然存在 3 秒
-    public static final int SPIKE_START_DISTANCE = 2;        // 身前 2 格起
-    public static final int SPIKE_STEPS = 20;                // 总长 20 格（2..21 格）
-    public static final int SPIKE_TIP_DISTANCE = SPIKE_START_DISTANCE + SPIKE_STEPS - 1; // 21
-    public static final int SPIKE_GROW_TICKS = 2;            // 每 2 tick 向前长出一段
-    /** 每段锥刺中心高度：第一段只有 1 格方块，越往前方块越多、最高 15 格。 */
-    public static final int[] SPIKE_HEIGHT_BY_STEP = {1, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12, 13, 13, 14, 15, 15};
-    /** 每段左/右两列相对中列的横向偏移：起步只隔 2 格，越往前三列呈扇形大幅张开到 12 格。 */
-    public static final int[] SPIKE_LATERAL_BY_STEP = {2, 2, 2, 3, 3, 4, 5, 5, 6, 7, 7, 8, 9, 10, 10, 11, 11, 12, 12, 12};
-    /** 每段锥刺底座半径：起步是单格石针，随后 3×3 削角成十字菱形锥刺。 */
-    public static final int[] SPIKE_RADIUS_BY_STEP = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
-    public static final int SPIKE_MAX_HEIGHT = 15;
-    public static final double SPIKE_SECTOR_RADIUS = 26.0D; // 覆盖整条 20 格地刺与末端外沿一圈
+    public static final int SPIKE_DURATION_TICKS = 60;       // 放出后自然存在 3 秒（第一版节奏）
+    public static final int SPIKE_STEPS = 10;                // 三向地刺各向外延伸 10 格
+    public static final int SPIKE_MAX_HEIGHT = 10;           // 中段最高 10 格（第一版）
+    public static final double SPIKE_SECTOR_RADIUS = 8.0D;   // 前方 ±35°、半径 8 格扇形
+    public static final float SPIKE_SECTOR_DAMAGE = 40.0F;   // 扇形一次结算的龙族伤害（第一版 40 点）
     public static final float SPIKE_CONTACT_DAMAGE = 8.0F;  // 站在地刺上/紧贴地刺每 0.5 秒受到的龙族伤害
     public static final int SPIKE_HIT_INTERVAL_TICKS = 10;
-    public static final double SPIKE_CLEAVE_RADIUS = 26.0D;  // 覆盖整条 20 格地刺 + 底座
-    public static final double SPIKE_SECTOR_COS = Math.cos(Math.toRadians(48.0D));
+    public static final double SPIKE_CLEAVE_RADIUS = 26.0D;  // 覆盖整条地刺 + 底座
+    public static final double SPIKE_SECTOR_COS = Math.cos(Math.toRadians(35.0D));
     public static final int CLEAVE_FUSE_TICKS = 10;          // 腰斩后满 0.5 秒爆炸
     public static final int CLEAVE_UNFOLD_TICKS = 2;         // 前 2 tick：横斩弧光由中心向两翼展开（方块悬停）
     public static final double CLEAVE_CUT_FRACTION = 0.65D;  // 每列保留下部 65%，上部约 35%（≈586 格）化浮空飘起
@@ -117,11 +121,25 @@ public final class FinalBladeEvents {
     public static final int FIRE_ASPECT_II_TICKS = 80;       // 4 秒
     public static final int FIRE_BLADE_WINDOW_TICKS = 100;   // 右键技能后火焰附加仅持续 5 秒（非永驻）
 
+    // ==================== 天罚撞击坑（格挡完毕即落地成坑；不再有坠落陨石实体） ====================
+    public static final int CRATER_BOWL_RADIUS = 10;          // 中心 20×20 撞击坑浅坑
+    public static final int CRATER_BOWL_MAX_DEPTH = 8;
+    public static final int CRATER_RADIUS = 100;              // 尖刺地形蔓延到 200×200
+    public static final int CRATER_MAX_SPIKE_LENGTH = 100;    // 斜尖刺最长 100 格
+    public static final int CRATER_RAYS = 36;                 // 放射状尖刺轮辐数
+    public static final int CRATER_BOWL_COLUMNS_PER_TICK = 60;
+    public static final int CRATER_SPIKE_BLOCKS_PER_TICK = 240; // 分 tick 铺设，保障流畅
+    public static final float CRATER_DAMAGE = 200.0F;         // 范围内非玩家生物受到 200 点伤害
+    public static final int METEOR_MAX_CONCURRENT = 3;
+    public static final int METEOR_SHOCKWAVE_TICKS = 110;     // 落地后 5.5 秒连环冲击震荡
+    public static final int METEOR_SHOCKWAVES_PER_TICK = 5;
+    public static final int METEOR_SHIELD_TICKS = 700;        // 施放者与友军免受爆炸/火焰/岩浆/卡方伤害
+
     /** 龙晶 / 灼烧归属 / 免伤窗口等按 tick 计时的状态。 */
     private record OwnerUntil(UUID owner, long expireTick) {}
     private record HomeState(boolean weepingObsidian, boolean obsidian, boolean endStone) {}
 
-    /** 一次三向循序渐进岩浆地刺：逐段生长、可被腰斩、只还原自身方块。 */
+    /** 一次三向岩浆地刺：右键瞬间成型、可被腰斩、只还原自身方块。 */
     private static final class MagmaSpike {
         final UUID ownerId;
         final long startTick;
@@ -131,7 +149,6 @@ public final class FinalBladeEvents {
         final Vec3 forward;
         final float yaw;
         final boolean reviveChain;
-        int grownSteps = 0;
         long detonateTick = -1L;                             // >=0 表示已被腰斩，等待爆炸
         long cleaveTick = -1L;                               // 腰斩起始 tick（展开→上飘→爆炸的时间轴基准）
         boolean riseStarted = false;                         // 浮空块是否已开始上飘
@@ -151,8 +168,8 @@ public final class FinalBladeEvents {
             this.ownerId = ownerId;
             this.startTick = startTick;
             this.dimension = dimension;
-            // 长满后再保持 3 秒
-            this.expireTick = startTick + SPIKE_STEPS * SPIKE_GROW_TICKS + SPIKE_DURATION_TICKS;
+            // 右键瞬间成型，保持 3 秒
+            this.expireTick = startTick + SPIKE_DURATION_TICKS;
             this.origin = origin;
             this.forward = forward;
             this.yaw = yaw;
@@ -172,7 +189,28 @@ public final class FinalBladeEvents {
     private static final Map<UUID, MagmaSpike> PENDING_CLEAVE = new HashMap<>();
     /** 右键技能后 5 秒内，左键在闪电刀/龙息刀基础上额外附带火焰附加 II（到期自动消失）。 */
     private static final Map<UUID, Long> FIRE_BLADE_UNTIL = new HashMap<>();
-    private static final Map<UUID, Long> BELL_ECHO_AT = new HashMap<>();
+    /**
+     * 复活钟声：与爆炸声同级（爆炸 GENERIC_EXPLODE 约 4.0）甚至更响，且用 BLOCKS 声道
+     * （不再用 PLAYERS 声道——玩家把“玩家”音量调低时旧钟声会被静音，爆炸却照响）。
+     * 首响后按 atTick 依次补 4 记回声，每记带 BELL_RESONATE 共振，尾韵绵延 3 秒以上。
+     */
+    private static final SoundSource REVIVE_BELL_SOURCE = SoundSource.BLOCKS;
+    private static final float REVIVE_BELL_VOLUME = 5.2F;
+    private static final float REVIVE_BELL_PITCH = 0.68F;
+    /** 首响之后每一记回声：{延迟 tick, 音量, 音高, 共振音量}。 */
+    private static final float[][] REVIVE_BELL_ECHOES = {
+        {10F, 4.4F, 0.70F, 3.4F},
+        {22F, 3.6F, 0.73F, 2.8F},
+        {36F, 2.8F, 0.76F, 2.1F},
+        {54F, 2.0F, 0.80F, 1.4F},
+    };
+
+    private record BellNote(long atTick, float volume, float pitch, float resonate) {}
+
+    private static final Map<UUID, Deque<BellNote>> BELL_NOTES = new HashMap<>();
+    /** 施放者（及其友军）在天罚撞击坑全过程内免受爆炸 / 火焰 / 岩浆 / 卡方伤害。 */
+    private static final Map<UUID, Long> METEOR_SHIELD = new HashMap<>();
+
     private static final Set<UUID> STUNNED_MOBS = new HashSet<>();
     private static final List<MagmaSpike> SPIKES = new ArrayList<>();
     private static final Map<UUID, Long> SPIKE_HIT_CD = new HashMap<>();
@@ -331,6 +369,18 @@ public final class FinalBladeEvents {
             }
         }
 
+        // 1.5) 天罚撞击坑：施放者与其友军在撞击全过程免受爆炸 / 火焰 / 岩浆 / 卡方伤害
+        if (event.getSource().is(DamageTypeTags.IS_EXPLOSION)
+            || event.getSource().is(DamageTypeTags.IS_FIRE)
+            || event.getSource().is(DamageTypes.LAVA)
+            || event.getSource().is(DamageTypes.IN_WALL)) {
+            for (Map.Entry<UUID, Long> shield : METEOR_SHIELD.entrySet()) {
+                if (shield.getValue() > now && TwinTerrorEvents.isFriendlyTo(shield.getKey(), victim)) {
+                    return true;
+                }
+            }
+        }
+
         // 2) 下蹲格挡：仅挡有明确攻击者的近战/投射物，完全免伤
         if (victim instanceof Player defender && isHoldingBlade(defender)
             && defender.isCrouching() && cooldownTicks(defender, now) == 0) {
@@ -405,7 +455,7 @@ public final class FinalBladeEvents {
             16, 0.4D, 0.6D, 0.4D, 0.02D);
     }
 
-    /** 格挡成功：完全免伤，攻击者 2 秒龙刃和鸣，全技能冷却 5 秒（末地石减半）。 */
+    /** 格挡成功：完全免伤，攻击者 10 秒龙刃和鸣，全技能冷却 5 秒（末地石减半），并召唤天罚撞击坑。 */
     private static void applyGuardSuccess(ServerLevel level, Player defender, Entity attacker, long now) {
         if (attacker instanceof LivingEntity living && !TwinTerrorEvents.isFriendlyTo(defender.getUUID(), living)) {
             living.addEffect(new MobEffectInstance(
@@ -425,6 +475,19 @@ public final class FinalBladeEvents {
             28, 0.9D, 1.0D, 0.9D, 0.06D);
         level.playSound(null, defender.getX(), defender.getY(), defender.getZ(),
             SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 0.9F, 1.3F);
+
+        // 天罚撞击坑：砸向攻击者所在位置（无明确位置时砸向身前 30 格）
+        double tx, tz;
+        if (attacker != null) {
+            tx = attacker.getX();
+            tz = attacker.getZ();
+        } else {
+            Vec3 look = defender.getLookAngle();
+            tx = defender.getX() + look.x * 30.0D;
+            tz = defender.getZ() + look.z * 30.0D;
+        }
+        // 天罚撞击坑：直接在攻击者所在位置落地成坑
+        spawnImpactCrater(level, defender.getUUID(), tx, tz, now);
     }
 
     /** 龙刃和鸣期间，玩家攻击者无法主动发起攻击。 */
@@ -440,9 +503,10 @@ public final class FinalBladeEvents {
     // ==================== 右键：循序渐进三向岩浆地刺 / 复活后左键腰斩 ====================
 
     /**
-     * 右键释放前劈：沿玩家当前朝向、自身前 2 格起，左前 / 正前 / 右前三道岩浆锥刺彼此分开、逐步向外张开，
-     * 每 2 tick 向前「拔地而起」一段（共 20 格，第一条仅一格方块，越往前方块越多、最高 15 格）。
-     * 仅在可替换/空气位置放置，绝不破坏周围方块。
+     * 右键释放前劈（第一版手感）：前方 / 左斜前（±30°）/ 右斜前 三道岩浆地刺瞬间拔地而起，
+     * 中段高、两端略低（最高 10 格，各延伸 10 格），逐格贴合地表；
+     * 前方 ±35°、半径 8 格扇形一次结算 40 点龙族伤害（主场黑曜石 ×1.5）。
+     * 仅在空气 / 可替换方块处放置，绝不破坏周围方块；3 秒后原样还原。
      */
     public static void tryRightClickSlash(Player player, ItemStack stack) {
         if (!stack.is(EndReverie.FINAL_OCHRE_THUNDER_BLADE.get())) return;
@@ -456,7 +520,7 @@ public final class FinalBladeEvents {
         FIRE_BLADE_UNTIL.put(player.getUUID(), now + FIRE_BLADE_WINDOW_TICKS);
         player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
 
-        // 朝向直接取玩家真实视线水平投影，转身后永远在身前生成（不再用反号的 sin/cos 固定方向）
+        // 朝向直接取玩家真实视线水平投影，转身后永远在身前生成
         Vec3 look = player.getLookAngle();
         Vec3 flat = new Vec3(look.x, 0.0D, look.z);
         if (flat.lengthSqr() < 1.0E-6D) {
@@ -471,19 +535,70 @@ public final class FinalBladeEvents {
         SPIKES.add(spike);
         // 一刀斩碎改为常驻：每次右键放刺后都登记待腰斩，左键随时可斩
         PENDING_CLEAVE.put(player.getUUID(), spike);
-        growNextSpikeStep(level, spike, true);
 
+        // 三道地刺瞬间成型：0° / ±30° 三列，中段高、两端略低，最高 10 格
+        float yawRad = yaw * ((float) Math.PI / 180.0F);
+        int centerY = Mth.floor(player.getY());
+        for (int lane = -1; lane <= 1; lane++) {
+            float angle = yawRad + lane * (float) (Math.PI / 6.0D);
+            double dx = -Mth.sin(angle);
+            double dz = -Mth.cos(angle);
+            for (int step = 1; step <= SPIKE_STEPS; step++) {
+                int x = Mth.floor(player.getX() + dx * step);
+                int z = Mth.floor(player.getZ() + dz * step);
+                int baseY = findSpikeBaseY(level, x, centerY, z);
+                if (baseY == Integer.MIN_VALUE) continue;
+                double curve = Math.sin((step / (double) SPIKE_STEPS) * Math.PI);
+                int height = Math.max(2, Math.min(SPIKE_MAX_HEIGHT,
+                    2 + (int) (curve * 7.0D) + level.getRandom().nextInt(3)));
+                for (int h = 0; h < height; h++) {
+                    BlockPos pos = new BlockPos(x, baseY + h, z);
+                    if (pos.getY() > level.getMaxY() - 2) break;
+                    BlockState prev = level.getBlockState(pos);
+                    if (!prev.isAir() && !prev.canBeReplaced()) break;
+                    if (prev.hasBlockEntity() || prev.is(Blocks.BEDROCK) || prev.is(Blocks.BARRIER)) break;
+                    if (spike.original.containsKey(pos)) continue;
+                    spike.original.put(pos, prev);
+                    level.setBlock(pos, Blocks.MAGMA_BLOCK.defaultBlockState(), 2);
+                    spike.placed.add(pos);
+                    long colKey = BlockPos.asLong(x, 0, z);
+                    int[] range = spike.columns.get(colKey);
+                    if (range == null) {
+                        spike.columns.put(colKey, new int[]{pos.getY(), pos.getY()});
+                    } else {
+                        if (pos.getY() < range[0]) range[0] = pos.getY();
+                        if (pos.getY() > range[1]) range[1] = pos.getY();
+                    }
+                }
+            }
+        }
+
+        // 前方 ±35°、半径 8 格扇形一次结算 40 点龙族伤害（主场黑曜石 ×1.5）
+        AABB sectorBox = new AABB(
+            player.getX() - SPIKE_SECTOR_RADIUS - 1.0D, player.getY() - 4.0D, player.getZ() - SPIKE_SECTOR_RADIUS - 1.0D,
+            player.getX() + SPIKE_SECTOR_RADIUS + 1.0D, player.getY() + 4.0D, player.getZ() + SPIKE_SECTOR_RADIUS + 1.0D);
+        float base = SPIKE_SECTOR_DAMAGE * (hasObsidianHome(player) ? HOME_DAMAGE_MULTIPLIER : 1.0F);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, sectorBox)) {
+            if (target == player || !target.isAlive()) continue;
+            if (TwinTerrorEvents.isFriendlyTo(player.getUUID(), target)) continue;
+            Vec3 to = new Vec3(target.getX() - player.getX(), 0.0D, target.getZ() - player.getZ());
+            double len = to.length();
+            if (len > SPIKE_SECTOR_RADIUS || len < 1.0E-4D) continue;
+            if (to.normalize().dot(forward) < SPIKE_SECTOR_COS) continue;
+            extraHit(level, target, TwinTerrorEvents.dragonDamageSource(level, null, player),
+                TwinTerrorEvents.dragonDamageFor(target, base));
+        }
+
+        // 第一版粒子：一簇火焰 + 电光一次成型，不再逐段喷涌（对设备性能友好）
         Vec3 fx = player.getEyePosition().add(forward.scale(3.0D)).add(0.0D, -0.8D, 0.0D);
         level.sendParticles(ParticleTypes.FLAME, fx.x, fx.y, fx.z,
-            36, 2.0D, 1.2D, 2.0D, 0.05D);
+            64, 3.5D, 2.0D, 3.5D, 0.06D);
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK, fx.x, fx.y, fx.z,
-            16, 1.5D, 1.0D, 1.5D, 0.02D);
+            24, 2.0D, 1.5D, 2.0D, 0.02D);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-            SoundEvents.EVOKER_FANGS_ATTACK, SoundSource.PLAYERS, 0.9F, 0.55F);
+            SoundEvents.EVOKER_FANGS_ATTACK, SoundSource.PLAYERS, 1.0F, 0.5F);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-            SoundEvents.MACE_SMASH_GROUND, SoundSource.PLAYERS, 1.1F, 0.6F);
-        level.playSound(null, player.getX(), player.getY(), player.getZ(),
-            SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 0.75F, 0.75F);
+            SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 0.9F, 0.75F);
     }
 
     /** 服务端挥臂包兜底：复活连招窗口内，将待腰斩的地刺一剑斩碎。 */
@@ -505,118 +620,6 @@ public final class FinalBladeEvents {
         if (!fromPacket && now < spike.startTick + 3L) return;  // 忽略右键当下附带的挥臂包
         // 常驻：不再要求处于复活双触发窗口，任意放刺后左键即可一剑斩碎
         performCleave(level, player, spike, now);
-    }
-
-    /**
-     * 向前「破土」一段（step = 2..21，共 20 段）：左前 / 正前 / 右前三条方向各长出一根岩浆锥刺。
-     * 起步时三列挨得近，横向偏移随距离由 2 格一路张开到 12 格（扇形大展开）；
-     * 每列高度与底座半径随距离递增，形成由矮到高、由小到大的山峰状地刺；
-     * 每段破土都伴随碎屑向上喷涌、烟尘与低沉地鸣，营造拔地而起的效果。
-     */
-    private static void growNextSpikeStep(ServerLevel level, MagmaSpike spike, boolean withQuake) {
-        int stepIndex = spike.grownSteps++;
-        int idx = Math.min(stepIndex, SPIKE_HEIGHT_BY_STEP.length - 1);
-        int step = SPIKE_START_DISTANCE + stepIndex;
-        int height = SPIKE_HEIGHT_BY_STEP[idx];
-        int lateral = SPIKE_LATERAL_BY_STEP[idx];
-        int baseRadius = SPIKE_RADIUS_BY_STEP[idx];
-        // 水平右向量：正前 = (-sin, cos)，右侧 = (-fz, fx)
-        double rx = -spike.forward.z;
-        double rz = spike.forward.x;
-
-        Vec3 quakeCenter = null;
-        for (int lane = -1; lane <= 1; lane++) {
-            double lx = spike.origin.x + spike.forward.x * step + rx * (lateral * lane);
-            double lz = spike.origin.z + spike.forward.z * step + rz * (lateral * lane);
-            int cx = Mth.floor(lx);
-            int cz = Mth.floor(lz);
-            int placed = spawnSpikeCone(level, spike, cx, cz, height, baseRadius);
-            if (placed > 0) {
-                eruptSpikeBurst(level, spike, cx, cz, height, placed);
-            }
-            if (lane == 0) {
-                quakeCenter = new Vec3(cx + 0.5D, spike.origin.y, cz + 0.5D);
-            }
-        }
-        // 每破土一段响一次，20 段连起来就是由近及远、越来越沉的地鸣
-        if (withQuake && quakeCenter != null) {
-            spikeRumble(level, quakeCenter, 0.55D + idx * 0.085D);
-        }
-    }
-
-    /**
-     * 锥刺破土瞬间的喷涌表现：岩浆碎屑从地面向上弹射、烟尘柱、火焰、熔岩与尖顶电光，
-     * 让每一段都像从地里「炸」出来而不是凭空出现。
-     */
-    private static void eruptSpikeBurst(ServerLevel level, MagmaSpike spike,
-                                        int cx, int cz, int height, int placed) {
-        double x = cx + 0.5D;
-        double z = cz + 0.5D;
-        double baseY = spike.origin.y + 0.15D;
-        double power = Math.min(2.2D, 0.8D + height * 0.12D);
-        // 向上弹射的岩浆块碎屑（正速度 → 明显向上抛射），粒子量回到第一版
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.MAGMA_BLOCK.defaultBlockState()),
-            x, baseY + 0.2D, z, (int) (10 + placed * 0.35D + power * 6.0D), 0.55D, 0.25D, 0.55D, 0.42D);
-        level.sendParticles(ParticleTypes.LAVA, x, baseY + 0.5D, z,
-            (int) (2 + power * 2.5D), 0.35D, 0.3D, 0.35D, 0.45D);
-        level.sendParticles(ParticleTypes.LARGE_SMOKE, x, baseY + 0.4D, z,
-            (int) (5 + power * 5.0D), 0.45D, 0.5D, 0.45D, 0.05D);
-        level.sendParticles(ParticleTypes.FLAME, x, baseY + 0.6D, z,
-            (int) (5 + power * 5.0D), 0.3D, 0.35D, 0.3D, 0.06D);
-        level.sendParticles(ParticleTypes.CLOUD, x, baseY, z,
-            (int) (4 + power * 3.0D), 0.75D, 0.06D, 0.75D, 0.04D);
-        // 尖顶冲出地面时的电光与龙息余韵
-        double tipY = spike.origin.y + height;
-        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, tipY, z,
-            (int) (3 + power * 2.0D), 0.3D, 0.35D, 0.3D, 0.06D);
-        if (placed >= 20) {
-            level.sendParticles(ParticleTypes.END_ROD, x, tipY, z,
-                4, 0.25D, 0.4D, 0.25D, 0.03D);
-        }
-    }
-
-    /**
-     * 单根「地刺」：宽底座 + 逐层收窄 + 1 格尖顶，用岩浆块堆成圆锥/菱形金字塔尖刺，
-     * 而不是方柱或方墙。中心列最高，外圈四臂按距离逐级变矮并削掉四角（曼哈顿菱形），
-     * 只在空气 / 可替换方块处破土，原方块全部记账以便只还原自身。返回本次新放置的方块数。
-     */
-    private static int spawnSpikeCone(ServerLevel level, MagmaSpike spike,
-                                      int cx, int cz, int height, int baseRadius) {
-        int placedNow = 0;
-        int centerY = Mth.floor(spike.origin.y);
-        for (int ox = -baseRadius; ox <= baseRadius; ox++) {
-            for (int oz = -baseRadius; oz <= baseRadius; oz++) {
-                // 削成菱形（r=1 → 十字 5 列；更大半径则逐级收角），底座更像破土尖锥
-                if (Math.abs(ox) + Math.abs(oz) > baseRadius + 1) continue;
-                int x = cx + ox;
-                int z = cz + oz;
-                int baseY = findSpikeBaseY(level, x, centerY, z);
-                if (baseY == Integer.MIN_VALUE) continue;
-                int ring = Math.max(Math.abs(ox), Math.abs(oz));
-                int columnHeight = Math.max(1, height - ring * 2);
-                for (int h = 0; h < columnHeight; h++) {
-                    BlockPos pos = new BlockPos(x, baseY + h, z);
-                    if (pos.getY() > level.getMaxY() - 2) break;
-                    if (spike.original.containsKey(pos)) continue;  // 与前后段重叠的列继续向上接脊
-                    BlockState prev = level.getBlockState(pos);
-                    if (!prev.isAir() && !prev.canBeReplaced()) break;
-                    if (prev.hasBlockEntity() || prev.is(Blocks.BEDROCK) || prev.is(Blocks.BARRIER)) break;
-                    spike.original.put(pos, prev);
-                    level.setBlock(pos, Blocks.MAGMA_BLOCK.defaultBlockState(), 2);
-                    spike.placed.add(pos);
-                    long colKey = BlockPos.asLong(x, 0, z);
-                    int[] range = spike.columns.get(colKey);
-                    if (range == null) {
-                        spike.columns.put(colKey, new int[]{pos.getY(), pos.getY()});
-                    } else {
-                        if (pos.getY() < range[0]) range[0] = pos.getY();
-                        if (pos.getY() > range[1]) range[1] = pos.getY();
-                    }
-                    placedNow++;
-                }
-            }
-        }
-        return placedNow;
     }
 
     /**
@@ -668,7 +671,7 @@ public final class FinalBladeEvents {
     private static void damageEntitiesOnSpikes(ServerLevel level, MagmaSpike spike, long now) {
         if (spike.columns.isEmpty()) return;
         Player owner = level.getPlayerByUUID(spike.ownerId);
-        double reach = SPIKE_TIP_DISTANCE + 5.0D;
+        double reach = SPIKE_STEPS + 5.0D;
         AABB field = new AABB(
             spike.origin.x - reach, spike.origin.y - 4.0D, spike.origin.z - reach,
             spike.origin.x + reach, spike.origin.y + SPIKE_MAX_HEIGHT + 4.0D, spike.origin.z + reach);
@@ -731,15 +734,11 @@ public final class FinalBladeEvents {
 
     /**
      * 复活连招：向前方大范围横斩，腰斩眼前全部地刺。
-     * 若地刺尚未长完，先在同一 tick 补齐三列锥刺再斩，保证三列完整被腰斩；
      * 上半截化为可见的浮空岩浆块实体缓慢上飘（零掉落、零碰撞、超预算均匀抽样控制实体数），
      * 下半截保留 0.5 秒，到时连同全部浮空块一起炸没并只清除地刺。
      */
     private static void performCleave(ServerLevel level, Player player, MagmaSpike spike, long now) {
         PENDING_CLEAVE.remove(player.getUUID());
-        while (spike.grownSteps < SPIKE_STEPS) {
-            growNextSpikeStep(level, spike, false);
-        }
         spike.cleaveTick = now;
         spike.detonateTick = now + CLEAVE_FUSE_TICKS;
         player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
@@ -1008,10 +1007,21 @@ public final class FinalBladeEvents {
 
     // ==================== 终焉之刻·拒死回归 ====================
 
-    /** 血量归零瞬间拦下死亡，引爆一颗绑定终焉龙晶并复活。 */
+    /** 血量归零瞬间拦下死亡：格式化裁世之刃走专属死亡回归，普通裁世之刃引爆绑定龙晶复活。 */
     public static boolean onLivingDeath(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof Player player)) return false;
         if (!(player.level() instanceof ServerLevel level)) return false;
+        long now = level.getGameTime();
+        UUID uuid = player.getUUID();
+
+        // 0) 格式化裁世之刃：不消耗耐久/资源，享有普通全部复活效果 + 终结周围生物 + 100×100×50 大爆炸
+        if (player.getMainHandItem().is(EndReverie.FORMATTED_CLEAVE_BLADE.get())
+            || player.getOffhandItem().is(EndReverie.FORMATTED_CLEAVE_BLADE.get())) {
+            applyReviveCore(level, player, now);
+            FormattedCleaveEvents.onFormattedDeathRevival(player, level, now);
+            EndReverie.logInfo("[FormattedBlade] refuse-death triggered for " + uuid);
+            return true;
+        }
 
         ItemStack stack = player.getMainHandItem();
         net.minecraft.world.InteractionHand hand = net.minecraft.world.InteractionHand.MAIN_HAND;
@@ -1023,8 +1033,6 @@ public final class FinalBladeEvents {
         int crystals = FinalOchreThunderBladeItem.getCrystals(stack);
         if (crystals <= 0) return false;
 
-        long now = level.getGameTime();
-        UUID uuid = player.getUUID();
         int left = crystals - 1;
 
         // 1) 引爆绑定龙晶：完整复用终焉龙晶大爆炸（弹坑/结晶铺层/根须），玩家与友军免伤
@@ -1041,20 +1049,9 @@ public final class FinalBladeEvents {
             6, 1.0D, 1.0D, 1.0D, 0.0D);
         level.playSound(null, c.x, c.y, c.z,
             SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 2.0F, 0.7F);
-        // 复活钟声：厚重宏亮 + 回荡约一秒（0.4 秒后再补一记回音）
-        level.playSound(null, c.x, c.y, c.z,
-            SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 3.0F, 0.9F);
-        level.playSound(null, c.x, c.y, c.z,
-            SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 1.6F, 1.25F);
-        BELL_ECHO_AT.put(uuid, now + 8L);
 
-        // 2) 回 50% 最大生命 + 2 秒绝对无敌 + 全套增益
-        player.setHealth(player.getMaxHealth() * REVIVE_HEALTH_FRACTION);
-        player.invulnerableTime = Math.max(player.invulnerableTime, REVIVE_INVULN_TICKS);
-        REVIVE_INVULN.put(uuid, now + REVIVE_INVULN_TICKS);
-        grantReviveBuffs(player, now);
-        REVIVE_DOUBLE.put(uuid, now + REVIVE_DOUBLE_TICKS);
-        REVIVED_UNTIL.put(uuid, now + REVIVE_BUFF_TICKS);
+        // 2) 公共复活效果：回 50% 最大生命 + 2 秒绝对无敌 + 全套增益 + 长回荡复活钟声
+        applyReviveCore(level, player, now);
 
         // 3) 消耗一颗龙晶与一半耐久；两颗耗尽转为破损的裁世之刃
         if (left > 0) {
@@ -1066,6 +1063,34 @@ public final class FinalBladeEvents {
             + ", crystals left=" + left);
         // Forge 7 CancellableEventBus：返回 true 取消死亡
         return true;
+    }
+
+    /**
+     * 拒死回归的公共复活效果（普通裁世之刃与格式化裁世之刃共用）：
+     * 回 50% 最大生命、2 秒绝对无敌、3 分钟 10 点黄血/力量 III/抗性 I、
+     * 30 秒生命恢复、30 秒左键必双触发，以及 5 记长回荡复活钟声（首响 5.2 压过爆炸）。
+     */
+    public static void applyReviveCore(ServerLevel level, Player player, long now) {
+        UUID uuid = player.getUUID();
+        Vec3 c = player.position();
+        // 复活钟声：首响压过爆炸声（5.2 > 爆炸 4.0），随后 4 记回声绵延 3 秒以上
+        level.playSound(null, c.x, c.y, c.z,
+            SoundEvents.BELL_BLOCK, REVIVE_BELL_SOURCE, REVIVE_BELL_VOLUME, REVIVE_BELL_PITCH);
+        level.playSound(null, c.x, c.y, c.z,
+            SoundEvents.BELL_RESONATE, REVIVE_BELL_SOURCE, 3.8F, 0.80F);
+        Deque<BellNote> notes = new ArrayDeque<>();
+        for (float[] e : REVIVE_BELL_ECHOES) {
+            notes.add(new BellNote(now + (long) e[0], e[1], e[2], e[3]));
+        }
+        BELL_NOTES.put(uuid, notes);
+
+        // 回 50% 最大生命 + 2 秒绝对无敌 + 全套增益
+        player.setHealth(player.getMaxHealth() * REVIVE_HEALTH_FRACTION);
+        player.invulnerableTime = Math.max(player.invulnerableTime, REVIVE_INVULN_TICKS);
+        REVIVE_INVULN.put(uuid, now + REVIVE_INVULN_TICKS);
+        grantReviveBuffs(player, now);
+        REVIVE_DOUBLE.put(uuid, now + REVIVE_DOUBLE_TICKS);
+        REVIVED_UNTIL.put(uuid, now + REVIVE_BUFF_TICKS);
     }
 
     private static void grantReviveBuffs(Player player, long now) {
@@ -1136,12 +1161,20 @@ public final class FinalBladeEvents {
             HOME_CACHE.remove(uuid);
         }
 
-        // 复活钟声回音：0.4 秒后再响一记，使钟鸣回荡约一秒
-        Long echoAt = BELL_ECHO_AT.get(uuid);
-        if (echoAt != null && now >= echoAt) {
-            BELL_ECHO_AT.remove(uuid);
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 1.3F, 1.06F);
+        // 复活钟声回声：按队列依次补响（音量递减、音高微升），让钟鸣绵长回荡
+        Deque<BellNote> bellNotes = BELL_NOTES.get(uuid);
+        if (bellNotes != null) {
+            while (!bellNotes.isEmpty() && now >= bellNotes.peek().atTick()) {
+                BellNote note = bellNotes.poll();
+                level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.BELL_BLOCK, REVIVE_BELL_SOURCE, note.volume(), note.pitch());
+                if (note.resonate() > 0F) {
+                    level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.BELL_RESONATE, REVIVE_BELL_SOURCE,
+                        note.resonate(), note.pitch() + 0.12F);
+                }
+            }
+            if (bellNotes.isEmpty()) BELL_NOTES.remove(uuid);
         }
 
         // 龙刃和鸣的玩家：强制松开正在使用的物品（移动与交互由输入拦截 Mixin 封锁）
@@ -1159,7 +1192,8 @@ public final class FinalBladeEvents {
             FIRE_BLADE_UNTIL.entrySet().removeIf(e -> e.getValue() < now - 200L);
             REVIVE_INVULN.entrySet().removeIf(e -> e.getValue() < now - 200L);
             BLAST_IMMUNE.entrySet().removeIf(e -> e.getValue() < now - 200L);
-            BELL_ECHO_AT.entrySet().removeIf(e -> e.getValue() < now - 200L);
+            BELL_NOTES.entrySet().removeIf(e -> e.getValue().isEmpty()
+                || e.getValue().peekLast().atTick() < now - 200L);
         }
     }
 
@@ -1209,6 +1243,239 @@ public final class FinalBladeEvents {
         return new HomeState(weeping, obsidian, endStone);
     }
 
+    // ==================== 天罚撞击坑（格挡完毕即落地成坑：震荡 + 岩浆尖刺地形，无坠落演出） ====================
+
+    /**
+     * 一次撞击坑生成任务：中心 20×20 浅坑（岩浆熔渣 + 环形山缘）+ 放射状倾斜错落岩浆尖刺，
+     * 一直蔓延到 200×200。方块铺设分 tick 推进（中心坑每 tick 60 列、尖刺每 tick 240 格），
+     * 冲击震荡同步进行 5.5 秒；全部结束后解除施放者免伤。
+     */
+    private static final class CraterField {
+        final UUID ownerId;
+        final net.minecraft.resources.ResourceKey<Level> dimension;
+        final double cx;
+        final double cz;
+        final List<long[]> bowl = new ArrayList<>();            // {packed xz, depth}（depth 0 = 环形山缘）
+        int bowlDone = 0;
+        final java.util.ArrayDeque<BlockPos> spikes = new java.util.ArrayDeque<>();
+        int waveTick = 0;
+
+        CraterField(UUID ownerId, net.minecraft.resources.ResourceKey<Level> dimension,
+                    double cx, double cz) {
+            this.ownerId = ownerId;
+            this.dimension = dimension;
+            this.cx = cx;
+            this.cz = cz;
+        }
+    }
+
+    private static final List<CraterField> CRATERS = new ArrayList<>();
+
+    /** 天罚撞击坑：攻击者所在位置直接落地——震撼爆炸 + 冲击震荡 + 撞击坑尖刺地形 + 范围内 200 点伤害。 */
+    private static void spawnImpactCrater(ServerLevel level, UUID ownerId, double tx, double tz, long now) {
+        if (CRATERS.size() >= METEOR_MAX_CONCURRENT) return;
+        Player owner = level.getPlayerByUUID(ownerId);
+        int surfaceY = meteorSurfaceY(level, Mth.floor(tx), Mth.floor(tz));
+
+        // 巨大无比的爆炸声：三层叠爆（超低音重炮 + 主爆 + 滚雷龙吼），数个区块外都能听见
+        level.playSound(null, tx, surfaceY + 2.0D, tz,
+            SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 12.0F, 0.42F);
+        level.playSound(null, tx, surfaceY + 2.0D, tz,
+            SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 9.0F, 0.28F);
+        level.playSound(null, tx, surfaceY + 2.0D, tz,
+            SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 6.0F, 0.55F);
+        level.playSound(null, tx, surfaceY + 2.0D, tz,
+            SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 4.0F, 0.5F);
+
+        // 强光与爆炸火光：整片天穹都被照亮
+        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, tx, surfaceY + 3.0D, tz,
+            28, 20.0D, 6.0D, 20.0D, 0.0D);
+        level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFFF),
+            tx, surfaceY + 6.0D, tz, 24, 16.0D, 4.0D, 16.0D, 0.0D);
+        level.sendParticles(ParticleTypes.LAVA, tx, surfaceY + 4.0D, tz,
+            100, 24.0D, 5.0D, 24.0D, 0.2D);
+        level.sendParticles(ParticleTypes.FLAME, tx, surfaceY + 5.0D, tz,
+            160, 22.0D, 6.0D, 22.0D, 0.06D);
+
+        // 中心真实大爆炸：冲击 + 破坏 + 实体伤害（施放者与友军由免伤表豁免）
+        level.explode(owner, tx, surfaceY + 2.0D, tz, 8.0F, false,
+            Level.ExplosionInteraction.BLOCK);
+
+        // 范围内（200×200）除玩家外的所有生物一律受到 200 点伤害
+        AABB field = new AABB(tx - CRATER_RADIUS, surfaceY - 8.0D, tz - CRATER_RADIUS,
+            tx + CRATER_RADIUS, surfaceY + CRATER_MAX_SPIKE_LENGTH + 8.0D, tz + CRATER_RADIUS);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, field)) {
+            if (target instanceof Player || !target.isAlive()) continue;
+            target.hurt(level.damageSources().magic(), CRATER_DAMAGE);
+        }
+
+        buildCraterField(level, ownerId, tx, tz, now);
+        METEOR_SHIELD.put(ownerId, now + METEOR_SHIELD_TICKS);
+    }
+
+    /** 预生成撞击坑任务：中心浅坑列 + 放射状倾斜尖刺逐格队列（错落排列，最长 100 格）。 */
+    private static void buildCraterField(ServerLevel level, UUID ownerId,
+                                         double cx, double cz, long now) {
+        CraterField field = new CraterField(ownerId, level.dimension(), cx, cz);
+        RandomSource rng = level.getRandom();
+
+        // 中心 20×20 浅坑：不规则边缘（体素噪声毛刺）、由心向外变浅；depth 0 的外圈作环形山缘
+        for (int dx = -CRATER_BOWL_RADIUS - 2; dx <= CRATER_BOWL_RADIUS + 2; dx++) {
+            for (int dz = -CRATER_BOWL_RADIUS - 2; dz <= CRATER_BOWL_RADIUS + 2; dz++) {
+                int x = Mth.floor(cx) + dx;
+                int z = Mth.floor(cz) + dz;
+                double dist = Math.sqrt(dx * dx + dz * dz);
+                double rEff = CRATER_BOWL_RADIUS * (0.86D + 0.14D * (meteorNoise(x, z, 101) + 1) / 2.0D);
+                if (dist > rEff + 2.0D) continue;
+                double q = Math.min(1.0D, dist / rEff);
+                int depth = (int) Math.round(CRATER_BOWL_MAX_DEPTH * (1.0D - q * q)) + meteorNoise(x, z, 202);
+                depth = Mth.clamp(depth, 0, CRATER_BOWL_MAX_DEPTH);
+                field.bowl.add(new long[]{((long) x << 32) | (z & 0xFFFFFFFFL), depth});
+            }
+        }
+
+        // 放射状倾斜尖刺：36 条轮辐、每条 2~4 根，倒向外侧、错落排列，最长 100 格
+        for (int ray = 0; ray < CRATER_RAYS; ray++) {
+            double baseAngle = Math.PI * 2.0D * ray / CRATER_RAYS + (rng.nextDouble() - 0.5D) * 0.4D;
+            int count = 2 + rng.nextInt(3);
+            for (int s = 0; s < count; s++) {
+                double rad = 14.0D + rng.nextDouble() * (CRATER_RADIUS - 18.0D);
+                double angle = baseAngle + (rng.nextDouble() - 0.5D) * 0.6D;
+                double bx = cx + Math.cos(angle) * rad;
+                double bz = cz + Math.sin(angle) * rad;
+                int len = (int) (10.0D + rng.nextDouble() * Math.min(CRATER_MAX_SPIKE_LENGTH, rad * 1.1D));
+                double tilt = 0.4D + rng.nextDouble() * 0.8D;   // 每升高 1 格倒向外侧的格数
+                double ux = Math.cos(angle) * tilt;
+                double uz = Math.sin(angle) * tilt;
+                double fx = bx;
+                double fz = bz;
+                double fy = meteorSurfaceY(level, Mth.floor(bx), Mth.floor(bz));
+                for (int i = 0; i < len; i++) {
+                    fx += ux;
+                    fz += uz;
+                    fy += 1.0D;
+                    int py = Mth.floor(fy);
+                    if (py > level.getMaxY() - 2) break;
+                    field.spikes.add(new BlockPos(Mth.floor(fx), py, Mth.floor(fz)));
+                    // 根部偶尔加粗成簇，错落更像尖刺丛
+                    if (i < len / 3 && rng.nextFloat() < 0.30F) {
+                        field.spikes.add(new BlockPos(Mth.floor(fx) + (rng.nextBoolean() ? 1 : -1), py, Mth.floor(fz)));
+                    }
+                    if (rng.nextFloat() < 0.06F) {
+                        field.spikes.add(new BlockPos(Mth.floor(fx), py + 1, Mth.floor(fz)));
+                    }
+                }
+            }
+        }
+
+        CRATERS.add(field);
+    }
+
+    /** 单个撞击坑的分 tick 推进：中心坑列 → 尖刺逐格铺设 → 冲击震荡，全部结束后解除免伤。 */
+    private static void tickCrater(ServerLevel level, CraterField crater) {
+        RandomSource rng = level.getRandom();
+        int minY = level.getMinY() + 2;
+
+        // 中心浅坑：每 tick 挖 60 列；坑底岩浆熔渣不规则分布，外圈隆起环形山缘
+        int budget = CRATER_BOWL_COLUMNS_PER_TICK;
+        while (budget-- > 0 && crater.bowlDone < crater.bowl.size()) {
+            long[] col = crater.bowl.get(crater.bowlDone++);
+            int x = (int) (col[0] >> 32);
+            int z = (int) col[0];
+            int depth = (int) col[1];
+            if (depth >= 1) {
+                int top = meteorSurfaceY(level, x, z) - 1;
+                int bottom = Math.max(minY, top - depth);
+                for (int y = top; y >= bottom; y--) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    BlockState st = level.getBlockState(pos);
+                    if (st.isAir() || st.getBlock() == Blocks.BEDROCK) continue;
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                }
+                if (rng.nextFloat() < 0.30F && level.getBlockState(new BlockPos(x, bottom, z)).isAir()) {
+                    level.setBlock(new BlockPos(x, bottom, z), Blocks.MAGMA_BLOCK.defaultBlockState(), 2);
+                }
+            } else {
+                int top = meteorSurfaceY(level, x, z);
+                int h = 1 + rng.nextInt(3);
+                for (int k = 0; k < h; k++) {
+                    BlockPos pos = new BlockPos(x, top + k, z);
+                    BlockState st = level.getBlockState(pos);
+                    if (!st.isAir() && !st.canBeReplaced()) break;
+                    float roll = rng.nextFloat();
+                    Block blk = roll < 0.12F ? Blocks.MAGMA_BLOCK
+                        : (roll < 0.55F ? Blocks.STONE : Blocks.ANDESITE);
+                    level.setBlock(pos, blk.defaultBlockState(), 2);
+                }
+            }
+        }
+
+        // 斜尖刺逐格铺设：只在空气 / 可替换位置放置，绝不破坏地形
+        int spikeBudget = CRATER_SPIKE_BLOCKS_PER_TICK;
+        while (spikeBudget-- > 0 && !crater.spikes.isEmpty()) {
+            BlockPos pos = crater.spikes.poll();
+            BlockState st = level.getBlockState(pos);
+            if (!st.isAir() && !st.canBeReplaced()) continue;
+            if (st.hasBlockEntity() || st.is(Blocks.BEDROCK)) continue;
+            level.setBlock(pos, Blocks.MAGMA_BLOCK.defaultBlockState(), 2);
+        }
+
+        // 冲击震荡：5.5 秒连环无破坏爆炸环 + 尘暴冲击圈 + 闷雷余震
+        if (crater.waveTick < METEOR_SHOCKWAVE_TICKS) {
+            Player owner = level.getPlayerByUUID(crater.ownerId);
+            double ringR = Math.min(18.0D + crater.waveTick * 2.2D, CRATER_RADIUS + 18.0D);
+            for (int k = 0; k < METEOR_SHOCKWAVES_PER_TICK; k++) {
+                double a = rng.nextDouble() * Math.PI * 2.0D;
+                double rr = ringR * (0.75D + rng.nextDouble() * 0.5D);
+                double x = crater.cx + Math.cos(a) * rr;
+                double z = crater.cz + Math.sin(a) * rr;
+                int y = meteorSurfaceY(level, Mth.floor(x), Mth.floor(z)) + 1;
+                level.explode(owner, x, y, z, 4.0F, false, Level.ExplosionInteraction.NONE);
+                level.sendParticles(ParticleTypes.EXPLOSION, x, y + 1.0D, z,
+                    2, 2.0D, 2.0D, 2.0D, 0.0D);
+            }
+            if (crater.waveTick % 8 == 0) {
+                for (int k = 0; k < 48; k++) {
+                    double a = Math.PI * 2.0D * k / 48;
+                    double x = crater.cx + Math.cos(a) * ringR;
+                    double z = crater.cz + Math.sin(a) * ringR;
+                    int y = meteorSurfaceY(level, Mth.floor(x), Mth.floor(z)) + 1;
+                    level.sendParticles(ParticleTypes.POOF, x, y, z, 2, 0.6D, 0.8D, 0.6D, 0.05D);
+                }
+                level.playSound(null, crater.cx,
+                    meteorSurfaceY(level, Mth.floor(crater.cx), Mth.floor(crater.cz)) + 2.0D, crater.cz,
+                    SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 6.0F,
+                    0.5F + rng.nextFloat() * 0.2F);
+            }
+            crater.waveTick++;
+        }
+    }
+
+    /**
+     * 落点真实地表：返回最上方可站立空气层的 Y。
+     * 下界等有基岩天花板的维度会跳过屋顶向下找真实地面。
+     */
+    static int meteorSurfaceY(ServerLevel level, int x, int z) {
+        int h = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+        if (h > level.getMinY() && level.getBlockState(new BlockPos(x, h, z)).is(Blocks.BEDROCK)) {
+            for (int y = h - 1; y > level.getMinY(); y--) {
+                BlockState st = level.getBlockState(new BlockPos(x, y, z));
+                if (!st.isAir() && !st.is(Blocks.BEDROCK)) {
+                    return y + 1;
+                }
+            }
+        }
+        return h + 1;
+    }
+
+    /** 确定性体素噪声：-1 / 0 / 1（撞击坑毛刺与岩浆分布）。 */
+    static int meteorNoise(int a, int b, int salt) {
+        int h = a * 374761393 + b * 668265263 + salt * 1274126177;
+        h = (h ^ (h >>> 13)) * 1103515245;
+        h ^= (h >>> 16);
+        return (Math.abs(h) % 3) - 1;
+    }
+
     public static void onLevelTick(TickEvent.LevelTickEvent.Post event) {
         Level level = event.level();
         if (level.isClientSide()) return;
@@ -1217,16 +1484,26 @@ public final class FinalBladeEvents {
         // 每 10 秒兜底扫一次异常遗留的浮空碎块（正常流程由爆炸当场清理）
         if ((now % 200L) == 0L) sweepOrphanFloaters(server);
 
-        // 循序渐进生长 / 腰斩 0.5 秒后爆炸 / 3 秒自然还原
+        // 天罚撞击坑免伤表兜底清理（坑体铺设/震荡由 tickCrater 自行推进）
+        if ((now % 200L) == 0L) METEOR_SHIELD.entrySet().removeIf(e -> e.getValue() < now - 400L);
+
+        // 天罚撞击坑：中心坑 / 尖刺分 tick 铺设 + 冲击震荡；全部结束后解除免伤
+        for (int i = CRATERS.size() - 1; i >= 0; i--) {
+            CraterField crater = CRATERS.get(i);
+            if (!crater.dimension.equals(server.dimension())) continue;
+            tickCrater(server, crater);
+            if (crater.bowlDone >= crater.bowl.size() && crater.spikes.isEmpty()
+                && crater.waveTick >= METEOR_SHOCKWAVE_TICKS) {
+                if (crater.ownerId != null) METEOR_SHIELD.remove(crater.ownerId);
+                CRATERS.remove(i);
+            }
+        }
+
+        // 腰斩 0.5 秒后爆炸 / 3 秒自然还原
         for (int i = SPIKES.size() - 1; i >= 0; i--) {
             MagmaSpike spike = SPIKES.get(i);
-            // 地刺只在创建它的维度生长/伤害/爆炸，避免跨维度重复推进
+            // 地刺只在创建它的维度伤害/爆炸，避免跨维度重复推进
             if (!spike.dimension.equals(server.dimension())) continue;
-            if (spike.detonateTick < 0L
-                && spike.grownSteps < SPIKE_STEPS
-                && now >= spike.startTick + (long) spike.grownSteps * SPIKE_GROW_TICKS) {
-                growNextSpikeStep(server, spike, true);
-            }
             if (spike.detonateTick >= 0L) {
                 // 腰斩三段式：① 弧光展开（浮空块悬停）→ ② 浮空块上飘 → ③ 满 0.5 秒爆炸，上下方块同 tick 一起消失
                 if (now >= spike.detonateTick) {

@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "end_reverie:item/ink_stone"
+    "model": "end_reverie:block/ink_stone"
   }
 }

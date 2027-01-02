@@ -189,6 +189,9 @@
     },
     "FinalBladeSlashRenderMixin": {
       "method:renderItem": "renderItem"
+    },
+    "FormattedCleaveInputMixin": {
+      "method:startAttack": "startAttack"
     }
   }
 }

@@ -653,6 +653,14 @@ public final class EndReverie {
     public static final ResourceKey<DamageType> DRAGON_DAMAGE_TYPE =
         ResourceKey.create(Registries.DAMAGE_TYPE, id("dragon_damage"));
 
+    /** 虚空伤害：格式化裁世之刃专属（1000 点基础伤害 / 死亡回归终结），无视护甲与附魔。 */
+    public static final ResourceKey<DamageType> VOID_DAMAGE_TYPE =
+        ResourceKey.create(Registries.DAMAGE_TYPE, id("void_damage"));
+
+    /** 裂痕碾杀：格式化裁世之刃右键峡谷裂痕扫过的生物，死亡播报「XXX 归于尘埃」。 */
+    public static final ResourceKey<DamageType> CLEAVE_DUST_DAMAGE =
+        ResourceKey.create(Registries.DAMAGE_TYPE, id("cleave_dust"));
+
     /** 龙族标签：末影龙与海龙欧格娜，享受龙族伤害原值，其他生物吃 1.5 倍。 */
     public static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> DRAGON_TYPE_TAG =
         net.minecraft.tags.TagKey.create(Registries.ENTITY_TYPE, id("dragon"));
@@ -1212,6 +1220,15 @@ public final class EndReverie {
         () -> new Item(new Item.Properties().setId(ITEMS.key("broken_final_ochre_thunder_blade"))
             .durability(20000)
             .fireResistant()
+        ));
+    // 格式化裁世之刃（创造武器）：面板 1000 点虚空伤害，雷暴/龙息、峡谷裂痕+天裂灌浆、格式化死亡回归
+    public static final RegistryObject<Item> FORMATTED_CLEAVE_BLADE =
+        ITEMS.register("formatted_cleave_blade",
+        () -> new io.github.dasylound.end_reverie.item.FormattedCleaveBladeItem(
+            new Item.Properties().setId(ITEMS.key("formatted_cleave_blade"))
+                .sword(ToolMaterial.NETHERITE, 19.0F, -2.4F) // 玩家基础 1 + 19 = 20 点虚空伤害
+                .durability(20000)
+                .fireResistant()
         ));
     public static final RegistryObject<EntityType<DragonBreathBoltEntity>> DRAGON_BREATH_BOLT =
         ENTITY_TYPES.register("dragon_breath_bolt",
@@ -2428,6 +2445,8 @@ public final class EndReverie {
                     output.accept(io.github.dasylound.end_reverie.item.FinalOchreThunderBladeItem.createFull());
                 }
                 acceptItem(output, BROKEN_FINAL_OCHRE_THUNDER_BLADE);
+                // 格式化裁世之刃（创造武器）
+                acceptItem(output, FORMATTED_CLEAVE_BLADE);
                 // 龙息模板与龙息合金装
                 acceptItem(output, DRAGON_BREATH_TEMPLATE);
                 acceptItem(output, DRAGON_BREATH_HELMET);
@@ -2549,6 +2568,8 @@ public final class EndReverie {
         IceCrownNetwork.register();
         // 裁世之刃右键地刺 → 左键大范围一刀斩碎的客户端→服务端请求通道
         FinalBladeNetwork.register();
+        // 格式化裁世之刃：左键裂痕区域 → 天裂灌浆的客户端→服务端请求通道
+        FormattedCleaveNetwork.register();
 
         // Register the commonSetup method for modloading
         FMLCommonSetupEvent.getBus(modBusGroup).addListener(this::commonSetup);
@@ -2736,6 +2757,10 @@ public final class EndReverie {
                 FinalBladeEvents::onEffectRemove);
         net.minecraftforge.event.entity.living.MobEffectEvent.Expired.BUS.addListener(
             FinalBladeEvents::onEffectExpired);
+        // 格式化裁世之刃：1000 虚空伤害 + 雷暴/龙息、峡谷裂痕与天裂灌浆、格式化死亡回归
+        LivingHurtEvent.BUS.addListener(
+            (java.util.function.Predicate<LivingHurtEvent>) FormattedCleaveEvents::onLivingHurt);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(FormattedCleaveEvents::onLevelTick);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(WitheredClawEvents::onPlayerTick);
         net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent.BUS.addListener(WitheredClawEvents::onLivingTick);
         PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(WitheredClawEvents::onLogout);

@@ -61,7 +61,8 @@
     "CreativeModeInventoryScreenMixin",
     "LivingEntityRendererMixin",
     "FinalBladeSlashRenderMixin",
-    "FinalBladeCleaveInputMixin"
+    "FinalBladeCleaveInputMixin",
+    "FormattedCleaveInputMixin"
   ],
   "server": [],
   "injectors": {
