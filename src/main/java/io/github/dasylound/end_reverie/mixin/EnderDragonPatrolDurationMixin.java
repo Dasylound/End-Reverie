@@ -79,7 +79,7 @@ public abstract class EnderDragonPatrolDurationMixin {
         ServerPlayer target = null;
         double bestDistSq = ENGAGE_RANGE_SQ;
         for (ServerPlayer player : serverLevel.players()) {
-            if (!player.isAlive()) continue;
+            if (!player.isAlive() || player.isSpectator() || player.isCreative()) continue;
             double distSq = player.distanceToSqr(self);
             if (distSq < bestDistSq) {
                 bestDistSq = distSq;
@@ -87,12 +87,11 @@ public abstract class EnderDragonPatrolDurationMixin {
             }
         }
 
+        // 附近只有创造/旁观玩家时不锁为目标，也不降落吐息，保持盘旋
         if (target != null) {
             self.getPhaseManager().setPhase(EnderDragonPhase.STRAFE_PLAYER);
             DragonStrafePlayerPhase strafe = self.getPhaseManager().getPhase(EnderDragonPhase.STRAFE_PLAYER);
             strafe.setTarget(target);
-        } else {
-            self.getPhaseManager().setPhase(EnderDragonPhase.LANDING_APPROACH);
         }
     }
 }
