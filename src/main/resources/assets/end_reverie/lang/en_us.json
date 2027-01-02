@@ -371,5 +371,6 @@
   "death.attack.end_reverie.void_damage.item": "%1$s was erased by %2$s using %3$s",
   "death.attack.end_reverie.cleave_dust": "%1$s returned to dust",
   "death.attack.end_reverie.cleave_dust.player": "%1$s returned to dust",
-  "death.attack.end_reverie.cleave_dust.item": "%1$s returned to dust"
+  "death.attack.end_reverie.cleave_dust.item": "%1$s returned to dust",
+  "structure.end_reverie.end_manor": "End Manor"
 }

@@ -139,6 +139,9 @@ public final class EndReverie {
         DeferredRegister.create(Registries.STRUCTURE_PIECE, MODID);
     public static final RegistryObject<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> END_CITY_EXPANSION =
         STRUCTURE_PIECE_TYPES.register("end_city_expansion", () -> EndCityExpansionPiece::new);
+    // 末地庄园结构片段
+    public static final RegistryObject<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> END_MANOR_PIECE =
+        STRUCTURE_PIECE_TYPES.register("end_manor_piece", () -> EndManorPiece::new);
     // 菜单类型注册器
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENU_TYPES =
         DeferredRegister.create(Registries.MENU, MODID);
@@ -2600,6 +2603,9 @@ public final class EndReverie {
                 id("snowland_victory_shrine"), () -> SnowlandVictoryShrineStructure.TYPE);
             event.register(net.minecraft.core.registries.Registries.STRUCTURE_PIECE,
                 id("snowland_victory_shrine_piece"), () -> SnowlandVictoryShrinePiece.TYPE);
+            // 末地庄园（/locate structure end_reverie:end_manor）
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_TYPE,
+                id("end_manor"), () -> EndManorStructure.TYPE);
         });
 
         // 空手右键巨浪的客户端→服务端网络通道

@@ -371,5 +371,6 @@
   "death.attack.end_reverie.void_damage.item": "%1$s 被 %2$s 用 %3$s 以虚空抹除",
   "death.attack.end_reverie.cleave_dust": "%1$s 归于尘埃",
   "death.attack.end_reverie.cleave_dust.player": "%1$s 归于尘埃",
-  "death.attack.end_reverie.cleave_dust.item": "%1$s 归于尘埃"
+  "death.attack.end_reverie.cleave_dust.item": "%1$s 归于尘埃",
+  "structure.end_reverie.end_manor": "末地庄园"
 }
