@@ -177,3 +177,6 @@
 - **撞墙判定**：`DragonHitboxLayout.wallCheckBox` 扩展为按尺寸匹配全部 8 个部位并缩回原版尺寸，`EnderDragonHitboxMixin.checkWalls` 通过 `@ModifyVariable` 使用；原版 checkWalls 在 mobGriefing 开且方块不在 `dragon_immune` 时会破坏方块，黑曜石在黑名单中不会破坏。
 - **守卫丢失防护**：`EndDragonEncounterRules.rescueFallenGuardian` 当守卫 Y<20 时传回主岛地面并记录日志；`EnderGuardianSpawnEvents` 生成时也打日志 `[Guardian] spawned ...`。
 - **顺带修的资源错误**（日志里查到的）：`recipe/dragon_breath_sword.json` 的 `.B.` 改为 ` B `（`.` 未在 key 定义导致配方解析失败）；`models/block/placed_bottle.json` 补 particle 贴图；`textures/block/HAPPY.png` 改小写 `happy.png`（资源路径不允许大写）。
+
+## 54. 末地石移出 dragon_immune（2027-01-03）
+- 新增 `data/minecraft/tags/block/dragon_immune.json`（`replace: true`），保留原版全部免疫方块但去掉 `minecraft:end_stone`；龙飞行撞到末地石会直接破坏（受 mobGriefing 控制）。因撞墙判定已缩回原版尺寸，龙不会因大命中箱误撞；龙牙末地石刺同样会被龙撞碎（用户认可）。
