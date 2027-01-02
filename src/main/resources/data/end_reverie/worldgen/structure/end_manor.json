@@ -1,11 +1,6 @@
 {
   "type": "end_reverie:end_manor",
-  "biomes": [
-    "minecraft:end_highlands",
-    "minecraft:end_midlands",
-    "minecraft:end_barrens",
-    "minecraft:the_end"
-  ],
+  "biomes": "#minecraft:has_structure/end_city",
   "spawn_overrides": {},
   "step": "surface_structures",
   "terrain_adaptation": "none"

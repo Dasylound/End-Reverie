@@ -9,11 +9,13 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
 import java.util.Optional;
 
 /**
- * 「末地庄园」世界结构：以原版末地城 + 模组扩建为中心，四座分散的末地村庄、
- * 草市、五处设施与天桥/隧道/地下通道由外圈道路连成一体。
+ * 「末地庄园」世界结构：直接嵌入末地地形，围绕自然生成的末地城外围展开，
+ * 四座村庄、城头城尾草市、五处设施与全连通路网均依地形高低落地，不铺任何超平坦地基。
  *
- * <p>生成点直接取结构集候选区块中心，不做噪声采样，保证 /locate 快速返回；
- * 平台抬高到 y=136（高于末地地形），避免地形穿插。
+ * <p>与 <code>minecraft:end_cities</code> 共用同一套 random_spread 候选网格
+ * （spacing 20 / separation 11 / salt 10387313 / triangular），因此每一座入选庄园
+ * 恰好出现在自然末地城所在的区块；再通过确定性稀疏筛选避免庄园彼此重叠。
+ * 候选区块即生成点且不做额外噪声采样，<code>/locate structure end_reverie:end_manor</code> 可快速检索。
  */
 public class EndManorStructure extends Structure {
     public static final MapCodec<EndManorStructure> CODEC = Structure.simpleCodec(EndManorStructure::new);
@@ -26,12 +28,33 @@ public class EndManorStructure extends Structure {
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
         ChunkPos cp = context.chunkPos();
-        // stub 用于 validBiome 与 /locate 展示；Piece 原点对齐到区块左上角，
-        // 使相对区块索引与 EndManorData 的 (dx >> 4, dz >> 4) 严格一致
-        BlockPos stub = new BlockPos(cp.getMinBlockX() + 8, EndManorData.BASE_Y, cp.getMinBlockZ() + 8);
-        BlockPos origin = new BlockPos(cp.getMinBlockX(), EndManorData.BASE_Y, cp.getMinBlockZ());
+        int rx = Math.floorDiv(cp.x, 20);
+        int rz = Math.floorDiv(cp.z, 20);
+        if (!selected(rx, rz, context.seed())) return Optional.empty();
+
+        int ax = cp.getMinBlockX();
+        int az = cp.getMinBlockZ();
+        byte[] heightMap = EndManorLayout.sampleHeight(ax, az,
+            context.chunkGenerator(), context.randomState(), context.heightAccessor());
+        // 全是虚空的候选点不生成
+        if (EndManorLayout.landRatio(heightMap) < 0.18f) return Optional.empty();
+
+        EndManorLayout.getOrBuild(ax, az, heightMap);
+        BlockPos origin = new BlockPos(ax, 0, az);
+        BlockPos stub = new BlockPos(ax + 8, 80, az + 8);
         return Optional.of(new GenerationStub(stub,
-            builder -> builder.addPiece(new EndManorPiece(origin))));
+            builder -> builder.addPiece(new EndManorPiece(origin, heightMap))));
+    }
+
+    /** 每 3×3 候选区（60×60 区块）固定选 1 座庄园：约 1/9 的末地城带庄园，且至少相隔 40 区块不重叠 */
+    private static boolean selected(int rx, int rz, long seed) {
+        int bx = Math.floorDiv(rx, 3), bz = Math.floorDiv(rz, 3);
+        int ox = Math.floorMod(rx, 3), oz = Math.floorMod(rz, 3);
+        long h = ((long) bx * 73856093L) ^ ((long) bz * 19349663L) ^ (seed * 83492791L);
+        h ^= h >>> 33;
+        h *= 0xff51afd7ed558ccdL;
+        h ^= h >>> 33;
+        return ox + oz * 3 == (int) Math.floorMod(h, 9L);
     }
 
     @Override
