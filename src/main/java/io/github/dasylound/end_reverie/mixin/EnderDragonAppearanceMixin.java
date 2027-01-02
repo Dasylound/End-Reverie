@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * 末影龙视觉强化：
- * 1. 模型外观整体放大 2 倍（只改渲染矩阵，碰撞箱不变，避免卡进末地黑曜石柱）；
+ * 1. 模型外观整体放大 2 倍（渲染矩阵；碰撞箱由 DragonHitboxLayout + EnderDragonHitboxMixin 同步放大贴合）；
  * 2. 替换龙身贴图为黑紫红熔纹龙鳞。
  */
 @Mixin(EnderDragonRenderer.class)

@@ -214,6 +214,10 @@ public final class DragonPhaseCombat {
         Iterator<PendingTooth> it = PENDING.iterator();
         while (it.hasNext()) {
             PendingTooth tooth = it.next();
+            if (now - tooth.growAtTick > 400L) { // 所属世界已卸载等异常情况，丢弃避免残留引用
+                it.remove();
+                continue;
+            }
             if (tooth.level != serverLevel) continue;
             if (now < tooth.growAtTick) continue;
             it.remove();

@@ -48,7 +48,9 @@
     "EnderDragonVerticalSpeedMixin",
     "EnderDragonCombatTickMixin",
     "MobTargetModeMixin",
-    "ServerPlayerGameModeMixin"
+    "ServerPlayerGameModeMixin",
+    "EnderDragonHitboxMixin",
+    "EnderDragonPartHitboxMixin"
   ],
   "client": [
     "SilverFoilMixin",

@@ -163,3 +163,8 @@
 - 索敌不锁创造：`mixin/MobTargetModeMixin` 拦截 `Mob.setTarget`，目标为创造/旁观玩家时清空并取消（覆盖各生物自定义 `setTarget`；原版 AI 目标本身已由 `canAttack → canBeSeenAsEnemy` 排除创造）。
 - 注册：`mixins.json` 新增 `EnderDragonVerticalSpeedMixin`、`EnderDragonCombatTickMixin`、`MobTargetModeMixin`、`ServerPlayerGameModeAccessor`（mixins）与 `ClientMiningInterruptMixin`（client），`refmap.json` 同步。
 - 待确认默认值：龙威半径 32 格；龙牙间隔 p1 5s / p2 2.5s、小刺 0.4s、刺长/刺高 3~9；黑曜石柱判定改为玩家到柱体表面 ≤2 格（原按中心 ≤2 格实际几乎触发不到），横向刺方向取主轴的四个正方向之一。
+
+## 52. 末影龙碰撞箱贴合 2 倍模型（2027-01-03）
+- 新增 `DragonHitboxLayout`：按重铸模型静息几何 + 渲染变换换算部件尺寸/位置（头 4.4×2.6、颈 4.4×2.1、躯干 6.0×3.6、尾 4.6×1.9×3、翼 12.0×2.0×2；前向/竖向见常量表，整体随俯仰旋转）。
+- `mixin/EnderDragonHitboxMixin` 重定向 `aiStep` 内全部 `tickPart` 调用；`mixin/EnderDragonPartHitboxMixin` 在部件构造结束时替换尺寸并 `refreshDimensions`。
+- 注：判定箱放大后 `checkWalls`、头部撞击与翼部击退的判定范围同步变大；停栖阶段箭矢/风弹仍按原版免伤（未改动）。

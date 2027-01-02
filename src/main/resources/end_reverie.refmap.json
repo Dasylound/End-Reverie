@@ -216,6 +216,14 @@
       "field:isDestroyingBlock": "isDestroyingBlock",
       "field:destroyPos": "destroyPos",
       "field:hasDelayedDestroy": "hasDelayedDestroy"
+    },
+    "EnderDragonHitboxMixin": {
+      "method:aiStep": "aiStep",
+      "method:tickPart": "tickPart"
+    },
+    "EnderDragonPartHitboxMixin": {
+      "method:<init>": "<init>",
+      "field:size": "size"
     }
   }
 }
