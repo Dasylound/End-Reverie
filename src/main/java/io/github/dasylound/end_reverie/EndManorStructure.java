@@ -21,6 +21,11 @@ public class EndManorStructure extends Structure {
     public static final MapCodec<EndManorStructure> CODEC = Structure.simpleCodec(EndManorStructure::new);
     public static final StructureType<EndManorStructure> TYPE = () -> CODEC;
 
+    /** 与结构集 random_spread 的 spacing 一致（末地庄园/灯塔共用同一候选网格） */
+    public static final int SPACING = 20;
+    /** 候选区至少要有这么多比例的非虚空地形才生成庄园 */
+    public static final float MIN_LAND = 0.18f;
+
     public EndManorStructure(StructureSettings settings) {
         super(settings);
     }
@@ -28,8 +33,8 @@ public class EndManorStructure extends Structure {
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
         ChunkPos cp = context.chunkPos();
-        int rx = Math.floorDiv(cp.x, 20);
-        int rz = Math.floorDiv(cp.z, 20);
+        int rx = Math.floorDiv(cp.x, SPACING);
+        int rz = Math.floorDiv(cp.z, SPACING);
         if (!selected(rx, rz, context.seed())) return Optional.empty();
 
         int ax = cp.getMinBlockX();
@@ -37,9 +42,15 @@ public class EndManorStructure extends Structure {
         byte[] heightMap = EndManorLayout.sampleHeight(ax, az,
             context.chunkGenerator(), context.randomState(), context.heightAccessor());
         // 全是虚空的候选点不生成
-        if (EndManorLayout.landRatio(heightMap) < 0.18f) return Optional.empty();
+        if (EndManorLayout.landRatio(heightMap) < MIN_LAND) return Optional.empty();
 
-        EndManorLayout.getOrBuild(ax, az, heightMap);
+        // 庄园数据/布局出错时只跳过本次生成，绝不让异常冒泡到区块生成线程拖垮整个世界
+        try {
+            EndManorLayout.getOrBuild(ax, az, heightMap, context.seed());
+        } catch (RuntimeException e) {
+            EndReverie.logInfo("[EndManor] 生成点计算失败，跳过该庄园：" + e);
+            return Optional.empty();
+        }
         BlockPos origin = new BlockPos(ax, 0, az);
         BlockPos stub = new BlockPos(ax + 8, 80, az + 8);
         return Optional.of(new GenerationStub(stub,
@@ -47,7 +58,7 @@ public class EndManorStructure extends Structure {
     }
 
     /** 每 3×3 候选区（60×60 区块）固定选 1 座庄园：约 1/9 的末地城带庄园，且至少相隔 40 区块不重叠 */
-    private static boolean selected(int rx, int rz, long seed) {
+    static boolean selected(int rx, int rz, long seed) {
         int bx = Math.floorDiv(rx, 3), bz = Math.floorDiv(rz, 3);
         int ox = Math.floorMod(rx, 3), oz = Math.floorMod(rz, 3);
         long h = ((long) bx * 73856093L) ^ ((long) bz * 19349663L) ^ (seed * 83492791L);

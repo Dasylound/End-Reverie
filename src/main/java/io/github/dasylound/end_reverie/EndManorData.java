@@ -24,11 +24,16 @@ import java.util.zip.GZIPInputStream;
  * <pre>
  * "ENDMANOR" + int32 version(2) + int32 paletteCount + [uint8 len + utf8 id]*
  * int32 moduleCount
- *   [uint8 nameLen + utf8 name + int16 cx,cz + int16 w,d + int16 minY
- *    + uint8 pref + int16 nodeId + int32 n + (int16 dx,dy,dz, uint8 pal)*]*
+ *   [uint8 nameLen + utf8 name + int16 cx,cz + int16 w,minY,d
+ *    + uint8 pref + int16 nodeId + int32 reserved + int32 n
+ *    + (int16 dx,dy,dz, uint8 pal)*]*
  * int32 nodeCount + [int16 id, int16 x,z, uint8 kind]*
  * int32 edgeCount + [int16 a,b + uint8 roadType + int16 wpCount + (int16 x,z)*]*
  * </pre>
+ * 注意：旧读取器把模块头当成 w,d,minY 解析，而导出器实际写的是 w,minY,d
+ * （末地嵌入版 minY 恒为 0），导致深度 d 被读成 0、minY 被读成建筑深度；
+ * 并且 nodeId 之后、方块数量之前多写了一个保留 int32（当前恒为 18+模块序号），
+ * 读取时必须跳过，否则自第一个模块起就整体错位（曾导致 EOFException 使世界生成崩溃）。
  * 所有 x,z 为相对锚点（候选区块左上角）的格偏移；y 为相对模块基底的格偏移，
  * 世界高度由 {@link EndManorLayout} 按末地地形实时计算。
  */
@@ -51,6 +56,14 @@ public final class EndManorData {
     public static List<Module> modules() { return get().modules; }
     public static Map<Integer, Node> nodes() { return get().nodes; }
     public static List<Edge> edges() { return get().edges; }
+
+    /** 按名字查模块（如 "lighthouse"），找不到返回 null */
+    public static Module module(String name) {
+        for (Module m : get().modules) {
+            if (m.name().equals(name)) return m;
+        }
+        return null;
+    }
 
     private static Data get() {
         Data d = cache;
@@ -95,12 +108,15 @@ public final class EndManorData {
                     in.readFully(nb);
                     String name = new String(nb, StandardCharsets.UTF_8);
                     int cx = in.readShort(), cz = in.readShort();
-                    int w = in.readShort(), d = in.readShort();
-                    int minY = in.readShort();
+                    int w = in.readShort(), minY = in.readShort(), d = in.readShort();
                     int pref = in.readUnsignedByte();
                     int nodeId = in.readShort();
+                    int reserved = in.readInt(); // 导出器保留字段（当前恒为 18+模块序号）
                     int count = in.readInt();
-                    List<Rel> blocks = new ArrayList<>(count);
+                    if (count < 0 || count > 4_000_000) {
+                        throw new IOException("Bad block count " + count + " in module " + name);
+                    }
+                    List<Rel> blocks = new ArrayList<>(Math.min(count, 65536));
                     for (int j = 0; j < count; j++) {
                         int dx = in.readShort(), dy = in.readShort(), dz = in.readShort();
                         int idx = in.readUnsignedByte();

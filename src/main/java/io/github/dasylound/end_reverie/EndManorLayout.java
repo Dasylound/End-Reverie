@@ -45,8 +45,10 @@ public final class EndManorLayout {
     private static final BlockState GLASS = Blocks.PURPLE_STAINED_GLASS.defaultBlockState();
     private static final BlockState LANTERN = Blocks.LANTERN.defaultBlockState();
 
-    /** 按锚点区块缓存计算结果：同一个世界、同一个生成点结果完全一致 */
-    private static final ConcurrentHashMap<Long, Map<Long, List<Entry>>> CACHE = new ConcurrentHashMap<>();
+    /** 按「世界种子 + 锚点区块」缓存计算结果：同一个世界、同一个生成点结果完全一致 */
+    private record SiteKey(long seed, int chunkX, int chunkZ) {}
+
+    private static final ConcurrentHashMap<SiteKey, Map<Long, List<Entry>>> CACHE = new ConcurrentHashMap<>();
 
     private EndManorLayout() {}
 
@@ -81,9 +83,17 @@ public final class EndManorLayout {
         return land / (float) height.length;
     }
 
-    public static Map<Long, List<Entry>> getOrBuild(int ax, int az, byte[] compressedHeight) {
-        long key = (((long) ax >> 4) & 0xFFFFL) << 16 | (((long) az >> 4) & 0xFFFFL);
-        return CACHE.computeIfAbsent(key, k -> build(decode(compressedHeight)));
+    private static SiteKey siteKey(int ax, int az, long seed) {
+        return new SiteKey(seed, ax >> 4, az >> 4);
+    }
+
+    /** 已算好的布局（没有则返回 null），供同一座庄园的其它结构（如灯塔定位标记）免重复采样复用 */
+    public static Map<Long, List<Entry>> cached(int ax, int az, long seed) {
+        return CACHE.get(siteKey(ax, az, seed));
+    }
+
+    public static Map<Long, List<Entry>> getOrBuild(int ax, int az, byte[] compressedHeight, long seed) {
+        return CACHE.computeIfAbsent(siteKey(ax, az, seed), k -> build(decode(compressedHeight)));
     }
 
     private static int[] decode(byte[] data) {

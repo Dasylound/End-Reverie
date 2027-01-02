@@ -59,7 +59,7 @@ public class EndManorPiece extends StructurePiece {
         if (heightMap.length == 0) return;
 
         List<EndManorLayout.Entry> blocks =
-            EndManorLayout.getOrBuild(origin.getX(), origin.getZ(), heightMap)
+            EndManorLayout.getOrBuild(origin.getX(), origin.getZ(), heightMap, level.getSeed())
                 .getOrDefault(EndManorLayout.chunkKey(relX, relZ), List.of());
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (EndManorLayout.Entry e : blocks) {
