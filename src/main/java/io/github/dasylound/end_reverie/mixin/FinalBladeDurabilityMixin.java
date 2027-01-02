@@ -23,7 +23,10 @@ import java.util.function.Consumer;
 public abstract class FinalBladeDurabilityMixin {
 
     private boolean endReverie$isFinalBlade() {
-        return ((ItemStack) (Object) this).is(EndReverie.FINAL_OCHRE_THUNDER_BLADE.get());
+        net.minecraft.world.item.ItemStack self = (net.minecraft.world.item.ItemStack) (Object) this;
+        // 格式化裁世之刃为创造武器：同样永不磨损（死亡回归也不消耗耐久）
+        return self.is(EndReverie.FINAL_OCHRE_THUNDER_BLADE.get())
+            || self.is(EndReverie.FORMATTED_CLEAVE_BLADE.get());
     }
 
     @Inject(method = "hurtAndBreak(ILnet/minecraft/server/level/ServerLevel;Lnet/minecraft/server/level/ServerPlayer;Ljava/util/function/Consumer;)V",

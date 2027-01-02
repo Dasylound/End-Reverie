@@ -393,5 +393,12 @@
   "tooltip.end_reverie.silver_battery.3": "Place charged batteries into the Silver Generator GUI's 9 battery slots: powers the generator at 1 point/tick when neither a Blast Furnace nor a Converter is attached",
   "tooltip.end_reverie.silver_battery.stored": "Stored energy: %s / %s",
   "item.end_reverie.vampire_heart_silver_battery": "Vampire Heart Silver Battery",
-  "item.end_reverie.ender_eye_silver_battery": "Ender Eye Silver Battery"
+  "item.end_reverie.ender_eye_silver_battery": "Ender Eye Silver Battery",
+  "item.end_reverie.formatted_cleave_blade": "Formatted Cleave Blade",
+  "death.attack.end_reverie.void_damage": "%1$s was erased by the void",
+  "death.attack.end_reverie.void_damage.player": "%1$s was erased by %2$s",
+  "death.attack.end_reverie.void_damage.item": "%1$s was erased by %2$s using %3$s",
+  "death.attack.end_reverie.cleave_dust": "%1$s returned to dust",
+  "death.attack.end_reverie.cleave_dust.player": "%1$s returned to dust",
+  "death.attack.end_reverie.cleave_dust.item": "%1$s returned to dust"
 }

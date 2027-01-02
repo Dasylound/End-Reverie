@@ -393,5 +393,12 @@
   "tooltip.end_reverie.silver_battery.3": "充满的电池放进银发电机 GUI 的 9 个电池槽位：高炉与转换器都不在场时按 1 点/tick 自动供能",
   "tooltip.end_reverie.silver_battery.stored": "当前电量：%s / %s",
   "item.end_reverie.vampire_heart_silver_battery": "吸血鬼之心制银质电池",
-  "item.end_reverie.ender_eye_silver_battery": "末影之眼制银质电池"
+  "item.end_reverie.ender_eye_silver_battery": "末影之眼制银质电池",
+  "item.end_reverie.formatted_cleave_blade": "格式化裁世之刃",
+  "death.attack.end_reverie.void_damage": "%1$s 被虚空抹除了",
+  "death.attack.end_reverie.void_damage.player": "%1$s 被 %2$s 以虚空抹除",
+  "death.attack.end_reverie.void_damage.item": "%1$s 被 %2$s 用 %3$s 以虚空抹除",
+  "death.attack.end_reverie.cleave_dust": "%1$s 归于尘埃",
+  "death.attack.end_reverie.cleave_dust.player": "%1$s 归于尘埃",
+  "death.attack.end_reverie.cleave_dust.item": "%1$s 归于尘埃"
 }
