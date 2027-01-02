@@ -152,3 +152,14 @@
 - `ModEvents`：删除挖砂岩 5% 掉托帕石的 `onBreakSandstone`；`onLootTableLoad` 的托帕石池同时挂到 `minecraft:chests/village/village_desert_house`（沙漠村庄房屋箱子，20%），沙漠神殿 20% 保留。
 - 淬炼台 GUI 按 `quench_table.png` 实测底色重排：输入格 (9,49)/(27,48)/(10,67)/(28,66)、燃料格 (178,82)、两个副槽 (183,126)/(183,152)、背包三行 y=102/120/138（快捷栏仍 160）；`QuenchTableScreen` 热量条改到贴图右侧 16×4 横条槽位 (200,113) 内自左向右填充。
 - 文档把「非主导岛」的错字改为「非主岛」。
+51. **末影龙机制调整（p1/p2 阶段、竖直速度、龙威、龙牙、脆化、索敌不锁创造、模型左翼修复）**：
+- 模型：`DragonMeshFactory.addDragonWings` 原来左右翼都从各自轴心向 +X 伸出（左翼穿到右半边，双翼同侧），改为按原版约定镜像：`left_wing` 轴心 +X、翼面向 +X，`right_wing` 轴心 -X、翼面向 -X（新增 `addWingBox(dir,...)` 辅助），翼尖、翼骨爪、膜同向镜像；与 `EnderDragonModel.setupAnim` 里 `rightWing.zRot = -leftWing.zRot` 对称扇动对上。
+- 阶段：`DragonPhaseCombat.isSecondPhase`：`health < maxHealth*0.5` 为 p2，其余（含刚好半血）为 p1。
+- 竖直速度：`mixin/EnderDragonVerticalSpeedMixin` 对 `EnderDragon.aiStep` 的 `0.01d` 常量做 `@ModifyConstant`：俯冲（`DragonChargePlayerPhase`）→ 0.1，其他飞行阶段 → 0.05（原版 0.01 导致俯冲只能平飞）。
+- 吐息：`EnderDragonBreathRateMixin` 只在 p2 生效（p1 恢复原版），目标筛选加上 `!isCreative() && !isSpectator()`。
+- 龙威（仅 p1）：`DragonPhaseCombat.tickDragon` 每 20 tick 对龙 32 格内非创造/旁观玩家随机施加 `WEAKNESS / SLOWNESS / BRITTLE` 1 级 100 tick；若玩家 `ServerPlayerGameMode.isDestroyingBlock`，则改为在「虚弱 / 缓慢 / 脆化 / 打断挖掘」4 种里随机 1 种（非挖掘则仍 3 选 1）。打断实现：`mixin/ServerPlayerGameModeAccessor` 清标记，给玩家本人发 `ClientboundBlockDestructionPacket(id, pos, -1)`，客户端 `mixin/ClientMiningInterruptMixin` 监听 `handleBlockDestruction` 收到自己的 progress=-1 即 `gameMode.stopDestroyBlock()`。
+- 龙牙（追击阶段 `DragonStrafePlayerPhase`/`DragonChargePlayerPhase`）：每 p1 100 tick / p2 50 tick，在 64 格内最近可攻击玩家脚下先放 `END_STONE_BRICK_WALL` 小刺（8 tick），随后收回并在原地向上长 3~9 格高的末地石刺（不覆盖不可替换方块）。玩家距 `SpikeFeature.EndSpike` 表面（中心距 - radius）≤2 格时改为黑曜石柱牙：按玩家相对柱心的主方向（|dx|≥|dz| 取 X 否则取 Z）从柱面外第一格 `center + dir*(radius+1)`、高度取玩家脚部 y 弹出小刺，随后沿同方向水平长出 3~9 格长的黑曜石刺（不覆盖不可替换方块）。队列由 `DragonPhaseCombat.onLevelTick`（`TickEvent.LevelTickEvent.Post`）推进。
+- 脆化：`BrittleEffect`（`end_reverie:brittle`，图标 `textures/mob_effect/brittle.png`），`DragonPhaseCombat.onLivingDamage` 监听 `LivingDamageEvent`（护甲/抗性/吸收已算完）：额外 +2×等级，再按目标抗性提升等级 ×20% 减免。
+- 索敌不锁创造：`mixin/MobTargetModeMixin` 拦截 `Mob.setTarget`，目标为创造/旁观玩家时清空并取消（覆盖各生物自定义 `setTarget`；原版 AI 目标本身已由 `canAttack → canBeSeenAsEnemy` 排除创造）。
+- 注册：`mixins.json` 新增 `EnderDragonVerticalSpeedMixin`、`EnderDragonCombatTickMixin`、`MobTargetModeMixin`、`ServerPlayerGameModeAccessor`（mixins）与 `ClientMiningInterruptMixin`（client），`refmap.json` 同步。
+- 待确认默认值：龙威半径 32 格；龙牙间隔 p1 5s / p2 2.5s、小刺 0.4s、刺长/刺高 3~9；黑曜石柱判定改为玩家到柱体表面 ≤2 格（原按中心 ≤2 格实际几乎触发不到），横向刺方向取主轴的四个正方向之一。

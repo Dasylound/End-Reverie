@@ -190,11 +190,32 @@
     "FinalBladeSlashRenderMixin": {
       "method:renderItem": "renderItem"
     },
+    "FormattedCleaveInputMixin": {
+      "method:startAttack": "startAttack"
+    },
     "BlastFurnaceBatteryChargeMixin": {
       "method:useWithoutItem": "useWithoutItem"
     },
     "AbstractFurnaceMixin": {
       "field:litTimeRemaining": "litTimeRemaining"
+    },
+    "EnderDragonVerticalSpeedMixin": {
+      "method:aiStep": "aiStep"
+    },
+    "EnderDragonCombatTickMixin": {
+      "method:aiStep": "aiStep"
+    },
+    "MobTargetModeMixin": {
+      "method:setTarget": "setTarget",
+      "field:target": "target"
+    },
+    "ClientMiningInterruptMixin": {
+      "method:handleBlockDestruction": "handleBlockDestruction"
+    },
+    "ServerPlayerGameModeMixin": {
+      "field:isDestroyingBlock": "isDestroyingBlock",
+      "field:destroyPos": "destroyPos",
+      "field:hasDelayedDestroy": "hasDelayedDestroy"
     }
   }
 }

@@ -44,7 +44,11 @@
     "DragonBladeRestraintMixin",
     "ServerPlayerGameModeUseItemOnMixin",
     "AbstractFurnaceMixin",
-    "BlastFurnaceBatteryChargeMixin"
+    "BlastFurnaceBatteryChargeMixin",
+    "EnderDragonVerticalSpeedMixin",
+    "EnderDragonCombatTickMixin",
+    "MobTargetModeMixin",
+    "ServerPlayerGameModeMixin"
   ],
   "client": [
     "SilverFoilMixin",
@@ -63,7 +67,9 @@
     "CreativeModeInventoryScreenMixin",
     "LivingEntityRendererMixin",
     "FinalBladeSlashRenderMixin",
-    "FinalBladeCleaveInputMixin"
+    "FinalBladeCleaveInputMixin",
+    "FormattedCleaveInputMixin",
+    "ClientMiningInterruptMixin"
   ],
   "server": [],
   "injectors": {

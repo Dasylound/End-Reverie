@@ -7,7 +7,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /**
- * 龙刃和鸣：格挡成功后敌人受到 2 秒控制，期间无法进行任何操作，
+ * 龙刃和鸣：格挡成功后敌人受到 10 秒控制，期间无法进行任何操作，
  * 且护甲值减少 10%（ARMOR 属性 ×0.9）。
  *
  * <p>禁操作由 {@link FinalBladeEvents} 每 tick 维护：怪物/末影龙通过 {@code setNoAi(true)}
@@ -15,7 +15,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
  */
 public class FinalBladeResonanceEffect extends MobEffect {
 
-    public static final int DURATION_TICKS = 40; // 2 秒
+    public static final int DURATION_TICKS = 200; // 10 秒
     public static final double ARMOR_REDUCTION = -0.10D;
 
     public FinalBladeResonanceEffect() {
