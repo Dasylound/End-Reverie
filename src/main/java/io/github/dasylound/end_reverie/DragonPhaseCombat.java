@@ -59,7 +59,7 @@ public final class DragonPhaseCombat {
     public static final int TEETH_INTERVAL_P1 = 100;
     public static final int TEETH_INTERVAL_P2 = 50;
     /** 小刺存在时间（tick），收回后才长出真正的刺 */
-    public static final int TEETH_WARN_TICKS = 8;
+    public static final int TEETH_WARN_TICKS = 15;
     public static final int TEETH_MIN_HEIGHT = 3;
     public static final int TEETH_MAX_HEIGHT = 9;
     /** 距离黑曜石柱表面不超过该格数时改为从柱体横向刺出黑曜石刺 */
