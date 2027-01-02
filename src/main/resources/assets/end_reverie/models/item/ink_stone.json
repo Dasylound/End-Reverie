@@ -1,6 +1,6 @@
 {
-  "parent": "minecraft:item/generated",
+  "parent": "minecraft:block/cube_all",
   "textures": {
-    "layer0": "end_reverie:item/ink_stone"
+    "all": "end_reverie:block/ink_stone"
   }
 }
