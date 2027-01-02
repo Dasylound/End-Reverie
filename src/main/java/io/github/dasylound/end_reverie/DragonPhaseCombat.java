@@ -1,6 +1,6 @@
 package io.github.dasylound.end_reverie;
 
-import io.github.dasylound.end_reverie.mixin.ServerPlayerGameModeAccessor;
+import io.github.dasylound.end_reverie.accessor.ServerPlayerGameModeAccessor;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
