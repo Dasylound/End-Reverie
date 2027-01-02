@@ -19,6 +19,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -31,6 +32,7 @@ import java.util.Set;
 /**
  * 回魂末影珠的投掷物：正常受重力飞行的末影珠，命中方块/生物或飞行超时后，
  * 把仍在世的投掷者传送回其上次死亡点（支持跨维度）；随后自身消散。
+ * 因掉出世界之外（坠落虚空）死亡的，传送到坠落点最近的地表上。
  */
 public class SoulReturnPearlEntity extends ThrowableItemProjectile {
 
@@ -112,7 +114,11 @@ public class SoulReturnPearlEntity extends ThrowableItemProjectile {
             return;
         }
 
-        Vec3 arrival = findArrivalSpot(targetLevel, death.get().pos());
+        // 掉出世界之外（坠落虚空）死亡：死亡点本身在虚空里，传回坠落点附近最近的地表
+        BlockPos origin = death.get().pos();
+        Vec3 arrival = origin.getY() < targetLevel.getMinY()
+            ? findSurfaceArrivalSpot(targetLevel, origin)
+            : findArrivalSpot(targetLevel, origin);
 
         // 出发地：末影粒子 + 瞬移音效
         currentLevel.sendParticles(ParticleTypes.PORTAL,
@@ -162,6 +168,35 @@ public class SoulReturnPearlEntity extends ThrowableItemProjectile {
         }
         // 兜底：直接回到记录点
         return new Vec3(origin.getX() + 0.5D, origin.getY() + 0.1D, origin.getZ() + 0.5D);
+    }
+
+    /**
+     * 掉出世界之外（坠落虚空）死亡时的落点：以坠落点（死亡点 x/z，虚空下落横向漂移极小）
+     * 为中心螺旋向外搜索最近一块真实地表，站到地表之上；整列无地形（虚空列）时跳过继续向外找。
+     */
+    private static Vec3 findSurfaceArrivalSpot(ServerLevel level, BlockPos origin) {
+        BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
+        for (int radius = 0; radius <= 8; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
+                        continue;
+                    }
+                    int bx = origin.getX() + dx;
+                    int bz = origin.getZ() + dz;
+                    int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz);
+                    if (y <= level.getMinY()) {
+                        continue; // 整列虚空
+                    }
+                    probe.set(bx, y, bz);
+                    if (isOpenSpace(level, probe) && isOpenSpace(level, probe.above())) {
+                        return new Vec3(bx + 0.5D, y + 0.05D, bz + 0.5D);
+                    }
+                }
+            }
+        }
+        // 兜底：找不到任何地表时按普通死亡点逻辑处理
+        return findArrivalSpot(level, origin);
     }
 
     private static boolean isOpenSpace(ServerLevel level, BlockPos pos) {
