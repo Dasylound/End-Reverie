@@ -190,6 +190,9 @@ public final class EndReverie {
     // 龙族伤害（云载瞬间效果）：由原版龙息云每 20 tick 原生结算专属龙族伤害
     public static final RegistryObject<net.minecraft.world.effect.MobEffect> DRAGON_BREATH_DAMAGE =
         EFFECTS.register("dragon_breath_damage", DragonBreathDamageEffect::new);
+    // 脆化：每级使受到的伤害增加 2（护甲之后结算），可被抗性提升减伤；末影龙 p1 龙威随机施加
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> BRITTLE =
+        EFFECTS.register("brittle", BrittleEffect::new);
     // 龙炎·终末赭霆裁世：龙刃和鸣（2 秒禁操作 + 护甲 -10%）、终末龙息灼烧（3 秒 3 点/秒）
     public static final RegistryObject<net.minecraft.world.effect.MobEffect> FINAL_BLADE_RESONANCE =
         EFFECTS.register("final_blade_resonance", FinalBladeResonanceEffect::new);
@@ -1420,6 +1423,8 @@ public final class EndReverie {
             .strength(3.0F, 6.0F)
             .sound(SoundType.METAL)
             .requiresCorrectToolForDrops()
+            // 供能中点亮（LIT）：像点亮的高炉一样发光
+            .lightLevel(state -> state.getValue(SilverGeneratorBlock.LIT) ? 13 : 0)
         )
     );
     public static final RegistryObject<Item> SILVER_GENERATOR_ITEM = ITEMS.register("silver_generator",
@@ -1429,6 +1434,33 @@ public final class EndReverie {
         BLOCK_ENTITY_TYPES.register("silver_generator",
             () -> new BlockEntityType<>(SilverGeneratorBlockEntity::new, Set.of(SILVER_GENERATOR.get()))
         );
+    public static final RegistryObject<net.minecraft.world.inventory.MenuType<SilverGeneratorMenu>> SILVER_GENERATOR_MENU =
+        MENU_TYPES.register("silver_generator",
+            () -> new net.minecraft.world.inventory.MenuType<>(
+                SilverGeneratorMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS)
+        );
+
+    // ==================== 石像鬼之核制银质电池（银质能量储存，供能 60 秒）====================
+    // 手持右键高炉/转换器充电；放进银发电机 GUI 的 9 个电池槽位供能。
+    public static final RegistryObject<Item> SILVER_BATTERY = ITEMS.register("silver_battery",
+        () -> new io.github.dasylound.end_reverie.item.SilverBatteryItem(
+            new Item.Properties().setId(ITEMS.key("silver_battery")).stacksTo(16),
+            io.github.dasylound.end_reverie.item.SilverBatteryItem.CAPACITY_60S)
+    );
+
+    // ==================== 吸血鬼之心制银质电池（银质能量储存，供能 30 秒）====================
+    public static final RegistryObject<Item> VAMPIRE_HEART_SILVER_BATTERY = ITEMS.register("vampire_heart_silver_battery",
+        () -> new io.github.dasylound.end_reverie.item.SilverBatteryItem(
+            new Item.Properties().setId(ITEMS.key("vampire_heart_silver_battery")).stacksTo(16),
+            io.github.dasylound.end_reverie.item.SilverBatteryItem.CAPACITY_30S)
+    );
+
+    // ==================== 末影之眼制银质电池（银质能量储存，供能 45 秒）====================
+    public static final RegistryObject<Item> ENDER_EYE_SILVER_BATTERY = ITEMS.register("ender_eye_silver_battery",
+        () -> new io.github.dasylound.end_reverie.item.SilverBatteryItem(
+            new Item.Properties().setId(ITEMS.key("ender_eye_silver_battery")).stacksTo(16),
+            io.github.dasylound.end_reverie.item.SilverBatteryItem.CAPACITY_45S)
+    );
 
     // ==================== 龙息银质信号源转换器（红石器）====================
     // 把龙息（机器被龙息云覆盖，或左侧能源槽放入龙息瓶）转化为银质能量，
@@ -1828,7 +1860,7 @@ public final class EndReverie {
                 TypedEntityData.of(WEREWOLF.get(), new CompoundTag())))
     );
 
-    // ==================== 海怪图洛美罗·德拉希·霍路波东（10 倍放大建模、3000 格间隔）====================
+    // ==================== 海怪图洛美罗·德拉希·霍路波东（10 倍放大建模、700 格间隔、仅远海）====================
     public static final RegistryObject<EntityType<TulomeroEntity>> TULOMERO =
         ENTITY_TYPES.register("tulomero",
             () -> EntityType.Builder.<TulomeroEntity>of(TulomeroEntity::new, MobCategory.MONSTER)
@@ -2344,6 +2376,9 @@ public final class EndReverie {
                 acceptItem(output, QUENCH_TABLE_ITEM);
                 acceptItem(output, MORTAR_ITEM);
                 acceptItem(output, SILVER_GENERATOR_ITEM);
+                acceptItem(output, SILVER_BATTERY);
+                acceptItem(output, VAMPIRE_HEART_SILVER_BATTERY);
+                acceptItem(output, ENDER_EYE_SILVER_BATTERY);
                 acceptItem(output, DRAGON_BREATH_SILVER_CONVERTER_ITEM);
                 acceptItem(output, REDSTONE_BLOCKER_ITEM);
                 acceptItem(output, END_STONE_GATE_ITEM);
@@ -2423,6 +2458,8 @@ public final class EndReverie {
                 acceptItem(output, HEAVY_CHESTPLATE);
                 acceptItem(output, HEAVY_LEGGINGS);
                 acceptItem(output, HEAVY_BOOTS);
+                // 冰原皇冠（免疫冻伤）
+                acceptItem(output, ICE_CROWN);
                 // 渊海重弓、弹反长钺
                 acceptItem(output, ABYSSAL_HEAVY_BOW);
                 acceptItem(output, PARRY_HALBERD);
@@ -2501,7 +2538,14 @@ public final class EndReverie {
                 acceptItem(output, BLACKWOOD_TRAPDOOR_ITEM);
                 acceptItem(output, BLACKWOOD_INGOT);
                 acceptItem(output, BLACKWOOD_PILL);
+                // 冰雪城堡与冰原方块
+                acceptItem(output, CASTLE_ICE_ITEM);
+                acceptItem(output, HEART_ICE_ITEM);
+                acceptItem(output, ICE_CHANDELIER_ITEM);
+                acceptItem(output, ICE_WALL_LAMP_ITEM);
                 // 刷怪蛋
+                acceptItem(output, ICE_QUEEN_SPAWN_EGG);
+                acceptItem(output, DESPAIR_ICE_SCULPTURE_SPAWN_EGG);
                 acceptItem(output, LOWER_VAMPIRE_SPAWN_EGG);
                 acceptItem(output, ADVANCED_VAMPIRE_SPAWN_EGG);
                 acceptItem(output, GARGOYLE_SPAWN_EGG);
@@ -2614,6 +2658,8 @@ public final class EndReverie {
             (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingAttackEvent>) OceanPactEvents::onLivingAttack);
         PlayerInteractEvent.RightClickEmpty.BUS.addListener(OceanPactEvents::onRightClickEmpty);
         PlayerInteractEvent.RightClickItem.BUS.addListener(OceanPactEvents::onRightClickItem);
+        net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(
+            OceanPactEvents::onPlayerLoggedOut);
         // 末影精灵：手持玻璃瓶右键时通知服务端尝试捕捉（扩大范围 + 延迟兜底）
         PlayerInteractEvent.EntityInteract.BUS.addListener(
             (java.util.function.Predicate<PlayerInteractEvent.EntityInteract>) EnderSpriteCatchEvents::onEntityInteract);
@@ -2779,6 +2825,10 @@ public final class EndReverie {
             (java.util.function.Predicate<EntityJoinLevelEvent>) GuardianEvents::onEntityJoin);
         // 末影龙出场时在龙周围补足 2 只末影守卫
         EntityJoinLevelEvent.BUS.addListener(EnderGuardianSpawnEvents::onEntityJoin);
+        // 末影龙分阶段战斗：脆化额外伤害（每级 +2，抗性提升可减免）、龙牙尖刺队列推进
+        LivingDamageEvent.BUS.addListener(DragonPhaseCombat::onLivingDamage);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(
+            DragonPhaseCombat::onLevelTick);
         // 绯菌岩 / 绯菌 / 睡菌 / 幕：死亡蔓延、末影类远离与吸引、剑适宜采集、龙息瓶舀幕
         LivingDeathEvent.BUS.addListener(FungusEvents::onLivingDeath);
         BlockEvent.BreakEvent.BUS.addListener(FungusEvents::onFungusBroken);
@@ -2799,6 +2849,8 @@ public final class EndReverie {
         AccessoryNetwork.register();
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(Accessories::onPlayerTick);
         PlayerEvent.PlayerLoggedInEvent.BUS.addListener(Accessories::onLogin);
+        // 银质电池：登入时告知客户端服务端支持充电意图消息
+        PlayerEvent.PlayerLoggedInEvent.BUS.addListener(SilverBatteryCharging::onLogin);
         PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(Accessories::onLogout);
         PlayerEvent.Clone.BUS.addListener(Accessories::onClone);
         // 灾厄之子护符：空手佩戴时取消原版左键近战，由网络动作包结算横向/纵向斩击。
@@ -2891,12 +2943,17 @@ public final class EndReverie {
         // 雪国胜利之剑神龛：记录玩家击杀绝望冰雕的位置（拔剑条件之一）
         LivingDeathEvent.BUS.addListener(SnowlandVictoryShrine::onLivingDeath);
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(OgnaPopulation::onServerTick);
+        // 图洛美罗：每 60 tick 在玩家周围远海寻找候选点主动生成（700 格内不生成第二只）
+        net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(TulomeroPopulation::onServerTick);
         // 图洛美罗墨汁云：持续堆积墨鱼墨汁粒子并遮蔽视线
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(TulomeroInkClouds::onServerTick);
-        // 冰雪城堡：宫殿防刷怪、女皇掉落冰原皇冠、暴风雪驱动、皇冠免疫寒冷与召唤暴风雪
+        // 冰雪城堡：宫殿防刷怪、女皇掉落冰原皇冠、暴风雪驱动、皇冠免疫所有冻伤与召唤暴风雪
         net.minecraftforge.event.entity.living.MobSpawnEvent.PositionCheck.BUS.addListener(IceCastleGuardEvents::onPositionCheck);
         LivingDropsEvent.BUS.addListener(IceCastleGuardEvents::onLivingDrops);
         net.minecraftforge.event.TickEvent.PlayerTickEvent.Post.BUS.addListener(IceCastleGuardEvents::onPlayerTick);
+        net.minecraftforge.event.entity.living.LivingAttackEvent.BUS.addListener(
+            (java.util.function.Predicate<net.minecraftforge.event.entity.living.LivingAttackEvent>)
+                IceCastleGuardEvents::onLivingAttack);
         net.minecraftforge.event.TickEvent.ServerTickEvent.Post.BUS.addListener(IceCastleGuardEvents::onServerTick);
         PlayerInteractEvent.RightClickEmpty.BUS.addListener(IceCastleGuardEvents::onRightClickEmpty);
         PlayerInteractEvent.RightClickBlock.BUS.addListener(
@@ -2911,6 +2968,9 @@ public final class EndReverie {
         // 三种新末药水专属贴图：必须在 AddPackFindersEvent 触发前（mod 构造期）注册虚拟覆盖包
         if (net.minecraftforge.fml.loading.FMLLoader.getDist() == net.minecraftforge.api.distmarker.Dist.CLIENT) {
             PotionModelPack.init();
+            // 巨浪 / 护符纵斩自定义快捷键（原版「控制 → 按键绑定」界面）
+            net.minecraftforge.client.event.RegisterKeyMappingsEvent.BUS.addListener(
+                EndReverieKeyBinds::register);
             // 代行者之剑：快捷栏上方的三段式蓄力条（参考马匹跳跃条）。
             // 必须在 mod 构造期登记：ForgeLayeredDraw.init 在 Gui 构造时就会触发 AddGuiOverlayLayersEvent 解析图层顺序，
             // 这早于 FMLClientSetupEvent，登记晚了会收不到事件（蓄力条不显示）。
@@ -2961,7 +3021,7 @@ public final class EndReverie {
             (type, level, reason, pos, random) ->
                 net.minecraft.world.entity.monster.Monster.checkMonsterSpawnRules(type, level, reason, pos, random),
             SpawnPlacementRegisterEvent.Operation.REPLACE);
-        // 图洛美罗：仅海中（深水 ≥12 格、贴海床），且与任意同类间隔 ≥3000 格
+        // 图洛美罗：仅远海（海洋群系、深水 ≥12 格、离岸 ≥24 格），且与任意同类间隔 ≥700 格
         event.register(TULOMERO.get(), SpawnPlacementTypes.IN_WATER,
             net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR,
             TulomeroEntity::checkTulomeroSpawnRules,
@@ -3138,6 +3198,10 @@ public final class EndReverie {
                 net.minecraft.client.gui.screens.MenuScreens.register(
                     DRAGON_BREATH_SILVER_CONVERTER_MENU.get(), DragonBreathSilverConverterScreen::new);
 
+                // 银发电机 GUI（电池槽位）
+                net.minecraft.client.gui.screens.MenuScreens.register(
+                    SILVER_GENERATOR_MENU.get(), SilverGeneratorScreen::new);
+
                 // 冰雪女皇交易 GUI
                 net.minecraft.client.gui.screens.MenuScreens.register(
                     ICE_QUEEN_TRADE_MENU.get(), IceQueenTradeScreen::new);
@@ -3212,6 +3276,10 @@ public final class EndReverie {
             // 灾厄之子护符：斩击命中生物的横扫/竖直气浪特效与「一分为二」死亡动画（客户端表现）
             net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(
                 CalamitySlashFx::onClientTick);
+            // 银质电池：充电/开界面意图在原版右键处理前显式声明（解决潜行状态同步时序差）
+            net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered.BUS.addListener(
+                (java.util.function.Predicate<net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered>)
+                    SilverBatteryClient::onInteractionKey);
             net.minecraftforge.client.event.RenderLivingEvent.Post.BUS.addListener(
                 (java.util.function.Consumer<net.minecraftforge.client.event.RenderLivingEvent.Post>)
                     CalamitySlashFx::onRenderLivingPost);

@@ -31,9 +31,9 @@ public final class PlaceableBottleColors {
     public static final int STYLE_ROOT_POTION = 6;
     /** 瓶装末影精灵。 */
     public static final int STYLE_SPRITE = 7;
-    /** 喷溅药水：矮胖圆肚瓶 + 飞溅裂纹纹样。 */
+    /** 喷溅药水：原版 splash_potion.png 轮廓——标准瓶身 + 右上斜折破口、无塞。 */
     public static final int STYLE_SPLASH = 8;
-    /** 滞留药水：宽底扁圆瓶 + 云雾环纹。 */
+    /** 滞留药水：原版 lingering_potion.png 轮廓——标准瓶身 + 敞口短颈、无塞。 */
     public static final int STYLE_LINGERING = 9;
 
     public record Look(int rgb, int accentRgb, int style, boolean hasLiquid, boolean hasLabel, boolean hasSprite) {}

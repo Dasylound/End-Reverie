@@ -4,7 +4,7 @@
   "spawners": [
     {
       "type": "end_reverie:tulomero",
-      "weight": 20,
+      "weight": 200,
       "minCount": 1,
       "maxCount": 1
     }

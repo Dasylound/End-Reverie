@@ -192,6 +192,30 @@
     },
     "FormattedCleaveInputMixin": {
       "method:startAttack": "startAttack"
+    },
+    "BlastFurnaceBatteryChargeMixin": {
+      "method:useWithoutItem": "useWithoutItem"
+    },
+    "AbstractFurnaceMixin": {
+      "field:litTimeRemaining": "litTimeRemaining"
+    },
+    "EnderDragonVerticalSpeedMixin": {
+      "method:aiStep": "aiStep"
+    },
+    "EnderDragonCombatTickMixin": {
+      "method:aiStep": "aiStep"
+    },
+    "MobTargetModeMixin": {
+      "method:setTarget": "setTarget",
+      "field:target": "target"
+    },
+    "ServerPlayerGameModeAccessor": {
+      "field:isDestroyingBlock": "isDestroyingBlock",
+      "field:destroyPos": "destroyPos",
+      "field:hasDelayedDestroy": "hasDelayedDestroy"
+    },
+    "ClientMiningInterruptMixin": {
+      "method:handleBlockDestruction": "handleBlockDestruction"
     }
   }
 }

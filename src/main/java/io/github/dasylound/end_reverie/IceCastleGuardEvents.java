@@ -2,7 +2,6 @@ package io.github.dasylound.end_reverie;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -10,8 +9,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -22,6 +22,7 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraftforge.common.util.Result;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -35,7 +36,7 @@ import java.util.UUID;
  * <ul>
  *   <li>宫殿防刷怪：自然生成/区块生成的生物若落在主宫殿内部则直接拒绝（灯光的 15 级亮度之外再加一道保险）；</li>
  *   <li>冰雪女皇击杀掉落：必定掉落冰原皇冠；</li>
- *   <li>冰原皇冠免疫寒冷：戴着皇冠的玩家身上的「寒冷」每 tick 被清除；</li>
+ *   <li>冰原皇冠免疫所有冻伤：每 tick 清除「寒冷」与冻结值，并拦截一切冰冻来源的伤害；</li>
  *   <li>暴风雪驱动：每 tick 推进所有维度的暴风雪（见 {@link BlizzardRegistry}）；</li>
  *   <li>冰原皇冠召唤暴风雪：潜行 + 空手右键（空气走网络包，方块走 RightClickBlock），冷却 60 秒。</li>
  * </ul>
@@ -146,17 +147,43 @@ public final class IceCastleGuardEvents {
 
     // ==================== 皇冠免疫寒冷 / 暴风雪驱动 ====================
 
-    /** 戴着冰原皇冠的玩家不会保留「寒冷」效果（已中招的也会立即清除） */
+    /**
+     * 戴着冰原皇冠的玩家免疫所有冻伤：无条件清除「寒冷」效果与冻结值，
+     * 因此细雪、水、雪块、暴风雪、冰系技能等任何来源都无法使其结霜或受到冰冻伤害。
+     */
     public static void onPlayerTick(TickEvent.PlayerTickEvent.Post event) {
         Player player = event.player();
         if (player.level().isClientSide() || !IceCrownItem.isWornBy(player)) {
             return;
         }
-        Holder<MobEffect> cold = EndReverie.COLD.getHolder().orElseThrow();
-        if (player.hasEffect(cold)) {
-            player.removeEffect(cold);
+        EndReverie.COLD.getHolder().ifPresent(cold -> {
+            if (player.hasEffect(cold)) {
+                player.removeEffect(cold);
+            }
+        });
+        if (player.getTicksFrozen() > 0) {
             player.setTicksFrozen(0);
         }
+    }
+
+    /**
+     * 兜底：戴着冰原皇冠时取消一切「冰冻」类型伤害（原版冻伤、指令或其它模组的冻结伤害）。
+     * Forge 1.21.11 的 CancellableEventBus 以 Predicate 返回值决定是否取消：返回 true = 取消事件，
+     * 返回 false = 放行（不干涉）。未戴皇冠时必须返回 false，否则会取消全世界的所有伤害。
+     */
+    public static boolean onLivingAttack(LivingAttackEvent event) {
+        LivingEntity entity = event.getEntity();
+        if (entity.level().isClientSide() || !IceCrownItem.isWornBy(entity)) {
+            return false;
+        }
+        DamageSource source = event.getSource();
+        if (source.is(DamageTypeTags.IS_FREEZING) || "freeze".equals(source.getMsgId())) {
+            if (entity.getTicksFrozen() > 0) {
+                entity.setTicksFrozen(0);
+            }
+            return true;
+        }
+        return false;
     }
 
     /** 旧存档补灯检查间隔：每 40 tick 看一次是否有玩家站在宫殿里 */

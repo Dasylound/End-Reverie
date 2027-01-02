@@ -12,13 +12,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 记录所有已自然生成的海怪图洛美罗坐标，确保任意两只水平间隔不小于 3000 格。
+ * 记录所有已自然生成的海怪图洛美罗坐标，确保任意两只水平间隔不小于 700 格。
  * 随存档持久化，即使区块卸载也不会在附近重复刷出。
  */
 public class TulomeroRegistry extends SavedData {
 
-    /** 两只图洛美罗之间的最小水平距离（格） */
-    public static final int MIN_SPACING = 3000;
+    /** 两只图洛美罗之间的最小水平距离（格）：周围 700 格内不生成第二只 */
+    public static final int MIN_SPACING = 700;
     private static final long MIN_SPACING_SQ = (long) MIN_SPACING * MIN_SPACING;
 
     private static final Codec<TulomeroRegistry> CODEC = RecordCodecBuilder.create(inst ->
@@ -45,7 +45,7 @@ public class TulomeroRegistry extends SavedData {
         return level.getDataStorage().computeIfAbsent(TYPE);
     }
 
-    /** 距任意已登记图洛美罗是否都不少于 3000 格（水平距离） */
+    /** 距任意已登记图洛美罗是否都不少于 700 格（水平距离） */
     public static boolean hasSpacing(ServerLevel level, int x, int z) {
         for (BlockPos pos : get(level).positions) {
             long dx = x - pos.getX();
