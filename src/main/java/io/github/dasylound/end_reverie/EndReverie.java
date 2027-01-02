@@ -2694,6 +2694,9 @@ public final class EndReverie {
         net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(AzureLifePotionRecipe::register);
         // 晶影泪炼制浓稠药水：浓稠药水 + 晶影泪 -> 火药，完成后固定爆炸（每瓶浓稠药水 0.4 倍末影水晶爆炸）
         net.minecraftforge.event.brewing.BrewingRecipeRegisterEvent.BUS.addListener(ThickPotionBrewing::register);
+        // 流浪商人：新增杂货池/精选池交易；下界与末地按原版规则生成
+        net.minecraftforge.event.village.WandererTradesEvent.BUS.addListener(WanderingTraderTrades::onWandererTrades);
+        net.minecraftforge.event.TickEvent.LevelTickEvent.Post.BUS.addListener(NetherEndWanderingTraderSpawner::onLevelTick);
 
         // 下级吸血鬼：属性、生成规则、伤害事件
         EntityAttributeCreationEvent.BUS.addListener(EndReverie::onEntityAttributes);

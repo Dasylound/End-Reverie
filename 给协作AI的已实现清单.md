@@ -185,3 +185,8 @@
 ## 55. 龙牙三段流程：预警 → 一圈尖刺魔法伤害 → 中央石化（2027-01-03）
 - `DragonPhaseCombat`：`TEETH_WARN_TICKS=15` 预警小刺（末地石砖墙，玩家脚下/柱侧面）；到期调用 `spawnRingAndDamage` 在玩家周围随机 6~9 根小刺（半径 1.4~2.6 随机角，`findGroundSpot` 找可站位置），并对中心 3 格内、上下 2 格内非创造/旁观存活实体（不含末影龙）造成 `TEETH_RING_DAMAGE=2.0F` 的 `level.damageSources().magic()` 魔法伤害；再经 `TEETH_RING_TICKS=10` 收掉一圈小刺后 `grow` 中央石化成大冰刺（末地石 / 近柱时黑曜石横向刺）。
 - `PendingTooth` 由 record 改为可变字段类（`stage` 0→1、`growAtTick` 续期、`ringSpikes` 记录一圈小刺位置）。
+
+## 56. 流浪商人交易扩展与下界/末地生成（2027-01-03）
+- `WanderingTraderTrades` 监听 `WandererTradesEvent`：池顺序同原版 `WANDERING_TRADER_TRADES`（0=收购 6 抽 2、1=精选 15 抽 2、2=杂货 73 抽 5）。杂货池新增 64 绿宝石块→使徒之剑（1 次）、1 绿宝石→浓稠药水（2 次）、2 绿宝石→各新增宝石 1 个（蓝宝石/托帕石/石榴石/黑碧玺/月光石，各 1 次）；精选池新增 21 绿宝石→执剑之柄（1 次）。价格倍率 0（不随需求浮动）。
+- `NetherEndWanderingTraderSpawner` 监听 `TickEvent.LevelTickEvent.Post`，对下界与末地关卡按原版生成器节奏（初始 24000 tick，每 1200 tick 结算，每 24000 tick 按 25%→75% 递增概率，1/10 实际生成）调用自写生成逻辑；下界避开 `WORLD_SURFACE`（会取到基岩顶），在玩家高度 ±范围内搜索可站立位置；生成 2 只行商羊驼、设置 48000 tick 消失延迟与游荡归属点。
+- 注册：`EndReverie` 构造器添加两个 BUS 监听（未新增 mixin）。
