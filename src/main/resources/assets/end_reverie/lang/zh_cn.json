@@ -372,5 +372,6 @@
   "death.attack.end_reverie.cleave_dust": "%1$s 归于尘埃",
   "death.attack.end_reverie.cleave_dust.player": "%1$s 归于尘埃",
   "death.attack.end_reverie.cleave_dust.item": "%1$s 归于尘埃",
-  "structure.end_reverie.end_manor": "末地庄园"
+  "structure.end_reverie.end_manor": "末地庄园",
+  "structure.end_reverie.end_manor_lighthouse": "末地庄园灯塔"
 }

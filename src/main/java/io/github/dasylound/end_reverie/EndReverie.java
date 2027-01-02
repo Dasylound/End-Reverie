@@ -142,6 +142,9 @@ public final class EndReverie {
     // 末地庄园结构片段
     public static final RegistryObject<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> END_MANOR_PIECE =
         STRUCTURE_PIECE_TYPES.register("end_manor_piece", () -> EndManorPiece::new);
+    // 末地庄园灯塔检索结构的占位片段（不放置方块）
+    public static final RegistryObject<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> END_MANOR_LIGHTHOUSE_PIECE =
+        STRUCTURE_PIECE_TYPES.register("end_manor_lighthouse_piece", () -> EndManorLighthousePiece::new);
     // 菜单类型注册器
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENU_TYPES =
         DeferredRegister.create(Registries.MENU, MODID);
@@ -2606,6 +2609,13 @@ public final class EndReverie {
             // 末地庄园（/locate structure end_reverie:end_manor）
             event.register(net.minecraft.core.registries.Registries.STRUCTURE_TYPE,
                 id("end_manor"), () -> EndManorStructure.TYPE);
+            // 末地庄园灯塔检索条目（/locate structure end_reverie:end_manor_lighthouse），与庄园共用候选网格
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_TYPE,
+                id("end_manor_lighthouse"), () -> EndManorLighthouseStructure.TYPE);
+            event.register(net.minecraft.core.registries.Registries.STRUCTURE_PLACEMENT,
+                id("end_manor_lighthouse"),
+                () -> (net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType<?>)
+                    EndManorLighthousePlacement.TYPE);
         });
 
         // 空手右键巨浪的客户端→服务端网络通道

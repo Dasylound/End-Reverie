@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "end_reverie:end_manor_lighthouse",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "end_reverie:end_manor_lighthouse",
+    "spacing": 20,
+    "separation": 11,
+    "salt": 10387313,
+    "spread_type": "triangular"
+  }
+}

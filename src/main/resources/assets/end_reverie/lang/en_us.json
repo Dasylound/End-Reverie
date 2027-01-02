@@ -372,5 +372,6 @@
   "death.attack.end_reverie.cleave_dust": "%1$s returned to dust",
   "death.attack.end_reverie.cleave_dust.player": "%1$s returned to dust",
   "death.attack.end_reverie.cleave_dust.item": "%1$s returned to dust",
-  "structure.end_reverie.end_manor": "End Manor"
+  "structure.end_reverie.end_manor": "End Manor",
+  "structure.end_reverie.end_manor_lighthouse": "End Manor Lighthouse"
 }
