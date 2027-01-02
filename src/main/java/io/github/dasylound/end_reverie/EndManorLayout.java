@@ -152,6 +152,8 @@ public final class EndManorLayout {
         }
 
         // 5) 铺设全连通路网（依地形起伏，端点高度严格等于节点高度）
+        //    记录每个路面格的全部路面高度：交叉/相邻路段之后统一挖净空，防止互相掩埋
+        Map<Long, List<Integer>> roadY = new HashMap<>();
         for (EndManorData.Edge e : EndManorData.edges()) {
             EndManorData.Node na = EndManorData.nodes().get(e.a());
             EndManorData.Node nb = EndManorData.nodes().get(e.b());
@@ -199,13 +201,15 @@ public final class EndManorLayout {
                     }
                     if (g != VOID && g > py) {
                         for (int y = py + 1; y <= Math.min(g, maxY); y++) put(out, counter, minY, maxY, x, y, z, AIR);
-                        if (e.roadType() == 3) put(out, counter, minY, maxY, x, py + 5, z, BRICKS); // 隧道顶
                     } else if (g < py) {
                         int from = g == VOID ? Math.max(minY, py - 12) : g + 1;
                         for (int y = from; y < py; y++) put(out, counter, minY, maxY, x, y, z, END_STONE);
                     }
                     BlockState surface = (off == 0 && i % 6 == 0) ? PURPUR : BRICKS;
                     put(out, counter, minY, maxY, x, py, z, surface);
+                    if (Math.abs(off) <= half) {
+                        roadY.computeIfAbsent(((long) (x + RANGE) * SIZE + (z + RANGE)), k -> new ArrayList<>()).add(py);
+                    }
                 }
                 // 每隔一段在路边点一盏灯
                 if (e.roadType() == 0 && i % 14 == 7) {
@@ -219,6 +223,27 @@ public final class EndManorLayout {
             }
         }
 
+        // 5.5) 全路网统一净空：交叉/相邻路段互相掩埋、地形浅埋 1~2 格导致钻不过去——
+        //      对每个路面格保证上方至少 4 格净空（跳过其他路的路面层），穿山深埋段自动封顶
+        for (Map.Entry<Long, List<Integer>> rc : roadY.entrySet()) {
+            int idx = rc.getKey().intValue();
+            int x = idx / SIZE - RANGE, z = idx % SIZE - RANGE;
+            List<Integer> ys = rc.getValue();
+            int yMin = Integer.MAX_VALUE, yMax = Integer.MIN_VALUE;
+            for (int y : ys) {
+                yMin = Math.min(yMin, y);
+                yMax = Math.max(yMax, y);
+            }
+            int g = ground(height, x, z);
+            for (int y = yMin + 1; y <= yMax + 4; y++) {
+                if (ys.contains(y)) continue;
+                put(out, counter, minY, maxY, x, y, z, AIR);
+            }
+            if (g != VOID && g > yMax + 2 && !ys.contains(yMax + 5)) {
+                put(out, counter, minY, maxY, x, yMax + 5, z, BRICKS); // 深埋段加隧道顶
+            }
+        }
+
         // 6) 最后放建筑本体，保证房屋完整（入口前 2 格保留通道）
         for (EndManorData.Module m : EndManorData.modules()) {
             int by = baseY.get(m.name());
@@ -227,13 +252,30 @@ public final class EndManorLayout {
             }
             EndManorData.Node en = EndManorData.nodes().get(m.nodeId());
             if (en != null) {
+                // 开口高度对齐路面：路比门口地基高时也要开到路面以上，防止撞墙
+                int ny = nodeY.getOrDefault(m.nodeId(), by);
+                int topY = Math.max(by, ny) + 3;
                 int dx = Integer.compare(en.x(), m.cx()), dz = Integer.compare(en.z(), m.cz());
                 for (int s = 1; s <= 2; s++) {
                     for (int t = -1; t <= 1; t++) {
                         int x = m.cx() + dx * (m.w() / 2 + s) + (dx == 0 ? t : 0);
                         int z = m.cz() + dz * (m.d() / 2 + s) + (dz == 0 ? t : 0);
-                        for (int y = by + 1; y <= Math.min(by + 3, maxY); y++) {
+                        for (int y = by + 1; y <= Math.min(topY, maxY); y++) {
                             put(out, counter, minY, maxY, x, y, z, AIR);
+                        }
+                    }
+                }
+                // 门口地基若低于路面，垫台阶接上
+                for (int s = 1; s <= 2; s++) {
+                    for (int t = -1; t <= 1; t++) {
+                        int x = m.cx() + dx * (m.w() / 2 + s) + (dx == 0 ? t : 0);
+                        int z = m.cz() + dz * (m.d() / 2 + s) + (dz == 0 ? t : 0);
+                        int g = ground(height, x, z);
+                        int floor = Math.min(by, ny);
+                        if (g == VOID || g < floor) {
+                            for (int y = Math.max(minY, g == VOID ? floor - 10 : g + 1); y < floor; y++) {
+                                put(out, counter, minY, maxY, x, y, z, END_STONE);
+                            }
                         }
                     }
                 }
