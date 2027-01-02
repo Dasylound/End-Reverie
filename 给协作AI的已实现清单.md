@@ -180,3 +180,7 @@
 
 ## 54. 末地石移出 dragon_immune（2027-01-03）
 - 新增 `data/minecraft/tags/block/dragon_immune.json`（`replace: true`），保留原版全部免疫方块但去掉 `minecraft:end_stone`；龙飞行撞到末地石会直接破坏（受 mobGriefing 控制）。因撞墙判定已缩回原版尺寸，龙不会因大命中箱误撞；龙牙末地石刺同样会被龙撞碎（用户认可）。
+
+## 55. 龙牙三段流程：预警 → 一圈尖刺魔法伤害 → 中央石化（2027-01-03）
+- `DragonPhaseCombat`：`TEETH_WARN_TICKS=15` 预警小刺（末地石砖墙，玩家脚下/柱侧面）；到期调用 `spawnRingAndDamage` 在玩家周围随机 6~9 根小刺（半径 1.4~2.6 随机角，`findGroundSpot` 找可站位置），并对中心 3 格内、上下 2 格内非创造/旁观存活实体（不含末影龙）造成 `TEETH_RING_DAMAGE=2.0F` 的 `level.damageSources().magic()` 魔法伤害；再经 `TEETH_RING_TICKS=10` 收掉一圈小刺后 `grow` 中央石化成大冰刺（末地石 / 近柱时黑曜石横向刺）。
+- `PendingTooth` 由 record 改为可变字段类（`stage` 0→1、`growAtTick` 续期、`ringSpikes` 记录一圈小刺位置）。
