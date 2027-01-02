@@ -206,15 +206,4 @@ public class ExecutorSwordItem extends Item {
         return true;
     }
 
-    @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                                Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.translatable("tooltip.end_reverie.executor_sword.1")
-            .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.executor_sword.2")
-            .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.executor_sword.3")
-            .withStyle(ChatFormatting.GRAY));
-        super.appendHoverText(stack, context, display, tooltip, flag);
-    }
 }

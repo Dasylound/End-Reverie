@@ -16,14 +16,4 @@ public class DragonBreathSilverConverterItem extends BlockItem {
         super(block, properties);
     }
 
-    @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                                Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.translatable("tooltip.end_reverie.dragon_breath_silver_converter.1")
-            .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.dragon_breath_silver_converter.2")
-            .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.dragon_breath_silver_converter.3")
-            .withStyle(ChatFormatting.GRAY));
-    }
 }

@@ -69,14 +69,4 @@ public class WeepingFrostItem extends Item {
         return InteractionResult.SUCCESS;
     }
 
-    @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
-                                Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.1").withStyle(ChatFormatting.AQUA));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.2").withStyle(ChatFormatting.AQUA));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.3").withStyle(ChatFormatting.AQUA));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.4").withStyle(ChatFormatting.DARK_AQUA));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.5").withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.weeping_frost.6").withStyle(ChatFormatting.GRAY));
-    }
 }

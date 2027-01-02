@@ -84,13 +84,6 @@ public class BottledEnderSpriteItem extends Item {
         return release(serverLevel, player, context.getHand(), spot);
     }
 
-    @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
-                                Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.translatable("tooltip.end_reverie.bottled_ender_sprite")
-            .withStyle(ChatFormatting.GRAY));
-    }
-
     /** 从给定位置向下寻找可站立的地面顶面；找不到就留在给定高度（自由下落） */
     private static Vec3 snapToGround(ServerLevel level, double x, double startY, double z) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();

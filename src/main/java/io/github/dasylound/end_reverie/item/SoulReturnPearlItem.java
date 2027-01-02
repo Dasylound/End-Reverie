@@ -50,12 +50,4 @@ public class SoulReturnPearlItem extends Item {
         return InteractionResult.SUCCESS;
     }
 
-    @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                                Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.translatable("tooltip.end_reverie.soul_return_ender_pearl.1")
-            .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.soul_return_ender_pearl.2")
-            .withStyle(ChatFormatting.GRAY));
-    }
 }

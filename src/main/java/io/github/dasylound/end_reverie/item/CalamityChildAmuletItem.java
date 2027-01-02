@@ -52,15 +52,4 @@ public class CalamityChildAmuletItem extends AccessoryItem {
         return InteractionResult.SUCCESS;
     }
 
-    @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                                Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.translatable("tooltip.end_reverie.calamity_child_amulet.1")
-            .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.calamity_child_amulet.2")
-            .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.calamity_child_amulet.3")
-            .withStyle(ChatFormatting.GRAY));
-        super.appendHoverText(stack, context, display, tooltip, flag);
-    }
 }

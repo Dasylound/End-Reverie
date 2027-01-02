@@ -169,18 +169,4 @@ public class SilverBatteryItem extends Item {
         return 0xFF54C8DF;
     }
 
-    @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                                Consumer<Component> tooltip, TooltipFlag flag) {
-        int cap = getCapacity(stack);
-        tooltip.accept(Component.translatable("tooltip.end_reverie.silver_battery.1", cap, cap / 20)
-            .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.silver_battery.2")
-            .withStyle(ChatFormatting.GRAY));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.silver_battery.3")
-            .withStyle(ChatFormatting.GRAY));
-        int energy = getEnergy(stack);
-        tooltip.accept(Component.translatable("tooltip.end_reverie.silver_battery.stored", energy, cap)
-            .withStyle(ChatFormatting.AQUA));
-    }
 }

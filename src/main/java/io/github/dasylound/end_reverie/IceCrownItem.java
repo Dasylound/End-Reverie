@@ -30,12 +30,4 @@ public class IceCrownItem extends Item {
         return entity != null && entity.getItemBySlot(EquipmentSlot.HEAD).is(EndReverie.ICE_CROWN.get());
     }
 
-    @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
-                                Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.translatable("tooltip.end_reverie.ice_crown.armor").withStyle(ChatFormatting.AQUA));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.ice_crown.cold").withStyle(ChatFormatting.AQUA));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.ice_crown.blizzard").withStyle(ChatFormatting.AQUA));
-        tooltip.accept(Component.translatable("tooltip.end_reverie.ice_crown.usage").withStyle(ChatFormatting.GRAY));
-    }
 }
