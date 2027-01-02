@@ -219,11 +219,23 @@
     },
     "EnderDragonHitboxMixin": {
       "method:aiStep": "aiStep",
-      "method:tickPart": "tickPart"
+      "method:tickPart": "tickPart",
+      "method:checkWalls": "checkWalls"
     },
     "EnderDragonPartHitboxMixin": {
       "method:<init>": "<init>",
       "field:size": "size"
+    },
+    "EnderDragonShieldSyncMixin": {
+      "method:defineSynchedData": "defineSynchedData"
+    },
+    "EnderDragonRenderStateMixin": {},
+    "EnderDragonShieldRenderMixin": {
+      "method:extractRenderState": "extractRenderState",
+      "method:submit": "submit"
+    },
+    "ProjectileShieldDeflectMixin": {
+      "method:hitTargetOrDeflectSelf": "hitTargetOrDeflectSelf"
     }
   }
 }

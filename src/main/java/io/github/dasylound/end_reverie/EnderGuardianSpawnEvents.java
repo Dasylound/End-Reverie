@@ -57,6 +57,8 @@ public final class EnderGuardianSpawnEvents {
                 .spawn(serverLevel, pos, EntitySpawnReason.EVENT);
             if (guardian != null) {
                 guardian.setPersistenceRequired();
+                EndReverie.logInfo("[Guardian] spawned end guardian at " + guardian.blockPosition()
+                    + " (id=" + guardian.getId() + ")");
             }
         }
     }

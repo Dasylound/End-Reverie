@@ -168,3 +168,12 @@
 - 新增 `DragonHitboxLayout`：按重铸模型静息几何 + 渲染变换换算部件尺寸/位置（头 4.4×2.6、颈 4.4×2.1、躯干 6.0×3.6、尾 4.6×1.9×3、翼 12.0×2.0×2；前向/竖向见常量表，整体随俯仰旋转）。
 - `mixin/EnderDragonHitboxMixin` 重定向 `aiStep` 内全部 `tickPart` 调用；`mixin/EnderDragonPartHitboxMixin` 在部件构造结束时替换尺寸并 `refreshDimensions`。
 - 注：判定箱放大后 `checkWalls`、头部撞击与翼部击退的判定范围同步变大；停栖阶段箭矢/风弹仍按原版免伤（未改动）。
+
+## 53. 末影龙/守卫锁血护盾、冰刺龙牙与相关问题修复（2027-01-03）
+- **龙牙形状**：`DragonPhaseCombat.grow` 从细柱改为冰刺锥形，按层半径 `(1 - layer/length) * baseRadius` 生成（baseRadius=length/4 + 0~1），水平黑曜石刺同样沿主轴截面铺开、遇不可替换方块停止。
+- **护盾状态同步**：`EnderDragonShieldSyncMixin` 给 EnderDragon 加 SynchedEntityData 布尔 `endReverie$SHIELDED`（接口 `DragonShieldAccess`）；`EnderGuardianEntity` 加 `DATA_SHIELDED` 与 `isShielded/setShielded`。`EndDragonEncounterRules.tickDragonShield` 每 tick 在 `DragonPhaseCombat.tickDragon` 中同步并撒粒子；守卫在 `onGuardianTick` 同步。
+- **护盾渲染**：`ShieldAuraRenderer` 提交自定义球体几何（`textures/entity/shield_aura.png` 平铺能量纹）；`EnderGuardianRenderer.submit` 与客户端 `mixin/EnderDragonShieldRenderMixin`（`EnderDragonShieldRenderMixin` + `EnderDragonRenderStateMixin` 给渲染状态挂 `DragonRenderStateShield` 标记）绘制椭球：龙 RX 15.5 / RY 7.5 / RZ 16.0 / 中心 Y 5.0；守卫 RX 1.85 / RY 2.95 / 中心 Y 2.5。
+- **护盾弹射物**：`mixin/ProjectileShieldDeflectMixin` 注入 `Projectile.hitTargetOrDeflectSelf` 头部，命中护盾持有者时调用 `EndDragonEncounterRules.bounceFromShield` 反向弹飞（0.85 倍速 + 上抛 0.22）并返回 `ProjectileDeflection.REVERSE`；注意 1.21.11 Forge 的箭矢不发 `ProjectileImpactEvent`，所以没用事件。
+- **撞墙判定**：`DragonHitboxLayout.wallCheckBox` 扩展为按尺寸匹配全部 8 个部位并缩回原版尺寸，`EnderDragonHitboxMixin.checkWalls` 通过 `@ModifyVariable` 使用；原版 checkWalls 在 mobGriefing 开且方块不在 `dragon_immune` 时会破坏方块，黑曜石在黑名单中不会破坏。
+- **守卫丢失防护**：`EndDragonEncounterRules.rescueFallenGuardian` 当守卫 Y<20 时传回主岛地面并记录日志；`EnderGuardianSpawnEvents` 生成时也打日志 `[Guardian] spawned ...`。
+- **顺带修的资源错误**（日志里查到的）：`recipe/dragon_breath_sword.json` 的 `.B.` 改为 ` B `（`.` 未在 key 定义导致配方解析失败）；`models/block/placed_bottle.json` 补 particle 贴图；`textures/block/HAPPY.png` 改小写 `happy.png`（资源路径不允许大写）。

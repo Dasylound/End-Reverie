@@ -50,7 +50,9 @@
     "MobTargetModeMixin",
     "ServerPlayerGameModeMixin",
     "EnderDragonHitboxMixin",
-    "EnderDragonPartHitboxMixin"
+    "EnderDragonPartHitboxMixin",
+    "EnderDragonShieldSyncMixin",
+    "ProjectileShieldDeflectMixin"
   ],
   "client": [
     "SilverFoilMixin",
@@ -71,7 +73,9 @@
     "FinalBladeSlashRenderMixin",
     "FinalBladeCleaveInputMixin",
     "FormattedCleaveInputMixin",
-    "ClientMiningInterruptMixin"
+    "ClientMiningInterruptMixin",
+    "EnderDragonRenderStateMixin",
+    "EnderDragonShieldRenderMixin"
   ],
   "server": [],
   "injectors": {

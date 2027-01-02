@@ -1,5 +1,8 @@
 package io.github.dasylound.end_reverie;
 
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -21,8 +24,28 @@ import net.minecraft.world.level.Level;
  */
 public class EnderGuardianEntity extends Monster {
 
+    /** 同步到客户端的锁血无敌护盾状态（由 {@link EndDragonEncounterRules} 按联动锁规则维护） */
+    private static final EntityDataAccessor<Boolean> DATA_SHIELDED =
+        SynchedEntityData.defineId(EnderGuardianEntity.class, EntityDataSerializers.BOOLEAN);
+
     public EnderGuardianEntity(EntityType<EnderGuardianEntity> type, Level level) {
         super(type, level);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_SHIELDED, false);
+    }
+
+    public boolean isShielded() {
+        return this.getEntityData().get(DATA_SHIELDED);
+    }
+
+    public void setShielded(boolean shielded) {
+        if (this.getEntityData().get(DATA_SHIELDED) != shielded) {
+            this.getEntityData().set(DATA_SHIELDED, shielded);
+        }
     }
 
     public static AttributeSupplier.Builder createAttributes() {

@@ -1,3 +1,6 @@
 {
+  "textures": {
+    "particle": "end_reverie:block/placed_bottle_plain"
+  },
   "elements": []
 }

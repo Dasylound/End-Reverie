@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -37,8 +38,8 @@ import net.minecraftforge.event.entity.living.LivingDamageEvent;
  *       「虚弱 / 缓慢 / 脆化」1 级、持续 5 秒；若该玩家此刻正在挖方块，则从
  *       「虚弱 / 缓慢 / 脆化 / 打断挖掘」四种里随机一种。</li>
  *   <li>龙牙（追击阶段：扫射 STRAFE_PLAYER 与俯冲 CHARGING_PLAYER）：每隔一段时间在最近玩家脚下
- *       先弹出小刺（预警），小刺收回后长出 3~9 格高的末地石刺；玩家距黑曜石柱表面不超过 2 格时，
- *       小刺从柱体侧面弹出，随后沿朝玩家的水平方向长出 3~9 格长的黑曜石刺。</li>
+ *       先弹出小刺（预警），小刺收回后长出 3~9 格高、底粗尖细的冰刺状末地石刺；玩家距黑曜石柱表面
+ *       不超过 2 格时，小刺从柱体侧面弹出，随后沿朝玩家的水平方向长出 3~9 格长的冰刺状黑曜石刺。</li>
  *   <li>脆化伤害：每级额外 +2 点（在护甲结算之后），额外部分可被抗性提升按每级 20% 减免。</li>
  * </ul>
  * 吐息（飞行时额外龙息火球）的阶段切换与索敌在 {@code EnderDragonBreathRateMixin} 里。
@@ -97,6 +98,9 @@ public final class DragonPhaseCombat {
                 plantTeeth(dragon, level);
             }
         }
+
+        // 锁血无敌护盾：同步状态给客户端渲染，并补充环境粒子
+        EndDragonEncounterRules.tickDragonShield(dragon, level);
     }
 
     // ==================== 龙威 ====================
@@ -237,21 +241,53 @@ public final class DragonPhaseCombat {
                 Block.UPDATE_ALL);
         }
 
+        boolean vertical = tooth.step.getY() != 0;
+        // 冰刺形态：底圆半径随高度略增，逐层按圆形截面线性收尖（同原版 IceSpikeFeature 的层半径公式）
+        int baseRadius = Math.max(1, tooth.length / 4 + level.random.nextInt(2));
         boolean grown = false;
-        BlockPos pos = tooth.base;
-        for (int i = 0; i < tooth.length; i++) {
-            BlockState state = level.getBlockState(pos);
-            if (i > 0 && !(state.isAir() || state.canBeReplaced())) break;
-            level.setBlock(pos, spike, Block.UPDATE_ALL);
-            grown = true;
-            pos = pos.offset(tooth.step);
+        for (int layer = 0; layer < tooth.length; layer++) {
+            float radius = (1.0F - layer / (float) tooth.length) * baseRadius;
+            int limit = Mth.ceil(radius);
+            BlockPos center = tooth.base.offset(
+                tooth.step.getX() * layer, tooth.step.getY() * layer, tooth.step.getZ() * layer);
+            if (layer > 0) {
+                BlockState centerState = level.getBlockState(center);
+                if (!(centerState.isAir() || centerState.canBeReplaced())) break;
+            }
+            for (int a = -limit; a <= limit; a++) {
+                for (int b = -limit; b <= limit; b++) {
+                    if (a != 0 || b != 0) {
+                        float da = Math.abs(a) - 0.25F;
+                        float db = Math.abs(b) - 0.25F;
+                        if (da * da + db * db > radius * radius) continue;
+                    }
+                    int dx;
+                    int dy;
+                    int dz;
+                    if (vertical) {
+                        dx = a; dy = 0; dz = b;
+                    } else if (tooth.step.getX() != 0) {
+                        dy = a; dx = 0; dz = b;
+                    } else {
+                        dy = a; dx = b; dz = 0;
+                    }
+                    BlockPos pos = center.offset(dx, dy, dz);
+                    boolean baseCenter = layer == 0 && a == 0 && b == 0;
+                    if (!baseCenter) {
+                        BlockState state = level.getBlockState(pos);
+                        if (!(state.isAir() || state.canBeReplaced())) continue;
+                    }
+                    level.setBlock(pos, spike, Block.UPDATE_ALL);
+                    grown = true;
+                }
+            }
         }
         if (!grown) return;
 
         level.playSound(null, tooth.base, SoundEvents.STONE_BREAK, SoundSource.HOSTILE, 1.0F, 0.7F);
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, spike),
             tooth.base.getX() + 0.5D, tooth.base.getY() + 0.5D, tooth.base.getZ() + 0.5D,
-            28, 0.3D, 0.6D, 0.3D, 0.08D);
+            28, 0.6D, 0.6D, 0.6D, 0.08D);
     }
 
     private static ServerPlayer nearestTargetablePlayer(ServerLevel level, Vec3 origin, double range) {
